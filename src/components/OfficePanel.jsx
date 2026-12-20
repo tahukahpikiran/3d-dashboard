@@ -55,7 +55,7 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
         <button type="button" aria-label="Fit zoom seluruh ruangan" title="Fit zoom" onClick={() => { setCinematicOn(false); officeApiRef.current?.fitView(); }}><Crosshair aria-hidden="true" /></button>
         <button type="button" aria-label="Animasi cinematic ruangan ke ruangan" title="Cinematic" aria-pressed={cinematicOn} className={cinematicOn ? 'active' : ''} onClick={() => setCinematicOn(Boolean(officeApiRef.current?.toggleCinematic()))}><Clapperboard aria-hidden="true" /></button>
         <button type="button" aria-label={fullscreen ? 'Keluar full screen' : 'Full screen'} title="Full screen" onClick={toggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</button>
-        <button type="button" aria-label={musicOn ? 'Matikan musik lofi' : 'Hidupkan musik lofi'} title={musicOn ? 'Musik lofi mati' : 'Musik lofi hidup'} aria-pressed={musicOn} className={musicOn ? 'active' : ''} onClick={() => setMusicOn(toggleLofi())}><Music aria-hidden="true" /></button>
+        <button type="button" aria-label={musicOn ? 'Matikan musik piano ala Ghibli' : 'Hidupkan musik piano ala Ghibli'} title={musicOn ? 'Musik piano ala Ghibli mati' : 'Musik piano ala Ghibli hidup'} aria-pressed={musicOn} className={musicOn ? 'active' : ''} onClick={() => setMusicOn(toggleLofi())}><Music aria-hidden="true" /></button>
       </div>
       <p className="office-hint"><Move aria-hidden="true" /><span className="office-hint-full">Geser untuk melihat ruangan. Klik employee untuk memberi tugas.</span><span className="office-hint-short">Geser untuk melihat ruangan</span></p>
       <div className="employee-dock" aria-label="Pilih employee">
