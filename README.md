@@ -127,7 +127,9 @@ Untuk menjalankan sinkronisasi terjadwal di GitHub:
 3. Salin `docs/channel-data-workflow.yml` menjadi
    `.github/workflows/sync-channel-data.yml` di GitHub. File workflow harus
    ditambahkan manual bila integrasi GitHub yang dipakai tidak punya izin
-   Workflows.
+   Workflows. Template berjalan setiap 4 jam: satu run memakai sekitar
+   8 request Buffer, jadi sekitar 1.440 request per 30 hari, di bawah batas
+   Buffer Free 3.000 request per 30 hari untuk tiga channel.
 4. Jalankan workflow **Sync channel data** sekali lewat tab Actions.
 5. Workflow memperbarui `public/channel-data.json`, commit dengan pesan
    `chore(data): sync channel metrics`, lalu workflow Pages menerbitkan ulang

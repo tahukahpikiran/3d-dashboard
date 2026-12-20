@@ -3,8 +3,11 @@ name: Sync channel data
 on:
   workflow_dispatch:
   schedule:
-    # Setiap 30 menit. Buffer memperbarui metrik harian; API langsung bisa lebih segar.
-    - cron: '*/30 * * * *'
+    # Setiap 4 jam (menit ke-17 UTC). Satu run memakai sekitar 8 request
+    # Buffer, jadi jadwal ini sekitar 1.440 request per 30 hari dan tetap
+    # di bawah batas Buffer Free 3.000 request per 30 hari untuk 3 channel.
+    # Jadwal 30 menit sekali akan memakai sekitar 11.520 request per 30 hari.
+    - cron: '17 */4 * * *'
 
 permissions:
   contents: write
