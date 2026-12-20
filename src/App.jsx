@@ -9,9 +9,8 @@ import EvaluationPanel from './components/EvaluationPanel.jsx';
 import Modal from './components/Modal.jsx';
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, downloadJson, loadState, saveState } from './store.js';
-import { dispatchTaskToBackend } from './adapters/aiAdapter.js';
 import { fetchChannelData } from './adapters/channelData.js';
-import { backendReady, buildIssueUrl, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
+import { backendReady, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
 function employeeStatus(tasks, employeeId) {
   const statuses = tasks.filter((task) => task.employeeId === employeeId).map((task) => task.status);
@@ -110,6 +109,11 @@ export default function App() {
   }
 
   async function createTask({ title, instruction, priority }) {
+    if (!backendReady(backendConfig)) {
+      showToast('Login dulu di menu Data untuk memberi tugas.');
+      setActiveModal('data');
+      return;
+    }
     const task = {
       id: createId('task'),
       employeeId: selectedEmployee.id,
@@ -122,25 +126,12 @@ export default function App() {
       updatedAt: new Date().toISOString(),
     };
     setState((current) => ({ ...current, tasks: [...current.tasks, task] }));
-    if (backendReady(backendConfig)) {
-      try {
-        await postBackendTask(backendConfig, task);
-        showToast(`Tugas terkirim ke Kuro untuk ${selectedEmployee.name}.`);
-      } catch {
-        window.open(buildIssueUrl(task, selectedEmployee), '_blank', 'noopener');
-        showToast('Backend tidak terjangkau. Tugas dibuka di GitHub, tekan Submit.');
-      }
-    } else {
-      window.open(buildIssueUrl(task, selectedEmployee), '_blank', 'noopener');
-      showToast(`Tugas untuk ${selectedEmployee.name} dibuka di GitHub. Tekan Submit agar Kuro menerimanya.`);
-    }
-
     try {
-      const dispatch = await dispatchTaskToBackend(task);
-      if (dispatch?.message) showToast(dispatch.message);
-    } catch (error) {
-      updateTask(task.id, { status: 'gagal', result: error.message });
-      showToast('Backend belum bisa menerima tugas. Tugas tetap tersimpan lokal.');
+      await postBackendTask(backendConfig, task);
+      showToast(`Tugas terkirim ke Kuro untuk ${selectedEmployee.name}.`);
+    } catch {
+      updateTask(task.id, { status: 'gagal', result: 'Backend tidak terjangkau. Coba lagi setelah login.' });
+      showToast('Backend tidak terjangkau. Tugas ditandai gagal, coba lagi setelah login.');
     }
   }
 
