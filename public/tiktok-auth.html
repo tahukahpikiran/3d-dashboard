@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hubungkan TikTok — Tahukah Pikiran Dashboard</title>
+<style>
+  body { margin: 0; background: #f3ead9; color: #211d19; font-family: Georgia, serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; line-height: 1.65; }
+  h1 { font-size: 2rem; line-height: 1.15; }
+  label { display: block; font-weight: 700; margin-top: 1.5rem; }
+  input { box-sizing: border-box; width: 100%; padding: .8rem; margin-top: .4rem; border: 1px solid #8d7a5c; background: #fff8ea; color: inherit; font: inherit; }
+  button { margin-top: 1rem; padding: .8rem 1.1rem; border: 0; background: #9a3f2c; color: #fff8ea; font: inherit; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .note { color: #5d5347; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hubungkan akun TikTok</h1>
+  <p>Masukkan Client key dari sandbox TikTok for Developers. Client key hanya dipakai di browser ini untuk membuat alamat otorisasi dan tidak disimpan.</p>
+  <label for="client-key">Client key sandbox</label>
+  <input id="client-key" autocomplete="off" spellcheck="false" placeholder="Tempel Client key di sini">
+  <button id="authorize" type="button" disabled>Lanjut otorisasi TikTok</button>
+  <p class="note">Jangan masukkan Client secret di halaman ini.</p>
+</main>
+<script>
+  const input = document.getElementById('client-key');
+  const button = document.getElementById('authorize');
+  input.addEventListener('input', () => { button.disabled = input.value.trim().length < 8; });
+  button.addEventListener('click', () => {
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map((value) => value.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem('tiktok-oauth-state', state);
+    const params = new URLSearchParams({
+      client_key: input.value.trim(),
+      scope: 'user.info.basic,user.info.profile,user.info.stats,video.list',
+      response_type: 'code',
+      redirect_uri: 'https://tahukahpikiran.github.io/3d-dashboard/tiktok-callback.html',
+      state
+    });
+    location.href = 'https://www.tiktok.com/v2/auth/authorize/?' + params.toString();
+  });
+</script>
+</body>
+</html>
