@@ -476,6 +476,78 @@ function makeShelf(employee, layout) {
   return group;
 }
 
+
+function makeRoleProps(employee, layout) {
+  const group = new THREE.Group();
+  const cx = layout.centerX;
+  const backZ = layout.minZ + 0.16;
+  const sideX = layout.deskSide < 0 ? layout.maxX - 0.75 : layout.minX + 0.75;
+  const wallPanel = (w, h, color, x, y) => group.add(box(w, h, 0.06, color, [x, y, backZ]));
+  if (employee.id === 'riset-naskah') {
+    // Papan sticky-note riset + tumpukan buku + lampu baca
+    wallPanel(1.5, 1.0, '#1B202B', cx + 1.15, 2.0);
+    const notes = ['#5EEAD4', '#7DD3FC', '#F1F5F9', '#F9A8D4', '#FDE68A', '#A7F3D0'];
+    notes.forEach((c, i) => group.add(box(0.34, 0.34, 0.03, c, [cx + 0.72 + (i % 3) * 0.44, 2.22 - Math.floor(i / 3) * 0.46, backZ + 0.05])));
+    ['#0F766E', '#0369A1', '#BE185D'].forEach((c, i) => group.add(box(0.55, 0.11, 0.4, c, [sideX, 0.12 + i * 0.12, -0.4])));
+  } else if (employee.id === 'animator') {
+    // Swatch warna + poster frame animasi
+    wallPanel(1.6, 1.05, '#12151C', cx - 1.1, 2.05);
+    ['#5EEAD4', '#7DD3FC', '#F9A8D4', '#FDE68A'].forEach((c, i) => {
+      group.add(box(0.3, 0.62, 0.03, c, [cx - 1.62 + i * 0.36, 2.05, backZ + 0.05]));
+    });
+    group.add(box(0.9, 0.08, 0.65, '#263746', [sideX, 0.75, -1.9]));
+    group.add(box(0.8, 0.04, 0.55, '#7DD3FC', [sideX, 0.82, -1.9]));
+  } else if (employee.id === 'qc') {
+    // Checklist QC besar + stand headphone
+    wallPanel(1.15, 1.45, '#F1F5F9', cx + 1.25, 1.95);
+    for (let i = 0; i < 5; i += 1) {
+      group.add(box(0.14, 0.14, 0.03, i < 4 ? '#15803D' : '#94A3B8', [cx + 0.92, 2.45 - i * 0.26, backZ + 0.05]));
+      group.add(box(0.55, 0.05, 0.03, '#334155', [cx + 1.35, 2.45 - i * 0.26, backZ + 0.05]));
+    }
+    group.add(cylinder(0.04, 0.04, 0.85, '#263746', [sideX, 0.45, -0.5]));
+    group.add(box(0.42, 0.3, 0.12, '#12151C', [sideX, 0.95, -0.5]));
+  } else if (employee.id === 'scheduler') {
+    // Kalender dinding + jam
+    wallPanel(1.5, 1.1, '#F1F5F9', cx - 1.15, 2.05);
+    for (let r = 0; r < 3; r += 1) for (let c = 0; c < 5; c += 1) {
+      group.add(box(0.2, 0.2, 0.03, (r * 5 + c) % 4 === 0 ? '#2563EB' : '#CBD5E1', [cx - 1.68 + c * 0.27, 2.32 - r * 0.28, backZ + 0.05]));
+    }
+    const clock = cylinder(0.34, 0.34, 0.07, '#F1F5F9', [cx + 1.55, 2.5, backZ + 0.04]);
+    clock.rotation.x = Math.PI / 2;
+    group.add(clock);
+    group.add(box(0.04, 0.24, 0.03, '#12151C', [cx + 1.55, 2.58, backZ + 0.1]));
+    group.add(box(0.18, 0.04, 0.03, '#12151C', [cx + 1.63, 2.5, backZ + 0.1]));
+  } else if (employee.id === 'monitor') {
+    // Layar monitoring besar dengan grafik garis
+    wallPanel(2.1, 1.25, '#12151C', cx, 2.1);
+    const bars = [0.35, 0.55, 0.42, 0.75, 0.62, 0.9];
+    bars.forEach((h, i) => group.add(box(0.2, h, 0.03, i % 2 ? '#7DD3FC' : '#5EEAD4', [cx - 0.78 + i * 0.32, 1.62 + h / 2, backZ + 0.05])));
+    group.add(box(0.5, 0.5, 0.5, '#263746', [sideX, 0.28, -0.45]));
+    group.add(sphere(0.09, '#F87171', [sideX, 0.62, -0.45], { emissive: new THREE.Color('#EF4444'), emissiveIntensity: 1.2, castShadow: false }));
+  } else if (employee.id === 'analis') {
+    // Papan grafik batang evaluasi
+    wallPanel(1.7, 1.2, '#1B202B', cx + 1.05, 2.05);
+    [0.4, 0.7, 0.52, 0.88].forEach((h, i) => group.add(box(0.26, h, 0.03, ['#5EEAD4', '#7DD3FC', '#F9A8D4', '#FDE68A'][i], [cx + 0.55 + i * 0.36, 1.58 + h / 2, backZ + 0.05])));
+    group.add(box(0.75, 0.06, 0.55, '#334155', [sideX, 0.55, -1.8]));
+    group.add(box(0.65, 0.35, 0.45, '#0D9488', [sideX, 0.32, -1.8]));
+  } else if (employee.id === 'long-form') {
+    // Storyboard panel + tripod kamera
+    for (let i = 0; i < 3; i += 1) {
+      wallPanel(0.62, 0.85, '#F1F5F9', cx - 1.35 + i * 0.75, 2.1);
+      group.add(box(0.44, 0.3, 0.03, ['#F9A8D4', '#7DD3FC', '#5EEAD4'][i], [cx - 1.35 + i * 0.75, 2.28, backZ + 0.05]));
+      group.add(box(0.44, 0.05, 0.03, '#94A3B8', [cx - 1.35 + i * 0.75, 1.92, backZ + 0.05]));
+    }
+    group.add(box(0.42, 0.3, 0.55, '#12151C', [sideX, 1.25, -0.6]));
+    group.add(cylinder(0.11, 0.13, 0.22, '#263746', [sideX, 1.25, -0.22]));
+    for (const dx of [-0.28, 0, 0.28]) {
+      const leg = cylinder(0.025, 0.025, 1.25, '#334155', [sideX + dx * 0.6, 0.58, -0.6 + Math.abs(dx) * 0.4]);
+      leg.rotation.z = dx * 0.7;
+      group.add(leg);
+    }
+  }
+  return group;
+}
+
 function makeRoom(employee, layout) {
   const group = new THREE.Group();
   const width = layout.maxX - layout.minX;
@@ -504,6 +576,7 @@ function makeRoom(employee, layout) {
   group.add(board);
 
   group.add(makeShelf(employee, layout));
+  group.add(makeRoleProps(employee, layout));
 
   const plantX = layout.deskSide < 0 ? layout.maxX - 0.55 : layout.minX + 0.55;
   const plantZ = layout.minZ + 0.58;
@@ -1170,6 +1243,11 @@ export function createOffice(container, employees, onSelect) {
   controls.maxDistance = 46;
   controls.maxPolarAngle = Math.PI * 0.52;
   controls.minPolarAngle = Math.PI * 0.18;
+  controls.zoomToCursor = true;
+  controls.screenSpacePanning = true;
+  controls.rotateSpeed = 0.85;
+  controls.panSpeed = 1.0;
+  controls.zoomSpeed = 1.05;
   let userMovedCamera = false;
   let savedCamera = null;
   let cameraGoal = null;
@@ -1285,6 +1363,7 @@ export function createOffice(container, employees, onSelect) {
     if (view.status === 'persetujuan' && stop.type === 'meeting') duration *= 1.45;
     if (view.status === 'menunggu' && stop.type === 'pantry') duration *= 1.35;
     view.activityRemaining = Math.max(3.5, duration);
+    if (stop.type === 'desk') view.returningToSeat = false;
     view.person.label.redraw(view.employee.activities[stop.type]);
   }
 
@@ -1321,6 +1400,22 @@ export function createOffice(container, employees, onSelect) {
 
   function onPointerDown(event) {
     downPosition = [event.clientX, event.clientY];
+    if (controls.enabled && !cinematic) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const hit = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(floorPlane, hit)) {
+        hit.x = THREE.MathUtils.clamp(hit.x, -16, 16);
+        hit.z = THREE.MathUtils.clamp(hit.z, -5.5, 6.5);
+        hit.y = Math.max(0.4, controls.target.y);
+        const shift = hit.clone().sub(controls.target);
+        controls.target.copy(hit);
+        camera.position.add(shift);
+      }
+    }
   }
 
   function onPointerUp(event) {
@@ -1377,7 +1472,7 @@ export function createOffice(container, employees, onSelect) {
       view.person.root.rotation.y = turnToward(view.person.root.rotation.y, 0, delta * 6);
       return;
     }
-    if (!motionEnabled) return;
+    if (!motionEnabled && !view.returningToSeat) return;
     if (view.walking) {
       const target = view.route[0];
       if (!target) {
@@ -1409,6 +1504,7 @@ export function createOffice(container, employees, onSelect) {
     }
 
     view.person.root.rotation.y = turnToward(view.person.root.rotation.y, view.facing, delta * 4.2);
+    if (!motionEnabled) return;
     view.activityRemaining -= delta;
     if (view.activityRemaining <= 0) startNextActivity(view);
   }
@@ -1421,7 +1517,7 @@ export function createOffice(container, employees, onSelect) {
 
     for (const view of employeeViews.values()) {
       updateAgent(view, delta);
-      posePerson(view, motionEnabled ? elapsed : 0, motionEnabled ? delta : 0);
+      posePerson(view, elapsed, delta);
       const pulse = view.status === 'dikerjakan' ? 0.78 : 0.52;
       view.screens.forEach((screen, screenIndex) => {
         screen.material.emissiveIntensity = pulse + Math.sin(elapsed * 2.2 + view.index + screenIndex) * 0.12;
@@ -1512,12 +1608,19 @@ export function createOffice(container, employees, onSelect) {
       motionEnabled = Boolean(enabled);
       if (!motionEnabled) {
         for (const view of employeeViews.values()) {
-          view.walking = false;
-          view.route = [];
-          view.activityRemaining = Math.max(view.activityRemaining, 4);
+          if (view.focused) continue;
+          const stop = stopFor(view.employee, view.layout, 'desk', view.index);
+          view.nextStop = stop;
+          view.route = routeTo(view, stop);
+          view.walking = view.route.length > 0;
+          view.returningToSeat = true;
+          view.destination = stop.destination;
+          view.person.label.redraw('Kembali ke meja');
+          if (!view.walking) { arrive(view); view.returningToSeat = false; }
         }
         return;
       }
+      for (const view of employeeViews.values()) view.returningToSeat = false;
       const anyoneMoving = [...employeeViews.values()].some((view) => view.walking || view.activity !== 'desk');
       if (!anyoneMoving) {
         for (const view of employeeViews.values()) {
