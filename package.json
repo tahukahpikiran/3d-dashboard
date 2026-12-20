@@ -16,7 +16,8 @@
     "build": "vite build",
     "dev": "vite",
     "preview": "vite preview",
-    "sync:channels": "node scripts/fetch-channel-data.mjs --out public/channel-data.json"
+    "sync:channels": "node scripts/fetch-channel-data.mjs --out public/channel-data.json",
+    "tiktok:exchange": "node scripts/tiktok-exchange-code.mjs"
   },
   "type": "module",
   "version": "0.1.0"
