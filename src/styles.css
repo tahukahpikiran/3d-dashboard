@@ -144,13 +144,17 @@ p { margin-top: 0; }
   top: 1rem;
   left: 5.2rem;
   z-index: 5;
-  max-width: min(31rem, calc(100% - 2rem));
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: calc(100% - 6.5rem);
+  white-space: nowrap;
   margin: 0;
   padding: 0.5rem 0.68rem;
   border: 1px solid var(--line-dark);
   background: var(--hint-bg);
   color: var(--heading);
-  font-size: 0.88rem;
+  font-size: clamp(0.72rem, 1.6vw, 0.92rem);
   font-weight: 600;
   animation: fade-in 520ms 120ms ease both;
   pointer-events: none;
@@ -354,7 +358,7 @@ p { margin-top: 0; }
   background: var(--paper);
   color: var(--heading);
   text-align: left;
-  font-size: 0.88rem;
+  font-size: clamp(0.72rem, 1.6vw, 0.92rem);
   font-weight: 600;
   transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
@@ -648,4 +652,12 @@ button svg, .tab-button svg, .nav-button svg, .metric-label svg,
   .camera-tools { left: 0.65rem; gap: 0.42rem; }
   .camera-tools button { width: 2.9rem; height: 2.9rem; border-radius: 0.7rem; }
   .office-hint { left: 4.3rem; }
+}
+
+.office-hint svg { width: 1.05rem; height: 1.05rem; flex: none; color: var(--accent); }
+.office-hint-short { display: none; }
+@media (max-width: 640px) {
+  .office-hint { left: 4.3rem; max-width: calc(100% - 5.2rem); }
+  .office-hint-full { display: none; }
+  .office-hint-short { display: inline; }
 }

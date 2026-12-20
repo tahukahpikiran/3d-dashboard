@@ -48,6 +48,7 @@ export function SchedulePanel({ schedule, channelData }) {
       <details className="accordion">
         <summary>Antrean dari API</summary>
         <div className="accordion-body">
+          <p className="panel-note">Antrean TikTok dan Facebook dibaca dari Buffer. YouTube dijadwalkan lewat YouTube Studio, jadi antreannya tidak tampil di sini dan baru terbaca setelah videonya tayang. Data disinkronkan tiap 4 jam, metrik Buffer bisa terlambat sampai sekitar 24 jam.</p>
           <UpcomingApiPosts channelData={channelData} />
         </div>
       </details>

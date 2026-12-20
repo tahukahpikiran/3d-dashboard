@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clapperboard, Crosshair, Maximize, Minimize, Minus, Plus } from 'lucide-react';
+import { Clapperboard, Crosshair, Maximize, Minimize, Minus, Move, Plus } from 'lucide-react';
 import { createOffice } from '../three/officeScene.js';
 import { STATUS } from '../constants.js';
 
@@ -54,7 +54,7 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
         <button type="button" aria-label="Animasi cinematic ruangan ke ruangan" title="Cinematic" aria-pressed={cinematicOn} className={cinematicOn ? 'active' : ''} onClick={() => setCinematicOn(Boolean(officeApiRef.current?.toggleCinematic()))}><Clapperboard aria-hidden="true" /></button>
         <button type="button" aria-label={fullscreen ? 'Keluar full screen' : 'Full screen'} title="Full screen" onClick={toggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</button>
       </div>
-      <p className="office-hint">Geser untuk melihat ruangan. Klik employee untuk memberi tugas.</p>
+      <p className="office-hint"><Move aria-hidden="true" /><span className="office-hint-full">Geser untuk melihat ruangan. Klik employee untuk memberi tugas.</span><span className="office-hint-short">Geser untuk melihat ruangan</span></p>
       <div className="employee-dock" aria-label="Pilih employee">
         {employees.map((employee) => {
           const status = statusByEmployee[employee.id] ?? 'siap';
