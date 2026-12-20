@@ -475,6 +475,11 @@ async function runSource(name, fn) {
 }
 
 async function main() {
+  const credentialPresence = Object.fromEntries(
+    ['BUFFER_API_KEY', 'YOUTUBE_API_KEY', 'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REFRESH_TOKEN']
+      .map((name) => [name, Boolean(env[name]?.trim())]),
+  );
+  console.log(`credentials present: ${JSON.stringify(credentialPresence)}`);
   const args = process.argv.slice(2);
   const outIndex = args.indexOf('--out');
   const out = resolve(outIndex >= 0 ? args[outIndex + 1] : 'public/channel-data.json');
