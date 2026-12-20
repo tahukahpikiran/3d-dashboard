@@ -124,7 +124,7 @@ export const schedule = [
   { label: 'YouTube utama', time: '12.30', route: 'YouTube Studio' },
   { label: 'TikTok utama', time: '14.00', route: 'Buffer Automatic' },
   { label: 'Facebook utama', time: '15.00', route: 'Buffer Reels' },
-  { label: 'YouTube Part 2', time: '18.30', route: 'Buffer' },
+  { label: 'YouTube Part 2', time: '18.30', route: 'YouTube Studio' },
   { label: 'TikTok Part 2', time: '19.30', route: 'Buffer Automatic' },
   { label: 'Facebook Part 2', time: '20.30', route: 'Buffer Reels' },
 ];
@@ -132,8 +132,8 @@ export const schedule = [
 export const integrations = [
   { id: 'muse', name: 'Resource Muse', status: 'Mode antrean lokal', note: 'Tugas dicatat di dashboard untuk dieksekusi Kuro/orchestrator.' },
   { id: 'external-ai', name: 'API model AI lain', status: 'Belum terhubung', note: 'Tambahkan lewat backend; API key tidak boleh berada di frontend.' },
-  { id: 'buffer', name: 'Buffer API', status: 'Belum terhubung', note: 'Untuk antrean, status, dan metrik setelah API key disiapkan.' },
-  { id: 'youtube', name: 'YouTube API', status: 'Belum terhubung', note: 'Untuk status video dan analitik setelah OAuth disiapkan.' },
-  { id: 'tiktok', name: 'TikTok API', status: 'Belum terhubung', note: 'Ketersediaan data mengikuti akses aplikasi TikTok.' },
-  { id: 'facebook', name: 'Facebook API', status: 'Belum terhubung', note: 'Untuk Page, Reels, dan insights setelah izin disiapkan.' },
+  { id: 'buffer', name: 'Buffer API', status: 'Menunggu API key', note: 'Satu personal API key untuk antrean, posting terkirim, error, dan metrik tiga channel.' },
+  { id: 'youtube', name: 'YouTube API', status: 'Menunggu kredensial', note: 'Data API untuk video publik dan statistik channel, termasuk upload manual Studio.' },
+  { id: 'tiktok', name: 'TikTok API', status: 'Menunggu OAuth', note: 'Display API untuk profil, follower, dan metrik video publik setelah aplikasi disetujui.' },
+  { id: 'facebook', name: 'Facebook API', status: 'Menunggu token Page', note: 'Graph API untuk Page, Reels, follower, dan insights.' },
 ];

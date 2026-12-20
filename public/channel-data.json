@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "status": "not_configured",
+  "generatedAt": null,
+  "sources": {
+    "buffer": { "status": "not_configured" },
+    "youtube": { "status": "not_configured" },
+    "tiktok": { "status": "not_configured" },
+    "facebook": { "status": "not_configured" }
+  },
+  "channels": [],
+  "posts": []
+}

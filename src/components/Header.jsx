@@ -1,4 +1,4 @@
-export default function Header({ activeCount, approvalCount, onOpen }) {
+export default function Header({ activeCount, approvalCount, motionEnabled, onToggleMotion, onOpen }) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -9,6 +9,9 @@ export default function Header({ activeCount, approvalCount, onOpen }) {
         </div>
       </div>
       <nav className="topbar-actions" aria-label="Panel dashboard">
+        <button className="nav-button" type="button" aria-pressed={motionEnabled} onClick={onToggleMotion}>
+          Gerak <span>{motionEnabled ? 'Hidup' : 'Mati'}</span>
+        </button>
         <button className="nav-button" type="button" onClick={() => onOpen('tasks')}>
           Tugas <span>{activeCount}</span>
         </button>

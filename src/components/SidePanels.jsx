@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { UpcomingApiPosts, integrationStatus } from './ChannelDataPanel.jsx';
 
 function nextScheduleIndex(schedule) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -14,7 +15,7 @@ function nextScheduleIndex(schedule) {
   return index === -1 ? 0 : index;
 }
 
-export function SchedulePanel({ schedule }) {
+export function SchedulePanel({ schedule, channelData }) {
   const [nextIndex, setNextIndex] = useState(() => nextScheduleIndex(schedule));
   useEffect(() => {
     const timer = setInterval(() => setNextIndex(nextScheduleIndex(schedule)), 60_000);
@@ -44,12 +45,18 @@ export function SchedulePanel({ schedule }) {
           </div>
         </details>
       ))}
+      <details className="accordion">
+        <summary>Antrean dari API</summary>
+        <div className="accordion-body">
+          <UpcomingApiPosts channelData={channelData} />
+        </div>
+      </details>
       <p className="panel-note">Semua jam memakai WIB. Video final tetap perlu persetujuanmu sebelum dijadwalkan.</p>
     </div>
   );
 }
 
-export function IntegrationPanel({ integrations }) {
+export function IntegrationPanel({ integrations, channelData }) {
   return (
     <details className="accordion">
       <summary>Sumber data dan integrasi</summary>
@@ -57,7 +64,7 @@ export function IntegrationPanel({ integrations }) {
         {integrations.map((item) => (
           <div className="integration" key={item.id}>
             <div><strong>{item.name}</strong><p>{item.note}</p></div>
-            <span>{item.status}</span>
+            <span>{integrationStatus(channelData, item.id) ?? item.status}</span>
           </div>
         ))}
       </div>

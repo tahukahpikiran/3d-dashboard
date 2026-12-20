@@ -15,7 +15,7 @@ faceless dan memberi tugas tanpa membuka chat untuk pekerjaan rutin.
 
 Dashboard menjadi ruang kontrol produksi: memilih employee berdasarkan peran,
 mengirim instruksi, memantau antrean dan persetujuan, melihat jadwal posting,
-serta mencatat metrik untuk evaluasi.
+serta membaca data API channel dan mencatat metrik manual untuk evaluasi.
 
 ## Positioning
 
@@ -33,9 +33,11 @@ Video final harus disetujui sebelum dijadwalkan.
 
 ## Capabilities and Constraints
 
-MVP menyimpan tugas dan metrik di localStorage, mendukung export/import JSON,
-dan menyediakan adapter backend. Integrasi API eksternal belum terhubung dan
-tidak boleh digambarkan sebagai live. API key tidak boleh berada di frontend.
+Tugas dan metrik manual disimpan di localStorage. Data channel dibaca dari
+`channel-data.json` hasil sinkronisasi Buffer/YouTube/TikTok/Facebook di
+server atau GitHub Actions. Sampai kredensial dipasang dan sinkronisasi
+pertama berhasil, statusnya ditulis menunggu kredensial, bukan live. API key
+tidak boleh berada di frontend.
 
 ## Brand Commitments
 

@@ -1190,11 +1190,11 @@ export function createOffice(container, employees, onSelect) {
   makePantry(scene);
   makeLounge(scene);
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let motionEnabled = true;
   const employeeViews = new Map();
   const clickTargets = [];
   const initialActivities = ['desk', 'board', 'desk', 'shelf', 'desk', 'board', 'desk'];
-  const startWalking = new Set([1, 4, 5]);
+  const startWalking = new Set([1, 3, 4, 5]);
 
   employees.forEach((employee, index) => {
     const layout = roomLayout(employee);
@@ -1208,7 +1208,7 @@ export function createOffice(container, employees, onSelect) {
 
     const baseSequence = ['desk', 'board', 'desk', 'shelf', 'meeting', 'desk', 'pantry', 'board', 'desk', 'shelf'];
     const sequence = baseSequence.map((_, offset) => baseSequence[(offset + index * 2) % baseSequence.length]);
-    const initialType = reducedMotion ? 'desk' : initialActivities[index % initialActivities.length];
+    const initialType = initialActivities[index % initialActivities.length];
     const initialStop = stopFor(employee, layout, initialType, index);
     person.root.position.set(initialStop.x, 0, initialStop.z);
     person.root.rotation.y = initialStop.facing;
@@ -1224,7 +1224,7 @@ export function createOffice(container, employees, onSelect) {
       destination: initialStop.destination,
       route: [],
       walking: false,
-      activityRemaining: 2.2 + index * 0.85,
+      activityRemaining: 1.1 + index * 0.55,
       sequence,
       sequenceIndex: 1,
       speed: 1.18 + (index % 4) * 0.09,
@@ -1279,10 +1279,8 @@ export function createOffice(container, employees, onSelect) {
     view.person.label.redraw(view.employee.activities[stop.type]);
   }
 
-  if (!reducedMotion) {
-    for (const view of employeeViews.values()) {
-      if (startWalking.has(view.index)) startNextActivity(view);
-    }
+  for (const view of employeeViews.values()) {
+    if (startWalking.has(view.index)) startNextActivity(view);
   }
 
   const selectionRing = new THREE.Mesh(
@@ -1361,7 +1359,7 @@ export function createOffice(container, employees, onSelect) {
   let frameId = 0;
 
   function updateAgent(view, delta) {
-    if (reducedMotion) return;
+    if (!motionEnabled) return;
     if (view.walking) {
       const target = view.route[0];
       if (!target) {
@@ -1405,7 +1403,7 @@ export function createOffice(container, employees, onSelect) {
 
     for (const view of employeeViews.values()) {
       updateAgent(view, delta);
-      posePerson(view, elapsed, delta);
+      posePerson(view, motionEnabled ? elapsed : 0, motionEnabled ? delta : 0);
       const pulse = view.status === 'dikerjakan' ? 0.78 : 0.52;
       view.screens.forEach((screen, screenIndex) => {
         screen.material.emissiveIntensity = pulse + Math.sin(elapsed * 2.2 + view.index + screenIndex) * 0.12;
@@ -1431,6 +1429,23 @@ export function createOffice(container, employees, onSelect) {
   return {
     select(employeeId) {
       if (employeeViews.has(employeeId)) selectedEmployeeId = employeeId;
+    },
+    setMotionEnabled(enabled) {
+      motionEnabled = Boolean(enabled);
+      if (!motionEnabled) {
+        for (const view of employeeViews.values()) {
+          view.walking = false;
+          view.route = [];
+          view.activityRemaining = Math.max(view.activityRemaining, 4);
+        }
+        return;
+      }
+      const anyoneMoving = [...employeeViews.values()].some((view) => view.walking || view.activity !== 'desk');
+      if (!anyoneMoving) {
+        for (const view of employeeViews.values()) {
+          if (startWalking.has(view.index)) startNextActivity(view);
+        }
+      }
     },
     setStatuses(statusByEmployee) {
       for (const [employeeId, view] of employeeViews) {

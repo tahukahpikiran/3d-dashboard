@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
+import { ChannelDataSummary } from './ChannelDataPanel.jsx';
 
 const initialForm = { title: '', platform: 'YouTube', kind: 'Utama', views: 0, likes: 0, comments: 0, shares: 0 };
 
-export default function EvaluationPanel({ metrics, onCreateMetric, onDeleteMetric }) {
+export default function EvaluationPanel({ channelData, channelDataLoading, onRefreshChannelData, metrics, onCreateMetric, onDeleteMetric }) {
   const [form, setForm] = useState(initialForm);
   const totals = useMemo(() => metrics.reduce((acc, metric) => {
     acc.views += Number(metric.views || 0);
@@ -28,7 +29,14 @@ export default function EvaluationPanel({ metrics, onCreateMetric, onDeleteMetri
   return (
     <div className="accordion-stack">
       <details className="accordion" open>
-        <summary>Ringkasan</summary>
+        <summary>Data channel API</summary>
+        <div className="accordion-body">
+          <ChannelDataSummary channelData={channelData} loading={channelDataLoading} onRefresh={onRefreshChannelData} />
+        </div>
+      </details>
+
+      <details className="accordion">
+        <summary>Ringkasan catatan manual</summary>
         <div className="accordion-body">
           {metrics.length ? (
             <dl className="metric-summary">

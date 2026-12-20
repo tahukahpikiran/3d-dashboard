@@ -12,7 +12,7 @@ const SHORT_ROLE = {
   'long-form': 'Long-Form',
 };
 
-export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, onSelect }) {
+export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, motionEnabled, onSelect }) {
   const officeRef = useRef(null);
   const officeApiRef = useRef(null);
   const selectRef = useRef(onSelect);
@@ -26,6 +26,7 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
 
   useEffect(() => { officeApiRef.current?.select(selectedEmployeeId); }, [selectedEmployeeId]);
   useEffect(() => { officeApiRef.current?.setStatuses(statusByEmployee); }, [statusByEmployee]);
+  useEffect(() => { officeApiRef.current?.setMotionEnabled(motionEnabled); }, [motionEnabled]);
 
   return (
     <section className="office-stage" aria-label="Kantor Tahukah Pikiran">

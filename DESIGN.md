@@ -35,6 +35,8 @@ Semua warna UI dideklarasikan sebagai token di `src/styles.css`.
 - Tanpa gradasi dekoratif, glassmorphism, blob background, atau kartu membulat
   di mana-mana.
 - Animasi ringan pada header, dock employee, modal, dan accordion.
+- Gerak employee default hidup di desktop dan ponsel, dengan tombol Gerak
+  Hidup/Mati yang jelas. Preferensi reduced motion tetap mematikan animasi UI.
 - Status dan integrasi yang belum terhubung ditulis apa adanya.
 - Fokus keyboard terlihat dan reduced motion dihormati.
 

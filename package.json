@@ -1,1 +1,23 @@
-{"dependencies":{"@fontsource/fraunces":"^5.3.2","@fontsource/instrument-sans":"^5.3.1","react":"^19.3.1","react-dom":"^19.3.1","three":"^0.187.0"},"devDependencies":{"@vitejs/plugin-react":"^6.3.1","vite":"^8.4.4"},"name":"tahukah-pikiran-3d-dashboard","private":true,"scripts":{"build":"vite build","dev":"vite","preview":"vite preview"},"type":"module","version":"0.1.0"}
+{
+  "dependencies": {
+    "@fontsource/fraunces": "^5.3.2",
+    "@fontsource/instrument-sans": "^5.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  },
+  "name": "tahukah-pikiran-3d-dashboard",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview",
+    "sync:channels": "node scripts/fetch-channel-data.mjs --out public/channel-data.json"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

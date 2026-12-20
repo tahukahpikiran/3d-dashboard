@@ -10,6 +10,7 @@ import Modal from './components/Modal.jsx';
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, downloadJson, loadState, saveState } from './store.js';
 import { dispatchTaskToBackend } from './adapters/aiAdapter.js';
+import { fetchChannelData } from './adapters/channelData.js';
 
 function employeeStatus(tasks, employeeId) {
   const statuses = tasks.filter((task) => task.employeeId === employeeId).map((task) => task.status);
@@ -24,10 +25,31 @@ export default function App() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(employees[0].id);
   const [activeModal, setActiveModal] = useState(null);
   const [toast, setToast] = useState('');
+  const [channelData, setChannelData] = useState(null);
+  const [channelDataLoading, setChannelDataLoading] = useState(true);
+  const [motionEnabled, setMotionEnabled] = useState(() => {
+    try { return localStorage.getItem('tahukah-office-motion') !== 'off'; } catch { return true; }
+  });
   const toastTimer = useRef(null);
   const backendConnected = Boolean(import.meta.env.VITE_API_BASE_URL?.trim());
 
   useEffect(() => { saveState(state); }, [state]);
+  useEffect(() => {
+    try { localStorage.setItem('tahukah-office-motion', motionEnabled ? 'on' : 'off'); } catch { /* abaikan */ }
+  }, [motionEnabled]);
+
+  const loadChannelData = useCallback(async () => {
+    setChannelDataLoading(true);
+    try {
+      setChannelData(await fetchChannelData());
+    } catch (error) {
+      setChannelData({ status: 'error', generatedAt: null, sources: {}, channels: [], posts: [], message: error.message });
+    } finally {
+      setChannelDataLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadChannelData(); }, [loadChannelData]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const showToast = useCallback((message) => {
@@ -108,12 +130,13 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Header activeCount={activeCount} approvalCount={approvalCount} onOpen={setActiveModal} />
+      <Header activeCount={activeCount} approvalCount={approvalCount} motionEnabled={motionEnabled} onToggleMotion={() => setMotionEnabled((value) => !value)} onOpen={setActiveModal} />
       <main className="office-page">
         <OfficePanel
           employees={employees}
           selectedEmployeeId={selectedEmployeeId}
           statusByEmployee={statusByEmployee}
+          motionEnabled={motionEnabled}
           onSelect={openEmployee}
         />
       </main>
@@ -159,17 +182,20 @@ export default function App() {
         description="Enam slot tayang Tahukah Pikiran setiap hari."
         onClose={closeModal}
       >
-        <SchedulePanel schedule={schedule} />
+        <SchedulePanel schedule={schedule} channelData={channelData} />
       </Modal>
 
       <Modal
         open={activeModal === 'evaluation'}
         title="Evaluasi"
-        description="Catatan manual sampai API platform terhubung melalui backend."
+        description="Data API channel dan catatan manual untuk pembanding."
         onClose={closeModal}
         wide
       >
         <EvaluationPanel
+          channelData={channelData}
+          channelDataLoading={channelDataLoading}
+          onRefreshChannelData={loadChannelData}
           metrics={state.metrics}
           onCreateMetric={(metric) => {
             setState((current) => ({
@@ -189,7 +215,7 @@ export default function App() {
       <Modal
         open={activeModal === 'data'}
         title="Data"
-        description={backendConnected ? 'Backend terhubung melalui konfigurasi.' : 'Mode lokal. Data tersimpan di browser ini.'}
+        description={channelData?.generatedAt ? 'Data channel dibaca dari hasil sinkronisasi API.' : 'Tugas tersimpan lokal. Data channel menunggu kredensial API.'}
         onClose={closeModal}
         wide
       >
@@ -197,7 +223,7 @@ export default function App() {
           <details className="accordion" open>
             <summary>Ringkasan</summary>
             <div className="accordion-body">
-              <Stats employees={employees} tasks={state.tasks} metrics={state.metrics} />
+              <Stats employees={employees} tasks={state.tasks} metrics={state.metrics} channelData={channelData} />
             </div>
           </details>
           <details className="accordion">
@@ -211,7 +237,7 @@ export default function App() {
               <p>Import mengganti tugas dan metrik yang ada di browser ini.</p>
             </div>
           </details>
-          <IntegrationPanel integrations={integrations} />
+          <IntegrationPanel integrations={integrations} channelData={channelData} />
         </div>
       </Modal>
 

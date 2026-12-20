@@ -52,10 +52,12 @@ npm run preview
   selesai, dan gagal dalam accordion.
 - Tombol setujui/minta revisi untuk tugas yang menunggu persetujuan.
 - Jadwal posting harian Tahukah Pikiran dalam WIB.
-- Catatan metrik manual untuk evaluasi performa.
+- Data channel API dari `public/channel-data.json` hasil sinkronisasi server.
+- Catatan metrik manual untuk evaluasi performa dan pembanding.
 - Data tersimpan di `localStorage` browser.
 - Export dan import data sebagai JSON.
 - Adapter backend modular di `src/adapters/aiAdapter.js`.
+- Script sinkronisasi Buffer, YouTube, TikTok, dan Facebook di `scripts/fetch-channel-data.mjs`.
 
 ## Mode lokal dan backend
 
@@ -76,6 +78,68 @@ YouTube, TikTok, Facebook, atau layanan lain.
 > Jangan menaruh API key di variabel `VITE_*` atau kode frontend. Semua nilai
 > frontend dapat dibaca pengunjung website. API key harus disimpan dan dipakai
 > hanya di server/backend.
+
+## Menghubungkan API semua channel
+
+Dashboard GitHub Pages bersifat statis, jadi API key tidak boleh ditaruh di
+frontend. Alur yang dipakai:
+
+```text
+Buffer / YouTube / TikTok / Facebook API
+  -> GitHub Actions atau backend (kredensial sebagai secret)
+  -> public/channel-data.json
+  -> dashboard membaca JSON hasil sinkronisasi
+```
+
+Script sinkronisasi sudah mendukung empat sumber:
+
+1. **Buffer API** — satu personal API key untuk channel, antrean, draft,
+   posting terkirim, error, dan metrik YouTube/TikTok/Facebook yang melewati
+   Buffer. Buat key di Buffer **Settings → API → Personal Access** dengan izin
+   baca akun, posting, dan insights. Simpan sebagai GitHub Secret
+   `BUFFER_API_KEY`. Metrik Buffer diperbarui harian dan bisa terlambat
+   sampai sekitar 24 jam.
+2. **YouTube Data API** — untuk subscriber, jumlah video, dan statistik video
+   publik, termasuk video utama yang diupload manual lewat YouTube Studio.
+   Cara paling sederhana: aktifkan YouTube Data API v3 di Google Cloud, buat
+   API key yang dibatasi ke API itu, lalu simpan sebagai `YOUTUBE_API_KEY`.
+   Handle default `@tahukahpikiran`. OAuth opsional memakai
+   `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, dan
+   `YOUTUBE_REFRESH_TOKEN`.
+3. **TikTok Display API** — untuk follower dan metrik video publik. Perlu
+   aplikasi TikTok for Developers dengan Login Kit + Display API dan scope
+   `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`.
+   Simpan token hasil OAuth sebagai secret. Refresh token TikTok berotasi,
+   jadi untuk jangka panjang lebih aman memakai backend dengan penyimpanan
+   token; GitHub Actions cocok untuk access token yang diperbarui manual atau
+   bila refresh token dikelola layanan lain.
+4. **Facebook Graph API** — untuk follower Page, Reels, dan video insights.
+   Perlu Meta app dan Page access token dengan izin `pages_show_list`,
+   `pages_read_engagement`, `read_insights`, dan
+   `pages_manage_engagement` untuk video insights. Simpan
+   `FACEBOOK_PAGE_ID` dan `FACEBOOK_PAGE_ACCESS_TOKEN` sebagai secret.
+
+Untuk menjalankan sinkronisasi terjadwal di GitHub:
+
+1. Buka repository → **Settings → Secrets and variables → Actions**.
+2. Tambahkan secret yang tersedia. Mulai dari `BUFFER_API_KEY` dan
+   `YOUTUBE_API_KEY` sudah cukup untuk antrean Buffer + data YouTube langsung.
+3. Salin `docs/channel-data-workflow.yml` menjadi
+   `.github/workflows/sync-channel-data.yml` di GitHub. File workflow harus
+   ditambahkan manual bila integrasi GitHub yang dipakai tidak punya izin
+   Workflows.
+4. Jalankan workflow **Sync channel data** sekali lewat tab Actions.
+5. Workflow memperbarui `public/channel-data.json`, commit dengan pesan
+   `chore(data): sync channel metrics`, lalu workflow Pages menerbitkan ulang
+   dashboard.
+
+Uji lokal tanpa menulis file:
+
+```bash
+BUFFER_API_KEY=... npm run sync:channels -- --dry-run
+```
+
+Jangan commit `.env`, API key, access token, atau refresh token.
 
 ## Struktur proyek
 
@@ -99,7 +163,7 @@ src/
 1. Backend autentikasi dan database bersama.
 2. Worker/orchestrator yang mengambil antrean dan memperbarui status tugas.
 3. Integrasi API model AI lain melalui backend.
-4. Integrasi Buffer dan API platform untuk status serta metrik otomatis.
+4. Backend token untuk refresh OAuth TikTok/Facebook jangka panjang.
 5. Notifikasi ketika tugas selesai, gagal, atau membutuhkan persetujuan.
 6. Riwayat hasil, lampiran video, dan tautan posting pada setiap tugas.
 
