@@ -35,6 +35,7 @@ export default function TaskBoard({ tasks, employees, onStatusChange, onApprove,
                         <span className="employee-tag" style={{ '--employee': employee.color }}>{employee.name} · {employee.role}</span>
                         <span>Prioritas {PRIORITY[task.priority] ?? task.priority}</span>
                         {task.source === 'kuro' ? <span>Dari Kuro</span> : <span>Lokal</span>}
+                        {(task.sensitive || task.status === 'persetujuan') ? <span className="status status-persetujuan">Butuh persetujuan</span> : null}
                         {task.issueUrl ? <a href={task.issueUrl} target="_blank" rel="noreferrer">Issue</a> : null}
                         <time>{new Date(task.createdAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</time>
                       </div>

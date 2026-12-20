@@ -16,9 +16,41 @@ Kuro memeriksa antrean tiap 5 menit lalu menulis status/hasil kembali.
    `DASHBOARD_PASSPHRASE` = kata sandi buatanmu (simpan di password manager).
    `KURO_TOKEN` = token acak panjang lain (simpan di password manager).
 7. Salin URL Worker, bentuknya `https://tahukah-pikiran-tasks.<subdomain>.workers.dev`.
-8. Di dashboard: menu Data -> Backend realtime -> isi URL Worker dan
-   DASHBOARD_PASSPHRASE, tekan Simpan & uji. Lakukan di tiap perangkat.
+8. Di dashboard: menu Data -> Backend realtime -> isi URL Worker dan kata
+   sandi dashboard, tekan Login. Sesi berlaku 5 hari. Lakukan di tiap perangkat.
 9. Beri tahu Kuro URL Worker-nya di chat. KURO_TOKEN jangan dikirim lewat
    chat; Kuro akan meminta jalur aman untuk menerimanya.
 
 Tanpa backend ini, dashboard tetap memakai jembatan GitHub Issues.
+
+## Keamanan dan hak akses
+
+- Login dashboard: menu Data -> Backend realtime -> isi URL Worker dan kata
+  sandi, tekan Login. Backend memberi token sesi berumur **5 hari**; kata
+  sandi tidak disimpan di browser. Ada tombol Keluar dan Keluar dari semua
+  perangkat untuk mencabut sesi.
+- Kata sandi hanya dipakai untuk login. Permintaan tugas memakai token sesi.
+- Hak akses terpisah tegas:
+  - Sesi dashboard: membuat dan membaca tugas, melihat audit, logout.
+    Tidak bisa mengubah status atau hasil tugas.
+  - KURO_TOKEN: membaca tugas dan mengubah status/hasil.
+    Tidak bisa membuat tugas atas nama user.
+- Login gagal 5 kali dari IP yang sama dalam 15 menit mengunci login dari
+  IP itu selama 30 menit. Maksimal 30 tugas per jam per sesi.
+- Tugas sensitif (mengandung kata seperti posting, jadwalkan, hapus,
+  kirim email/pesan, bayar, ubah pengaturan, push, deploy) otomatis
+  berstatus `persetujuan` dan hanya dikerjakan setelah user menyetujui di
+  chat Muse.
+- Audit log mencatat login sukses/gagal, logout, tugas dibuat, dan perubahan
+  status (100 entri terakhir lewat GET /audit dengan sesi dashboard).
+  Polling status tidak diaudit.
+- Dashboard memeriksa status tiap 5 detik saat tab aktif dan 30 detik saat
+  tab tersembunyi, agar hemat kuota.
+
+## Batas gratis Cloudflare
+
+Paket Workers Free: 100.000 request/hari, KV 100.000 baca/hari,
+1.000 tulis/hari, penyimpanan 1 GB. Pemakaian dashboard ini jauh di bawah
+batas itu. Bila batas terlampaui, layanan berhenti sementara sampai reset
+harian (00.00 UTC), bukan otomatis menagih. Biaya baru muncul bila user
+sendiri upgrade ke paket berbayar.

@@ -64,8 +64,15 @@ export default function App() {
       } catch { /* backend belum siap, pertahankan data terakhir */ }
     }
     refresh();
-    const timer = setInterval(refresh, backendReady(backendConfig) ? 5000 : 60000);
-    return () => { cancelled = true; clearInterval(timer); };
+    let timer;
+    function schedule() {
+      clearInterval(timer);
+      const base = backendReady(backendConfig) ? 5000 : 60000;
+      timer = setInterval(refresh, document.visibilityState === 'hidden' ? Math.max(base, 30000) : base);
+    }
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', schedule); };
   }, [backendConfig]);
   const allTasks = useMemo(() => {
     const remoteIds = new Set(remoteTasks.map((task) => task.id));

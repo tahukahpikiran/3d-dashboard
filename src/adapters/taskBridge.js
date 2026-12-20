@@ -29,21 +29,48 @@ export function buildIssueUrl(task, employee) {
 
 const CONFIG_KEY = 'tahukah-task-backend';
 export function loadBackendConfig() {
-  try { return JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}; } catch { return {}; }
+  try {
+    const config = JSON.parse(localStorage.getItem(CONFIG_KEY)) || {};
+    if (config.passphrase) {
+      // Migrasi config lama: kata sandi tidak lagi disimpan, harus login ulang.
+      const migrated = { url: config.url || '' };
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(migrated));
+      return migrated;
+    }
+    return config;
+  } catch { return {}; }
 }
 export function saveBackendConfig(config) {
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+  const { url, token, expiresAt } = config || {};
+  localStorage.setItem(CONFIG_KEY, JSON.stringify({ url, token, expiresAt }));
 }
 export function backendReady(config) {
-  return Boolean(config?.url?.trim() && config?.passphrase?.trim());
+  return Boolean(config?.url?.trim() && config?.token?.trim()
+    && (!config.expiresAt || new Date(config.expiresAt).getTime() > Date.now()));
 }
 async function backendFetch(config, path, options = {}) {
   const response = await fetch(`${config.url.replace(/\/$/, '')}${path}`, {
     ...options,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.passphrase}`, ...(options.headers || {}) },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.token}`, ...(options.headers || {}) },
   });
   if (!response.ok) throw new Error(`Backend menolak (${response.status})`);
   return response.json();
+}
+export async function loginBackend(url, passphrase) {
+  const base = url.trim().replace(/\/$/, '');
+  const response = await fetch(`${base}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ passphrase }),
+  });
+  if (response.status === 429) throw new Error('Terlalu banyak percobaan gagal. Login dikunci sementara, coba lagi nanti.');
+  if (!response.ok) throw new Error('Login gagal. Periksa URL Worker dan kata sandinya.');
+  const data = await response.json();
+  return { url: base, token: data.token, expiresAt: data.expiresAt };
+}
+export async function logoutBackend(config, all = false) {
+  try { await backendFetch(config, all ? '/logout-all' : '/logout', { method: 'POST' }); } catch { /* sesi lokal tetap dibuang */ }
+  return { url: config?.url || '' };
 }
 export async function fetchBackendTasks(config) {
   const data = await backendFetch(config, '/tasks');

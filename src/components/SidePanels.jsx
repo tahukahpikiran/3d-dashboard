@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UpcomingApiPosts, integrationStatus } from './ChannelDataPanel.jsx';
+import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
 
 function nextScheduleIndex(schedule) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -75,37 +76,52 @@ export function IntegrationPanel({ integrations, channelData }) {
 
 export function BackendSettings({ config, onSave }) {
   const [url, setUrl] = useState(config?.url || '');
-  const [passphrase, setPassphrase] = useState(config?.passphrase || '');
+  const [passphrase, setPassphrase] = useState('');
   const [message, setMessage] = useState('');
-  async function save(event) {
+  const loggedIn = backendReady(config);
+  async function login(event) {
     event.preventDefault();
-    const next = { url: url.trim(), passphrase: passphrase.trim() };
     try {
-      const response = await fetch(`${next.url.replace(/\/$/, '')}/tasks`, {
-        headers: { Authorization: `Bearer ${next.passphrase}` },
-      });
-      if (!response.ok) throw new Error(String(response.status));
+      const next = await loginBackend(url, passphrase);
       onSave(next);
-      setMessage('Backend terhubung. Tugas sekarang terkirim langsung ke Kuro.');
-    } catch {
-      setMessage('Belum terhubung. Periksa URL Worker dan kata sandinya.');
+      setPassphrase('');
+      setMessage('Backend terhubung. Sesi login berlaku 5 hari, tugas terkirim langsung ke Kuro.');
+    } catch (error) {
+      setMessage(error.message);
     }
+  }
+  async function logout(all) {
+    onSave(await logoutBackend(config, all));
+    setMessage(all ? 'Keluar dari semua perangkat. Login lagi untuk memakai backend.' : 'Sudah keluar. Login lagi untuk memakai backend.');
   }
   return (
     <details className="accordion">
       <summary>Backend realtime (Cloudflare)</summary>
       <div className="accordion-body">
-        <p className="panel-note">Isi setelah Worker Cloudflare selesai dibuat. Tanpa ini, tugas dikirim lewat GitHub Issue.</p>
-        <form className="task-form" onSubmit={save}>
-          <label>URL Worker
-            <input placeholder="https://tahukah-pikiran-tasks.xxx.workers.dev" value={url} onChange={(e) => setUrl(e.target.value)} />
-          </label>
-          <label>Kata sandi dashboard
-            <input type="password" autoComplete="off" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
-          </label>
-          <button className="button primary wide" type="submit">Simpan dan uji</button>
-          {message ? <p className="panel-note" role="status">{message}</p> : null}
-        </form>
+        {loggedIn ? (
+          <>
+            <p className="panel-note" role="status">
+              Sesi aktif sampai {new Date(config.expiresAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}.
+              Tugas terkirim langsung ke Kuro. Tugas sensitif seperti posting atau penjadwalan menunggu persetujuanmu di chat.
+            </p>
+            <button className="button wide" type="button" onClick={() => logout(false)}>Keluar</button>
+            <button className="button wide" type="button" onClick={() => logout(true)}>Keluar dari semua perangkat</button>
+          </>
+        ) : (
+          <>
+            <p className="panel-note">Login sekali, sesi berlaku 5 hari. Kata sandi tidak disimpan di browser. Tanpa backend ini, tugas dikirim lewat GitHub Issue.</p>
+            <form className="task-form" onSubmit={login}>
+              <label>URL Worker
+                <input placeholder="https://dashboard.xxx.workers.dev" value={url} onChange={(e) => setUrl(e.target.value)} />
+              </label>
+              <label>Kata sandi dashboard
+                <input type="password" autoComplete="current-password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+              </label>
+              <button className="button primary wide" type="submit">Login</button>
+            </form>
+          </>
+        )}
+        {message ? <p className="panel-note" role="status">{message}</p> : null}
       </div>
     </details>
   );
