@@ -661,3 +661,6 @@ button svg, .tab-button svg, .nav-button svg, .metric-label svg,
   .office-hint-full { display: none; }
   .office-hint-short { display: inline; }
 }
+a.button { text-decoration: none; }
+.accordion-body > h3 { margin: 0.6rem 0 0; }
+.accordion-body > .button.wide { margin-top: 0.55rem; }

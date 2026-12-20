@@ -69,7 +69,7 @@ function tiktokAuthorizeUrl() {
   return `https://www.tiktok.com/v2/auth/authorize/?${params.toString()}`;
 }
 
-export function ChannelDataSummary({ channelData, loading, onRefresh }) {
+export function ChannelDataSummary({ channelData, loading, liveChannel, backendLoggedIn, onRefresh }) {
   const channels = channelData?.channels ?? [];
   const posts = [...(channelData?.posts ?? [])]
     .filter((post) => post.status === 'sent' || post.status === 'published')
@@ -84,6 +84,15 @@ export function ChannelDataSummary({ channelData, loading, onRefresh }) {
         <div>
           <strong>{SOURCE_LABEL[status] ?? status}</strong>
           <span>Sinkronisasi terakhir: {formatWib(channelData?.generatedAt)}</span>
+          {liveChannel?.fetchedAt ? (
+            <span>Data langsung YouTube dan TikTok diperbarui {formatWib(liveChannel.fetchedAt)}{liveChannel.cached ? ' (cache backend, maks 10 menit)' : ''}. Buffer dan Facebook mengikuti sinkronisasi 4 jam.</span>
+          ) : (
+            <span>{backendLoggedIn
+              ? 'Data langsung belum termuat. Tekan Muat ulang data untuk menarik YouTube dan TikTok sekarang.'
+              : 'Login di menu Data untuk data YouTube dan TikTok yang segar. Tanpa login, angka mengikuti sinkronisasi 4 jam.'}</span>
+          )}
+          {liveChannel?.youtube?.status !== 'ok' && liveChannel?.youtube?.message ? <span>{liveChannel.youtube.message}</span> : null}
+          {liveChannel?.tiktok?.status !== 'ok' && liveChannel?.tiktok?.message ? <span>{liveChannel.tiktok.message}</span> : null}
         </div>
         <button className="button" type="button" onClick={onRefresh} disabled={loading}>
           <RefreshCw aria-hidden="true" /> {loading ? 'Memuat…' : 'Muat ulang data'}
@@ -104,7 +113,7 @@ export function ChannelDataSummary({ channelData, loading, onRefresh }) {
             <article className="channel-card" key={`${channel.source}-${channel.id}`}>
               <header>
                 <strong className="channel-title"><PlatformIcon platform={channel.platform} />{PLATFORM_LABEL[channel.platform] ?? channel.platform}</strong>
-                <span>{channel.source === 'buffer' ? 'Buffer' : 'API langsung'}</span>
+                <span>{channel.live ? 'Langsung' : channel.source === 'buffer' ? 'Buffer' : 'API langsung'}</span>
               </header>
               <p>{channel.name}</p>
               <dl>

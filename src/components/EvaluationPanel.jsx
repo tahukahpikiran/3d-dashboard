@@ -4,7 +4,7 @@ import { ChannelDataSummary, PlatformIcon } from './ChannelDataPanel.jsx';
 
 const initialForm = { title: '', platform: 'YouTube', kind: 'Utama', views: 0, likes: 0, comments: 0, shares: 0 };
 
-export default function EvaluationPanel({ channelData, channelDataLoading, onRefreshChannelData, metrics, onCreateMetric, onDeleteMetric }) {
+export default function EvaluationPanel({ channelData, channelDataLoading, liveChannel, backendLoggedIn, onRefreshChannelData, metrics, onCreateMetric, onDeleteMetric }) {
   const [form, setForm] = useState(initialForm);
   const [tab, setTab] = useState('api');
   const totals = useMemo(() => metrics.reduce((acc, metric) => {
@@ -44,7 +44,7 @@ export default function EvaluationPanel({ channelData, channelDataLoading, onRef
         ))}
       </div>
       {tab === 'api' ? <div className="tab-panel" role="tabpanel">
-          <ChannelDataSummary channelData={channelData} loading={channelDataLoading} onRefresh={onRefreshChannelData} />
+          <ChannelDataSummary channelData={channelData} loading={channelDataLoading} liveChannel={liveChannel} backendLoggedIn={backendLoggedIn} onRefresh={onRefreshChannelData} />
       </div> : null}
       {tab === 'summary' ? <div className="tab-panel" role="tabpanel">
           {metrics.length ? (

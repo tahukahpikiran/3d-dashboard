@@ -31,27 +31,17 @@ jobs:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           YOUTUBE_HANDLE: '@tahukahpikiran'
-          # Opsional: isi ketiga secret TikTok setelah otorisasi selesai.
-          # Kosong berarti sumber TikTok langsung berstatus not_configured
-          # dan data TikTok tetap masuk lewat Buffer.
-          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
-          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
-          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
-          TIKTOK_AUTH_CODE: ${{ secrets.TIKTOK_AUTH_CODE }}
-          TIKTOK_TOKEN_ENCRYPTION_KEY: ${{ secrets.TIKTOK_TOKEN_ENCRYPTION_KEY }}
-        run: |
-          if [ -n "$TIKTOK_AUTH_CODE" ]; then
-            npm run tiktok:exchange
-          fi
-          npm run sync:channels
+          # TikTok langsung TIDAK lagi ditarik workflow ini. Refresh token
+          # TikTok berotasi dan hanya boleh dimiliki satu sistem: backend
+          # Cloudflare (GET /channel-live). Workflow ini hanya Buffer,
+          # YouTube, dan Facebook lewat Buffer. Hapus/kosongkan secret
+          # TikTok lama di repo agar tidak ada dua pemilik token.
+        run: npm run sync:channels
       - name: Commit updated channel data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/channel-data.json
-          if [ -f .tiktok-refresh-token.enc.json ]; then
-            git add .tiktok-refresh-token.enc.json
-          fi
           if git diff --cached --quiet; then
             echo "Tidak ada perubahan data channel."
             exit 0

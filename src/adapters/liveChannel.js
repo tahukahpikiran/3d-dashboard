@@ -1,0 +1,112 @@
+/**
+ * Data channel langsung dari backend Cloudflare (YouTube + TikTok).
+ * Backend memegang kredensial dan cache 10 menit; frontend hanya memakai
+ * token sesi login dashboard. Buffer tetap dari sinkronisasi 4 jam.
+ */
+import { backendReady } from './taskBridge.js';
+
+async function liveFetch(config, path, options = {}) {
+  const response = await fetch(`${config.url.replace(/\/$/, '')}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.token}`,
+      ...(options.headers || {}),
+    },
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.message || `Backend menolak (${response.status})`);
+    error.status = response.status;
+    error.retryAfterSeconds = data?.retryAfterSeconds;
+    throw error;
+  }
+  return data;
+}
+
+export async function fetchLiveChannel(config, { force = false } = {}) {
+  if (!backendReady(config)) return null;
+  return liveFetch(config, `/channel-live${force ? '?force=1' : ''}`);
+}
+
+export async function connectTikTok(config, code) {
+  return liveFetch(config, '/tiktok/connect', {
+    method: 'POST',
+    body: JSON.stringify({ code: code.trim() }),
+  });
+}
+
+function upsertChannel(channels, platform, patch) {
+  const index = channels.findIndex((channel) => channel.platform === platform && channel.source !== 'buffer');
+  const fallback = channels.findIndex((channel) => channel.platform === platform);
+  const target = index >= 0 ? index : fallback;
+  if (target >= 0) {
+    channels[target] = { ...channels[target], ...patch, live: true };
+  } else {
+    channels.push({ id: platform, platform, source: 'live', scheduledCount: 0, ...patch, live: true });
+  }
+}
+
+function mergeVideos(posts, platform, videos) {
+  const byKey = new Map(posts.map((post) => [`${post.platform}:${post.url || post.id}`, post]));
+  for (const video of videos || []) {
+    const key = `${platform}:${video.url || video.id}`;
+    const existing = byKey.get(key);
+    byKey.set(key, {
+      ...(existing || {}),
+      id: existing?.id || `live-${platform}-${video.id}`,
+      platform,
+      source: 'live',
+      status: 'sent',
+      title: video.title || existing?.title || 'Tanpa judul',
+      url: video.url || existing?.url || null,
+      publishedAt: video.publishedAt || existing?.publishedAt || null,
+      metrics: {
+        ...(existing?.metrics || {}),
+        views: video.views,
+        likes: video.likes,
+        comments: video.comments,
+        ...(video.shares != null ? { shares: video.shares } : {}),
+      },
+      metricsUpdatedAt: null,
+    });
+  }
+  return [...byKey.values()];
+}
+
+/** Gabungkan data langsung menimpa angka sinkronisasi 4 jam, tanpa mengubah aslinya. */
+export function mergeLiveChannelData(channelData, live) {
+  if (!channelData || !live) return channelData;
+  const channels = [...(channelData.channels || [])];
+  let posts = [...(channelData.posts || [])];
+  if (live.youtube?.status === 'ok') {
+    upsertChannel(channels, 'youtube', {
+      name: live.youtube.name,
+      followers: live.youtube.subscriberCount,
+      postCount: live.youtube.videoCount,
+    });
+    posts = mergeVideos(posts, 'youtube', live.youtube.videos);
+  }
+  if (live.tiktok?.status === 'ok') {
+    upsertChannel(channels, 'tiktok', {
+      name: live.tiktok.name,
+      followers: live.tiktok.followerCount,
+      postCount: live.tiktok.videoCount,
+    });
+    posts = mergeVideos(posts, 'tiktok', live.tiktok.videos);
+  }
+  return {
+    ...channelData,
+    channels,
+    posts,
+    live: {
+      fetchedAt: live.fetchedAt,
+      cached: live.cached,
+      tiktokConnected: live.tiktokConnected,
+      youtubeStatus: live.youtube?.status,
+      tiktokStatus: live.tiktok?.status,
+      youtubeMessage: live.youtube?.message,
+      tiktokMessage: live.tiktok?.message,
+    },
+  };
+}

@@ -21,7 +21,7 @@ Kuro memeriksa antrean tiap 5 menit lalu menulis status/hasil kembali.
 9. Beri tahu Kuro URL Worker-nya di chat. KURO_TOKEN jangan dikirim lewat
    chat; Kuro akan meminta jalur aman untuk menerimanya.
 
-Tanpa backend ini, dashboard tetap memakai jembatan GitHub Issues.
+Tanpa login backend, tugas tidak bisa dikirim dari dashboard.
 
 ## Keamanan dan hak akses
 
@@ -54,3 +54,39 @@ Paket Workers Free: 100.000 request/hari, KV 100.000 baca/hari,
 batas itu. Bila batas terlampaui, layanan berhenti sementara sampai reset
 harian (00.00 UTC), bukan otomatis menagih. Biaya baru muncul bila user
 sendiri upgrade ke paket berbayar.
+
+## Data channel langsung (YouTube dan TikTok)
+
+Buffer dan Facebook tetap disinkronkan 4 jam sekali lewat GitHub Actions
+karena kuota Buffer Free (3.000 request per 30 hari) dan metrik Buffer
+diperbarui harian. YouTube dan TikTok langsung ditarik backend saat diminta:
+
+1. Di Cloudflare Worker -> Settings -> Variables and Secrets, tambahkan
+   secret `YOUTUBE_API_KEY`, `TIKTOK_CLIENT_KEY`, dan
+   `TIKTOK_CLIENT_SECRET`. Nilai yang sama seperti GitHub Secret boleh
+   dipakai untuk YouTube dan client key/secret TikTok.
+2. Tempel ulang `backend/cloudflare-worker.js` terbaru, Deploy.
+3. Login di dashboard menu Data -> Backend realtime. Bagian
+   **Data channel langsung** menunjukkan status YouTube dan TikTok.
+4. Hubungkan TikTok: tekan **Hubungkan TikTok**, masukkan Client key
+   sandbox di halaman otorisasi, login sebagai @tahukahpikiran, salin kode
+   otorisasi dari halaman callback, tempel ke field kode di menu Data,
+   tekan **Simpan kode**. Kode hanya berlaku sekali dan cepat kedaluwarsa.
+5. Buka menu Evaluasi: data langsung dimuat otomatis dan menimpa angka
+   YouTube/TikTok dari sinkronisasi. Tombol muat ulang menarik data segar.
+
+Backend meng-cache hasil 10 menit di KV. Muat paksa (`force`) dibatasi
+1 kali per 2 menit per sesi. Semua tetap di paket gratis Cloudflare:
+request hanya terjadi saat dashboard dibuka atau tombol muat ulang ditekan.
+
+### Kepemilikan refresh token TikTok
+
+Refresh token TikTok berotasi: setiap dipakai, token lama langsung tidak
+berlaku dan diganti baru. Karena itu token hanya boleh dimiliki **satu**
+sistem, yaitu backend Cloudflare ini (disimpan di KV privat akunmu).
+Workflow GitHub Actions tidak lagi memakai TikTok. Di workflow aktif
+`.github/workflows/sync-channel-data.yml`, kosongkan atau hapus env dan
+secret TikTok (`TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
+`TIKTOK_REFRESH_TOKEN`, `TIKTOK_AUTH_CODE`, `TIKTOK_TOKEN_ENCRYPTION_KEY`)
+dan langkah `tiktok:exchange`. Data TikTok lama di `channel-data.json`
+menjadi cadangan; angka segar dari backend menimpanya di dashboard.

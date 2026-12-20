@@ -10,6 +10,7 @@ import Modal from './components/Modal.jsx';
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, downloadJson, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
+import { fetchLiveChannel, mergeLiveChannelData } from './adapters/liveChannel.js';
 import { backendReady, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
 function employeeStatus(tasks, employeeId) {
@@ -28,6 +29,8 @@ export default function App() {
   const [channelData, setChannelData] = useState(null);
   const [channelDataLoading, setChannelDataLoading] = useState(true);
   const [remoteTasks, setRemoteTasks] = useState([]);
+  const [liveChannel, setLiveChannel] = useState(null);
+  const [liveLoading, setLiveLoading] = useState(false);
   const [backendConfig, setBackendConfig] = useState(loadBackendConfig);
   const [motionEnabled, setMotionEnabled] = useState(() => {
     try { return localStorage.getItem('tahukah-office-motion') !== 'off'; } catch { return true; }
@@ -52,6 +55,28 @@ export default function App() {
   }, []);
 
   useEffect(() => { loadChannelData(); }, [loadChannelData]);
+  const loadLiveChannel = useCallback(async (force = false) => {
+    if (!backendReady(backendConfig)) return;
+    setLiveLoading(true);
+    try {
+      setLiveChannel(await fetchLiveChannel(backendConfig, { force }));
+    } catch (error) {
+      if (force) {
+        showToast(error.status === 429
+          ? `Data segar baru saja dimuat. Coba lagi dalam ${error.retryAfterSeconds || 120} detik.`
+          : 'Data langsung belum bisa dimuat. Menampilkan data sinkronisasi terakhir.');
+      }
+    } finally {
+      setLiveLoading(false);
+    }
+  }, [backendConfig]);
+  useEffect(() => {
+    if (activeModal === 'evaluation') loadLiveChannel(false);
+  }, [activeModal, loadLiveChannel]);
+  const mergedChannelData = useMemo(
+    () => mergeLiveChannelData(channelData, liveChannel),
+    [channelData, liveChannel],
+  );
   useEffect(() => {
     let cancelled = false;
     async function refresh() {
@@ -225,9 +250,11 @@ export default function App() {
         wide
       >
         <EvaluationPanel
-          channelData={channelData}
-          channelDataLoading={channelDataLoading}
-          onRefreshChannelData={loadChannelData}
+          channelData={mergedChannelData}
+          channelDataLoading={channelDataLoading || liveLoading}
+          liveChannel={liveChannel}
+          backendLoggedIn={backendReady(backendConfig)}
+          onRefreshChannelData={() => { loadChannelData(); loadLiveChannel(true); }}
           metrics={state.metrics}
           onCreateMetric={(metric) => {
             setState((current) => ({

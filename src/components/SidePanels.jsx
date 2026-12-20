@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { UpcomingApiPosts, integrationStatus } from './ChannelDataPanel.jsx';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
+import { connectTikTok, fetchLiveChannel } from '../adapters/liveChannel.js';
 
 function nextScheduleIndex(schedule) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -78,7 +79,39 @@ export function BackendSettings({ config, onSave }) {
   const [url, setUrl] = useState(config?.url || '');
   const [passphrase, setPassphrase] = useState('');
   const [message, setMessage] = useState('');
+  const [live, setLive] = useState(null);
+  const [liveMessage, setLiveMessage] = useState('');
+  const [tiktokCode, setTiktokCode] = useState('');
   const loggedIn = backendReady(config);
+  useEffect(() => {
+    if (!loggedIn) return;
+    let cancelled = false;
+    fetchLiveChannel(config)
+      .then((data) => { if (!cancelled) setLive(data); })
+      .catch(() => { if (!cancelled) setLiveMessage('Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.'); });
+    return () => { cancelled = true; };
+  }, [config, loggedIn]);
+  async function loadFresh() {
+    try {
+      setLive(await fetchLiveChannel(config, { force: true }));
+      setLiveMessage('Data segar dimuat dari YouTube dan TikTok.');
+    } catch (error) {
+      setLiveMessage(error.status === 429
+        ? `Baru saja dimuat. Coba lagi dalam ${error.retryAfterSeconds || 120} detik.`
+        : error.message);
+    }
+  }
+  async function saveTikTokCode(event) {
+    event.preventDefault();
+    try {
+      await connectTikTok(config, tiktokCode);
+      setTiktokCode('');
+      setLiveMessage('TikTok terhubung ke backend. Memuat data segar…');
+      setLive(await fetchLiveChannel(config, { force: true }).catch(() => null));
+    } catch (error) {
+      setLiveMessage(error.message);
+    }
+  }
   async function login(event) {
     event.preventDefault();
     try {
@@ -104,12 +137,35 @@ export function BackendSettings({ config, onSave }) {
               Sesi aktif sampai {new Date(config.expiresAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}.
               Tugas terkirim langsung ke Kuro. Tugas sensitif seperti posting atau penjadwalan menunggu persetujuanmu di chat.
             </p>
+            <h3>Data channel langsung</h3>
+            <p className="panel-note" role="status">
+              YouTube: {live?.youtube?.status === 'ok' ? 'terhubung' : live?.youtube?.message || 'memeriksa…'}<br />
+              TikTok: {live?.tiktok?.status === 'ok' ? 'terhubung' : live?.tiktok?.message || 'memeriksa…'}
+            </p>
+            <p className="panel-note">
+              Data langsung ditarik saat diminta dan di-cache backend 10 menit.
+              Buffer dan Facebook tetap sinkronisasi 4 jam karena kuota Buffer Free.
+            </p>
+            <button className="button wide" type="button" onClick={loadFresh}>Muat data segar</button>
+            <p className="panel-note">
+              Hubungkan TikTok: buka halaman otorisasi, login sebagai @tahukahpikiran,
+              salin kode otorisasi dari halaman callback, lalu tempel di sini.
+              Kode hanya berlaku sekali dan cepat kedaluwarsa.
+            </p>
+            <a className="button wide" href={`${import.meta.env.BASE_URL}tiktok-auth.html`} target="_blank" rel="noreferrer">Hubungkan TikTok</a>
+            <form className="task-form" onSubmit={saveTikTokCode}>
+              <label>Kode otorisasi TikTok
+                <input autoComplete="off" value={tiktokCode} onChange={(e) => setTiktokCode(e.target.value)} />
+              </label>
+              <button className="button primary wide" type="submit" disabled={!tiktokCode.trim()}>Simpan kode</button>
+            </form>
+            {liveMessage ? <p className="panel-note" role="status">{liveMessage}</p> : null}
             <button className="button wide" type="button" onClick={() => logout(false)}>Keluar</button>
             <button className="button wide" type="button" onClick={() => logout(true)}>Keluar dari semua perangkat</button>
           </>
         ) : (
           <>
-            <p className="panel-note">Login sekali, sesi berlaku 5 hari. Kata sandi tidak disimpan di browser. Tanpa backend ini, tugas dikirim lewat GitHub Issue.</p>
+            <p className="panel-note">Login sekali, sesi berlaku 5 hari. Kata sandi tidak disimpan di browser. Tanpa login, tugas tidak bisa dikirim dan data channel mengikuti sinkronisasi 4 jam.</p>
             <form className="task-form" onSubmit={login}>
               <label>URL Worker
                 <input placeholder="https://dashboard.xxx.workers.dev" value={url} onChange={(e) => setUrl(e.target.value)} />

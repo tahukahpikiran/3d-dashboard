@@ -3,6 +3,16 @@
 //   KV namespace binding: TASKS_KV
 //   Secret DASHBOARD_PASSPHRASE : kata sandi login dashboard (hanya untuk POST /login)
 //   Secret KURO_TOKEN           : token khusus Kuro untuk mengubah status/hasil
+//   Secret YOUTUBE_API_KEY      : YouTube Data API (data langsung, opsional)
+//   Secret TIKTOK_CLIENT_KEY    : app TikTok for Developers (opsional)
+//   Secret TIKTOK_CLIENT_SECRET : pasangan client key TikTok (opsional)
+//   Var YOUTUBE_HANDLE          : opsional, bawaan @tahukahpikiran
+//
+// Data channel langsung: GET /channel-live (sesi dashboard) menarik YouTube
+// dan TikTok saat diminta, cache KV 10 menit. Buffer tetap sinkron 4 jam
+// lewat GitHub Actions karena kuota API-nya. Refresh token TikTok hanya
+// dimiliki backend ini (KV 'tiktok-refresh') dan berotasi tiap dipakai;
+// workflow GitHub tidak boleh memakai TikTok lagi.
 //
 // Hak akses:
 //   Sesi dashboard (token dari /login, umur 5 hari): buat + baca tugas, audit, logout.
@@ -122,6 +132,180 @@ async function handleLogin(req, env) {
   return json({ token, expiresAt });
 }
 
+const LIVE_CACHE_TTL = 10 * 60; // detik
+const LIVE_FORCE_WINDOW = 2 * 60; // detik, maks 1 force per sesi
+const TIKTOK_REDIRECT_URI = 'https://tahukahpikiran.github.io/3d-dashboard/tiktok-callback.html';
+const num = (value) => (value == null || value === '' ? null : Number(value));
+
+async function fetchJson(url, options = {}) {
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return data;
+}
+
+async function fetchYouTubeLive(env) {
+  if (!env.YOUTUBE_API_KEY) return { status: 'not_configured', message: 'YOUTUBE_API_KEY belum dipasang di Cloudflare.' };
+  try {
+    const handle = env.YOUTUBE_HANDLE || '@tahukahpikiran';
+    const key = encodeURIComponent(env.YOUTUBE_API_KEY);
+    const channelData = await fetchJson(
+      `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&forHandle=${encodeURIComponent(handle)}&key=${key}`,
+    );
+    const channel = channelData?.items?.[0];
+    if (!channel) return { status: 'error', message: 'Channel YouTube tidak ditemukan.' };
+    const uploads = channel.contentDetails?.relatedPlaylists?.uploads;
+    let videos = [];
+    if (uploads) {
+      const playlist = await fetchJson(
+        `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(uploads)}&maxResults=20&key=${key}`,
+      );
+      const ids = (playlist?.items || []).map((item) => item.contentDetails?.videoId).filter(Boolean);
+      if (ids.length) {
+        const detail = await fetchJson(
+          `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.join(',')}&key=${key}`,
+        );
+        videos = (detail?.items || []).map((video) => ({
+          id: video.id,
+          title: video.snippet?.title || '',
+          publishedAt: video.snippet?.publishedAt || null,
+          views: num(video.statistics?.viewCount),
+          likes: num(video.statistics?.likeCount),
+          comments: num(video.statistics?.commentCount),
+          url: `https://www.youtube.com/watch?v=${video.id}`,
+        }));
+      }
+    }
+    return {
+      status: 'ok',
+      name: channel.snippet?.title || 'Tahukah Pikiran',
+      subscriberCount: num(channel.statistics?.subscriberCount),
+      videoCount: num(channel.statistics?.videoCount),
+      totalViews: num(channel.statistics?.viewCount),
+      videos,
+    };
+  } catch {
+    return { status: 'error', message: 'Gagal membaca YouTube Data API.' };
+  }
+}
+
+async function tiktokTokenRequest(env, params) {
+  const response = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_key: env.TIKTOK_CLIENT_KEY,
+      client_secret: env.TIKTOK_CLIENT_SECRET,
+      ...params,
+    }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.access_token) throw new Error('token');
+  return data;
+}
+
+async function fetchTikTokLive(env) {
+  if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) {
+    return { status: 'not_configured', message: 'Secret TikTok belum dipasang di Cloudflare.' };
+  }
+  const refreshToken = await env.TASKS_KV.get('tiktok-refresh');
+  if (!refreshToken) return { status: 'not_configured', message: 'TikTok belum dihubungkan. Hubungkan lewat menu Data.' };
+  try {
+    const token = await tiktokTokenRequest(env, {
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    });
+    // Rotasi: refresh token lama langsung tidak berlaku, simpan penggantinya.
+    if (token.refresh_token) await env.TASKS_KV.put('tiktok-refresh', token.refresh_token);
+    const auth = { Authorization: `Bearer ${token.access_token}` };
+    const userData = await fetchJson(
+      'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,username,follower_count,following_count,likes_count,video_count',
+      { headers: auth },
+    );
+    const user = userData?.data?.user || {};
+    const videoData = await fetchJson(
+      'https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,create_time,share_url,view_count,like_count,comment_count,share_count',
+      {
+        method: 'POST',
+        headers: { ...auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ max_count: 20 }),
+      },
+    );
+    const videos = (videoData?.data?.videos || []).map((video) => ({
+      id: String(video.id),
+      title: video.title || video.video_description || '',
+      publishedAt: video.create_time ? new Date(video.create_time * 1000).toISOString() : null,
+      views: num(video.view_count),
+      likes: num(video.like_count),
+      comments: num(video.comment_count),
+      shares: num(video.share_count),
+      url: video.share_url || null,
+    }));
+    return {
+      status: 'ok',
+      name: user.display_name || user.username || 'Tahukah Pikiran',
+      followerCount: num(user.follower_count),
+      followingCount: num(user.following_count),
+      likesCount: num(user.likes_count),
+      videoCount: num(user.video_count),
+      videos,
+    };
+  } catch {
+    return { status: 'error', message: 'Gagal membaca TikTok. Hubungkan ulang bila izin kedaluwarsa.' };
+  }
+}
+
+async function handleChannelLive(req, env, url, session) {
+  if (!session) return json({ error: 'unauthorized' }, 401);
+  const force = url.searchParams.get('force') === '1';
+  if (force) {
+    const forceKey = `liveforce:${session.hash}`;
+    const last = Number(await env.TASKS_KV.get(forceKey)) || 0;
+    const wait = LIVE_FORCE_WINDOW - Math.floor((Date.now() - last) / 1000);
+    if (last && wait > 0) return json({ error: 'rate_limited', retryAfterSeconds: wait }, 429);
+    await env.TASKS_KV.put(forceKey, String(Date.now()), { expirationTtl: LIVE_FORCE_WINDOW });
+  } else {
+    const cached = await env.TASKS_KV.get('channel-live');
+    if (cached) return json({ ...JSON.parse(cached), cached: true });
+  }
+  const [youtube, tiktok] = await Promise.all([fetchYouTubeLive(env), fetchTikTokLive(env)]);
+  const payload = {
+    fetchedAt: new Date().toISOString(),
+    cached: false,
+    tiktokConnected: tiktok.status === 'ok' || Boolean(await env.TASKS_KV.get('tiktok-refresh')),
+    youtube,
+    tiktok,
+  };
+  if (youtube.status === 'ok' || tiktok.status === 'ok') {
+    await env.TASKS_KV.put('channel-live', JSON.stringify(payload), { expirationTtl: LIVE_CACHE_TTL });
+  }
+  return json(payload);
+}
+
+async function handleTikTokConnect(req, env, session) {
+  if (!session) return json({ error: 'unauthorized' }, 401);
+  if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) {
+    return json({ error: 'not_configured', message: 'Secret TikTok belum dipasang di Cloudflare.' }, 503);
+  }
+  const body = await req.json().catch(() => null);
+  const code = String(body?.code || '').trim();
+  if (!code) return json({ error: 'invalid code' }, 400);
+  try {
+    const token = await tiktokTokenRequest(env, {
+      grant_type: 'authorization_code',
+      code: decodeURIComponent(code),
+      redirect_uri: TIKTOK_REDIRECT_URI,
+    });
+    if (!token.refresh_token) return json({ error: 'no_refresh_token' }, 502);
+    await env.TASKS_KV.put('tiktok-refresh', token.refresh_token);
+    await env.TASKS_KV.delete('channel-live');
+    await audit(env, { event: 'tiktok_connected', ip: clientIp(req) });
+    return json({ ok: true });
+  } catch {
+    return json({ error: 'exchange_failed', message: 'Kode otorisasi gagal ditukar. Kode hanya berlaku sekali dan cepat kedaluwarsa, buat kode baru lalu coba lagi.' }, 502);
+  }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -144,6 +328,12 @@ export default {
       await Promise.all(listed.keys.map((key) => env.TASKS_KV.delete(key.name)));
       await audit(env, { event: 'logout_semua', ip: clientIp(req), count: listed.keys.length });
       return json({ ok: true, revoked: listed.keys.length });
+    }
+    if (url.pathname === '/channel-live' && req.method === 'GET') {
+      return handleChannelLive(req, env, url, session);
+    }
+    if (url.pathname === '/tiktok/connect' && req.method === 'POST') {
+      return handleTikTokConnect(req, env, session);
     }
     if (url.pathname === '/audit' && req.method === 'GET') {
       if (!session) return json({ error: 'unauthorized' }, 401);
