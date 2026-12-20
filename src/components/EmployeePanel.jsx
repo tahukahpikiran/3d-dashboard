@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { PRIORITY, STATUS } from '../constants.js';
+import { ClipboardList, ListTodo, Send } from 'lucide-react';
 
 export default function EmployeePanel({ employee, status, tasks, onCreateTask }) {
   const [title, setTitle] = useState('');
   const [instruction, setInstruction] = useState('');
   const [priority, setPriority] = useState('normal');
+  const [tab, setTab] = useState('task');
   const titleRef = useRef(null);
 
-  useEffect(() => { setTitle(''); setInstruction(''); setPriority('normal'); }, [employee.id]);
+  useEffect(() => { setTitle(''); setInstruction(''); setPriority('normal'); setTab('task'); }, [employee.id]);
 
   async function submit(event) {
     event.preventDefault();
@@ -26,9 +28,13 @@ export default function EmployeePanel({ employee, status, tasks, onCreateTask })
         </div>
       </div>
 
-      <details className="accordion" open>
-        <summary>Beri tugas</summary>
-        <div className="accordion-body">
+      <div className="tabs">
+        <div className="tab-list" role="tablist" aria-label={`Menu ${employee.name}`}>
+          <button type="button" role="tab" aria-selected={tab === 'task'} className={`tab-button ${tab === 'task' ? 'active' : ''}`} onClick={() => setTab('task')}><Send aria-hidden="true" />Beri tugas</button>
+          <button type="button" role="tab" aria-selected={tab === 'role'} className={`tab-button ${tab === 'role' ? 'active' : ''}`} onClick={() => setTab('role')}><ClipboardList aria-hidden="true" />Tanggung jawab</button>
+          <button type="button" role="tab" aria-selected={tab === 'tasks'} className={`tab-button ${tab === 'tasks' ? 'active' : ''}`} onClick={() => setTab('tasks')}><ListTodo aria-hidden="true" />Tugas ({tasks.length})</button>
+        </div>
+      {tab === 'task' ? <div className="tab-panel" role="tabpanel">
           <div className="templates">
             {employee.templates.map((template) => (
               <button type="button" key={template} onClick={() => { setTitle(template); titleRef.current?.focus(); }}>
@@ -50,23 +56,15 @@ export default function EmployeePanel({ employee, status, tasks, onCreateTask })
                 <option value="tinggi">Tinggi</option>
               </select>
             </label>
-            <button className="button primary wide" type="submit">Kirim ke {employee.name}</button>
+            <button className="button primary wide" type="submit"><Send aria-hidden="true" />Kirim ke {employee.name}</button>
           </form>
-        </div>
-      </details>
-
-      <details className="accordion">
-        <summary>Tanggung jawab</summary>
-        <div className="accordion-body">
+      </div> : null}
+      {tab === 'role' ? <div className="tab-panel" role="tabpanel">
           <ul className="responsibilities">
             {employee.responsibilities.map((item) => <li key={item}>{item}</li>)}
           </ul>
-        </div>
-      </details>
-
-      <details className="accordion">
-        <summary>Tugas {employee.name} <span>{tasks.length}</span></summary>
-        <div className="accordion-body">
+      </div> : null}
+      {tab === 'tasks' ? <div className="tab-panel" role="tabpanel">
           {tasks.length ? (
             <ul className="employee-tasks">
               {tasks.slice().reverse().map((task) => (
@@ -77,8 +75,8 @@ export default function EmployeePanel({ employee, status, tasks, onCreateTask })
               ))}
             </ul>
           ) : <p className="empty-copy">Belum ada tugas untuk {employee.name}.</p>}
-        </div>
-      </details>
+      </div> : null}
+      </div>
     </div>
   );
 }

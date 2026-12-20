@@ -1171,6 +1171,8 @@ export function createOffice(container, employees, onSelect) {
   controls.maxPolarAngle = Math.PI * 0.52;
   controls.minPolarAngle = Math.PI * 0.18;
   let userMovedCamera = false;
+  let savedCamera = null;
+  let cameraGoal = null;
   controls.addEventListener('start', () => {
     userMovedCamera = true;
   });
@@ -1427,10 +1429,14 @@ export function createOffice(container, employees, onSelect) {
       selectionRing.scale.setScalar(1 + Math.sin(elapsed * 3.2) * 0.04);
     }
 
-    const focusedView = [...employeeViews.values()].find((view) => view.focused);
-    if (focusedView) {
-      controls.target.x += ((focusedView.person.root.position.x + 2.6) - controls.target.x) * Math.min(1, delta * 2.4);
-      controls.target.z += (focusedView.person.root.position.z - controls.target.z) * Math.min(1, delta * 2.4);
+    if (cameraGoal) {
+      const blend = 1 - Math.exp(-delta * 3.2);
+      camera.position.lerp(cameraGoal.position, blend);
+      controls.target.lerp(cameraGoal.target, blend);
+      if (camera.position.distanceTo(cameraGoal.position) < 0.03 && !cameraGoal.hold) {
+        cameraGoal = null;
+        controls.enabled = true;
+      }
     }
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -12.2, 12.2);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0, 3.2);
@@ -1445,13 +1451,31 @@ export function createOffice(container, employees, onSelect) {
       if (employeeViews.has(employeeId)) selectedEmployeeId = employeeId;
     },
     setFocused(employeeId) {
+      if (employeeId && !savedCamera) {
+        savedCamera = { position: camera.position.clone(), target: controls.target.clone() };
+      }
+      if (!employeeId && savedCamera) {
+        cameraGoal = { position: savedCamera.position, target: savedCamera.target, hold: false };
+        savedCamera = null;
+        controls.enabled = false;
+      }
       for (const view of employeeViews.values()) {
         const focused = view.employee.id === employeeId;
         if (focused && !view.focused) { view.walking = false; view.route = []; }
         if (!focused && view.focused) view.activityRemaining = Math.min(view.activityRemaining, 1.2);
         view.focused = focused;
       }
-      if (employeeId && employeeViews.has(employeeId)) selectedEmployeeId = employeeId;
+      if (employeeId && employeeViews.has(employeeId)) {
+        selectedEmployeeId = employeeId;
+        const view = employeeViews.get(employeeId);
+        const pos = view.person.root.position;
+        cameraGoal = {
+          position: new THREE.Vector3(pos.x + 1.15, 1.85, pos.z + 4.6),
+          target: new THREE.Vector3(pos.x + 0.95, 1.05, pos.z),
+          hold: true,
+        };
+        controls.enabled = false;
+      }
     },
     setMotionEnabled(enabled) {
       motionEnabled = Boolean(enabled);

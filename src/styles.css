@@ -601,3 +601,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--rust); outline: 
 .tab-button.active { background: var(--accent); border-color: var(--accent); color: var(--background); }
 .tab-panel { animation: accordion-in 220ms ease both; }
 @media (max-width: 640px) { .modal-side { width: calc(100% - 1rem); height: auto; max-height: calc(100dvh - 1rem); margin: auto 0.5rem 0.5rem; } }
+
+/* Icon + label alignment: one baseline everywhere */
+button svg, .tab-button svg, .nav-button svg, .metric-label svg,
+.channel-metric-label svg, .metric-number svg, .channel-title svg,
+.channel-post-meta svg { display: block; flex: 0 0 auto; }
+.nav-button, .tab-button, .button, .metric-label, .channel-metric-label,
+.metric-number, .channel-title, .channel-post-meta, .employee-chip,
+.channel-data-head, .integration, .schedule-item, .metric-row,
+.channel-card header, .accordion > summary { align-items: center; }
+.nav-button, .tab-button, .button { line-height: 1; }
+.nav-button span, .accordion > summary span { display: inline-flex; align-items: center; line-height: 1.2; }
+.metric-label, .channel-metric-label { line-height: 1.25; }
+.channel-post-meta { line-height: 1.35; }
+.employee-chip-text { display: grid; align-content: center; gap: 0.12rem; line-height: 1.25; }
+.brand-copy { display: grid; align-content: center; gap: 0.1rem; line-height: 1.2; }
+.modal-close, .icon-button { display: grid; place-items: center; line-height: 0; }
+.status { display: inline-flex; align-items: center; line-height: 1.25; }
