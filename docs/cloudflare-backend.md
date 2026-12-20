@@ -157,3 +157,27 @@ login; token Kuro ditolak). Setujui mengubah status menjadi `menunggu`
 dengan `approvedAt`, lalu Kuro mengerjakannya; Tolak mengubah status
 menjadi `gagal` dengan hasil "Ditolak dari dashboard". Persetujuan tidak
 perlu lewat chat kecuali urgent.
+
+## Papan produksi dan preview video final
+
+Menu **Produksi** menampilkan papan proses batch 5 hari (naskah, produksi,
+QC, konfirmasi akhir, penjadwalan, tayang, evaluasi) dari KV
+`production-batches` lewat `GET /batches`, hanya sesi login. Kuro menulis
+batch lewat `PUT /batches` dan memperbarui tahap/video lewat
+`PATCH /batches/:id` dengan token khusus Kuro.
+
+Preview video final disimpan sementara di KV yang sama
+(`preview:<key>`, maks 24MB per file, `video/mp4`): Kuro mengunggah dan
+menghapusnya, sesi login yang memutarnya. Token sesi dikirim lewat header
+Authorization, tidak pernah di URL. Preview dihapus setelah batch
+terjadwal agar KV tetap kecil. Konfirmasi akhir hanya dari dashboard:
+`POST /batches/:id/videos/:videoId/approve` dan `/revise` (dengan catatan
+revisi); token Kuro ditolak. Bila semua video disetujui, tahap konfirmasi
+selesai dan penjadwalan jalan otomatis lewat jembatan tugas.
+
+```text
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py batches-sync <file.json>
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py batch-update <batch-id> <patch.json>
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py preview-upload <preview-key> <video.mp4>
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py preview-delete <preview-key>
+```

@@ -5,11 +5,13 @@ import EmployeePanel from './components/EmployeePanel.jsx';
 import TaskBoard from './components/TaskBoard.jsx';
 import { DataPanel, SchedulePanel } from './components/SidePanels.jsx';
 import EvaluationPanel from './components/EvaluationPanel.jsx';
+import ProductionPanel from './components/ProductionPanel.jsx';
 import Modal from './components/Modal.jsx';
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
 import { fetchLiveChannel, mergeLiveChannelData } from './adapters/liveChannel.js';
+import { fetchBatches, pendingConfirmationCount } from './adapters/production.js';
 import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
 function employeeStatus(tasks, employeeId) {
@@ -31,6 +33,9 @@ export default function App() {
   const [liveChannel, setLiveChannel] = useState(null);
   const [liveLoading, setLiveLoading] = useState(false);
   const [backendConfig, setBackendConfig] = useState(loadBackendConfig);
+  const [batches, setBatches] = useState([]);
+  const [batchesLoading, setBatchesLoading] = useState(false);
+  const [batchesMessage, setBatchesMessage] = useState('');
   const [motionEnabled, setMotionEnabled] = useState(() => {
     try { return localStorage.getItem('tahukah-office-motion') !== 'off'; } catch { return true; }
   });
@@ -97,6 +102,27 @@ export default function App() {
     document.addEventListener('visibilitychange', schedule);
     return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', schedule); };
   }, [backendConfig]);
+  const loadBatches = useCallback(async () => {
+    if (!backendReady(backendConfig)) { setBatches([]); return; }
+    setBatchesLoading(true);
+    try {
+      const data = await fetchBatches(backendConfig);
+      setBatches(Array.isArray(data?.batches) ? data.batches : []);
+      setBatchesMessage('');
+    } catch {
+      setBatchesMessage('Papan produksi belum bisa dibaca. Worker mungkin belum diperbarui.');
+    } finally {
+      setBatchesLoading(false);
+    }
+  }, [backendConfig]);
+  useEffect(() => {
+    loadBatches();
+    const timer = setInterval(loadBatches, 30000);
+    return () => clearInterval(timer);
+  }, [loadBatches]);
+  useEffect(() => {
+    if (activeModal === 'production') loadBatches();
+  }, [activeModal, loadBatches]);
   const allTasks = useMemo(() => {
     const remoteIds = new Set(remoteTasks.map((task) => task.id));
     return [...remoteTasks.map((task) => ({ ...task, source: 'kuro' })),
@@ -117,6 +143,7 @@ export default function App() {
   );
   const activeCount = allTasks.filter((task) => ['menunggu', 'dikerjakan'].includes(task.status)).length;
   const approvalCount = allTasks.filter((task) => task.status === 'persetujuan').length;
+  const productionCount = pendingConfirmationCount(batches);
 
   const updateTask = useCallback((taskId, changes) => {
     setState((current) => ({
@@ -185,7 +212,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Header activeCount={activeCount} approvalCount={approvalCount} motionEnabled={motionEnabled} onToggleMotion={() => setMotionEnabled((value) => !value)} onOpen={setActiveModal} />
+      <Header activeCount={activeCount} approvalCount={approvalCount} productionCount={productionCount} motionEnabled={motionEnabled} onToggleMotion={() => setMotionEnabled((value) => !value)} onOpen={setActiveModal} />
       <main className="office-page">
         <OfficePanel
           employees={employees}
@@ -230,6 +257,25 @@ export default function App() {
               setState((current) => ({ ...current, tasks: current.tasks.filter((task) => task.id !== taskId) }));
             }
           }}
+        />
+      </Modal>
+
+
+      <Modal
+        open={activeModal === 'production'}
+        title="Produksi"
+        description="Papan proses batch 5 hari, dari naskah sampai evaluasi. Konfirmasi akhir video final di sini."
+        onClose={closeModal}
+        wide
+      >
+        <ProductionPanel
+          batches={batches}
+          loading={batchesLoading}
+          message={batchesMessage}
+          backendConfig={backendConfig}
+          employees={employees}
+          onBatchChange={(batch) => setBatches((current) => current.map((item) => (item.id === batch.id ? batch : item)))}
+          showToast={showToast}
         />
       </Modal>
 

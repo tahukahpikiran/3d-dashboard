@@ -24,6 +24,12 @@
 // kerja terjadwal (cek pra/pasca tayang dll) yang disinkronkan Kuro lewat
 // PUT /schedules (KURO_TOKEN) dan diperbarui PATCH /schedules/:id.
 //
+// Papan produksi: GET /batches (sesi) menampilkan batch 5 hari dan tahapnya.
+// Kuro menulis lewat PUT/PATCH /batches (KURO_TOKEN). Preview video final
+// disimpan di KV 'preview:<key>' (PUT/DELETE KURO, GET sesi, maks 24MB,
+// dihapus setelah batch terjadwal). Konfirmasi akhir video hanya sesi
+// dashboard: POST /batches/:id/videos/:videoId/approve|revise.
+//
 // Hak akses:
 //   Sesi dashboard (token dari /login, umur 5 hari): buat + baca tugas,
 //   setujui/tolak tugas sensitif (POST /tasks/:id/approve|reject), audit, logout.
@@ -31,7 +37,7 @@
 //   Tugas sensitif otomatis berstatus 'persetujuan' dan menunggu persetujuan user di chat.
 const CORS = {
   'Access-Control-Allow-Origin': 'https://tahukahpikiran.github.io',
-  'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,OPTIONS',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type,Authorization',
 };
 const SECURITY = {
@@ -495,6 +501,75 @@ function cleanSchedule(item, now) {
   };
 }
 
+const STAGE_KEYS = ['naskah', 'produksi', 'qc', 'konfirmasi', 'penjadwalan', 'tayang', 'evaluasi'];
+const BATCH_STATUSES = ['menunggu', 'dikerjakan', 'selesai', 'menunggu_konfirmasi', 'revisi', 'bermasalah', 'terjadwal', 'tayang'];
+const PREVIEW_MAX_BYTES = 24 * 1024 * 1024;
+const cleanText = (value, max) => String(value || '').slice(0, max);
+const cleanDate = (value, fallback = null) => (
+  value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : fallback
+);
+async function readBatches(env) {
+  const raw = await env.TASKS_KV.get('production-batches');
+  const list = raw ? JSON.parse(raw) : [];
+  return Array.isArray(list) ? list : [];
+}
+function cleanStage(stage, now) {
+  if (!stage || !STAGE_KEYS.includes(stage.key)) return null;
+  return {
+    key: stage.key,
+    label: cleanText(stage.label, 80) || stage.key,
+    employeeId: cleanText(stage.employeeId, 40),
+    status: BATCH_STATUSES.includes(stage.status) ? stage.status : 'menunggu',
+    note: cleanText(stage.note, 1000),
+    updatedAt: cleanDate(stage.updatedAt, now),
+  };
+}
+function cleanVideo(video, now) {
+  if (!video || typeof video !== 'object') return null;
+  const id = cleanText(video.id, 80).trim();
+  const code = cleanText(video.code, 40).trim();
+  if (!id || !code) return null;
+  return {
+    id,
+    code,
+    title: cleanText(video.title, 300),
+    part: [1, 2].includes(Number(video.part)) ? Number(video.part) : 1,
+    topic: cleanText(video.topic, 200),
+    airDate: cleanDate(video.airDate),
+    status: BATCH_STATUSES.includes(video.status) ? video.status : 'menunggu',
+    previewKey: /^[A-Za-z0-9._-]{1,120}$/.test(video.previewKey || '') ? video.previewKey : '',
+    previewSize: Number.isFinite(Number(video.previewSize)) ? Math.max(0, Number(video.previewSize)) : 0,
+    revisionNote: cleanText(video.revisionNote, 2000),
+    approvedAt: cleanDate(video.approvedAt),
+    updatedAt: cleanDate(video.updatedAt, now),
+  };
+}
+function cleanBatch(batch, now) {
+  if (!batch || typeof batch !== 'object') return null;
+  const id = cleanText(batch.id, 80).trim();
+  const label = cleanText(batch.label, 120).trim();
+  if (!id || !label) return null;
+  const stages = Array.isArray(batch.stages) ? batch.stages.map((stage) => cleanStage(stage, now)) : [];
+  const videos = Array.isArray(batch.videos) ? batch.videos.map((video) => cleanVideo(video, now)) : [];
+  if (stages.some((stage) => !stage) || videos.some((video) => !video)) return null;
+  if (stages.length > 20 || videos.length > 40) return null;
+  return {
+    id,
+    label,
+    airStart: cleanDate(batch.airStart),
+    airEnd: cleanDate(batch.airEnd),
+    stage: STAGE_KEYS.includes(batch.stage) ? batch.stage : 'naskah',
+    stages,
+    videos,
+    notify: Boolean(batch.notify),
+    createdAt: cleanDate(batch.createdAt, now),
+    updatedAt: cleanDate(batch.updatedAt, now),
+  };
+}
+async function writeBatches(env, batches) {
+  await env.TASKS_KV.put('production-batches', JSON.stringify(batches.slice(-24)));
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -564,6 +639,168 @@ export default {
       await env.TASKS_KV.put('work-schedules', JSON.stringify(schedules));
       await audit(env, { event: 'schedule_update', scheduleId: item.id, from: before, to: item.status });
       return json({ schedule: item });
+    }
+
+    if (url.pathname === '/batches' && req.method === 'GET') {
+      if (!session) return json({ error: 'unauthorized' }, 401);
+      const batches = (await readBatches(env))
+        .sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
+      return json({ batches });
+    }
+    if (url.pathname === '/batches' && req.method === 'PUT') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => null);
+      const list = Array.isArray(body) ? body : body?.batches;
+      if (!Array.isArray(list) || list.length > 24) return json({ error: 'invalid batches' }, 400);
+      const now = new Date().toISOString();
+      const batches = list.map((batch) => cleanBatch(batch, now));
+      if (batches.some((batch) => !batch)) return json({ error: 'invalid batch item' }, 400);
+      batches.sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
+      await writeBatches(env, batches);
+      await audit(env, { event: 'batch_sync', count: batches.length });
+      return json({ batches });
+    }
+    const videoDecision = url.pathname.match(/^\/batches\/(.+)\/videos\/(.+)\/(approve|revise)$/);
+    if (videoDecision && req.method === 'POST') {
+      if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      const batches = await readBatches(env);
+      const batch = batches.find((item) => item.id === decodeURIComponent(videoDecision[1]));
+      const video = batch?.videos.find((item) => item.id === decodeURIComponent(videoDecision[2]));
+      if (!batch || !video) return json({ error: 'not found' }, 404);
+      if (video.status !== 'menunggu_konfirmasi') {
+        return json({ error: 'not_pending_confirmation', status: video.status }, 409);
+      }
+      const now = new Date().toISOString();
+      if (videoDecision[3] === 'approve') {
+        video.status = 'selesai';
+        video.approvedAt = now;
+        video.revisionNote = '';
+      } else {
+        const body = await req.json().catch(() => ({}));
+        video.status = 'revisi';
+        video.approvedAt = null;
+        video.revisionNote = cleanText(body?.note, 2000);
+        const stage = batch.stages.find((item) => item.key === 'konfirmasi');
+        if (stage) { stage.status = 'revisi'; stage.updatedAt = now; }
+        batch.stage = 'konfirmasi';
+      }
+      video.updatedAt = now;
+      if (batch.videos.length && batch.videos.every((item) => item.approvedAt)) {
+        const confirmStage = batch.stages.find((item) => item.key === 'konfirmasi');
+        if (confirmStage) { confirmStage.status = 'selesai'; confirmStage.updatedAt = now; }
+        const scheduleStage = batch.stages.find((item) => item.key === 'penjadwalan');
+        if (scheduleStage && scheduleStage.status === 'menunggu') scheduleStage.updatedAt = now;
+        batch.stage = 'penjadwalan';
+        batch.notify = false;
+      }
+      batch.updatedAt = now;
+      await writeBatches(env, batches);
+      await audit(env, {
+        event: videoDecision[3] === 'approve' ? 'video_disetujui' : 'video_revisi',
+        ip: clientIp(req), batchId: batch.id, videoId: video.id,
+      });
+      return json({ batch, video });
+    }
+    const batchMatch = url.pathname.match(/^\/batches\/(.+)$/);
+    if (batchMatch && req.method === 'PATCH') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => null);
+      if (!body || typeof body !== 'object') return json({ error: 'invalid patch' }, 400);
+      const batches = await readBatches(env);
+      const batch = batches.find((item) => item.id === decodeURIComponent(batchMatch[1]));
+      if (!batch) return json({ error: 'not found' }, 404);
+      const now = new Date().toISOString();
+      if (STAGE_KEYS.includes(body.stage)) batch.stage = body.stage;
+      if (typeof body.notify === 'boolean') batch.notify = body.notify;
+      if (Array.isArray(body.stages)) {
+        for (const patch of body.stages) {
+          const stage = batch.stages.find((item) => item.key === patch?.key);
+          if (!stage) continue;
+          if (BATCH_STATUSES.includes(patch.status)) stage.status = patch.status;
+          if (typeof patch.note === 'string') stage.note = patch.note.slice(0, 1000);
+          if (typeof patch.label === 'string') stage.label = patch.label.slice(0, 80);
+          stage.updatedAt = now;
+        }
+      }
+      if (Array.isArray(body.videos)) {
+        for (const patch of body.videos) {
+          const existing = batch.videos.find((item) => item.id === patch?.id);
+          if (existing) {
+            const merged = cleanVideo({ ...existing, ...patch }, now);
+            if (merged) Object.assign(existing, merged, { updatedAt: now });
+          } else {
+            const created = cleanVideo(patch, now);
+            if (created) batch.videos.push(created);
+          }
+        }
+      }
+      batch.updatedAt = now;
+      await writeBatches(env, batches);
+      await audit(env, { event: 'batch_update', batchId: batch.id, stage: batch.stage });
+      return json({ batch });
+    }
+    const previewMatch = url.pathname.match(/^\/preview\/([A-Za-z0-9._-]{1,120})$/);
+    if (previewMatch && req.method === 'PUT') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const contentType = req.headers.get('Content-Type') || '';
+      if (!contentType.includes('video/mp4')) return json({ error: 'expected video/mp4' }, 415);
+      const declared = Number(req.headers.get('Content-Length')) || 0;
+      if (declared > PREVIEW_MAX_BYTES) return json({ error: 'preview_too_large', maxBytes: PREVIEW_MAX_BYTES }, 413);
+      const bytes = await req.arrayBuffer();
+      if (!bytes.byteLength) return json({ error: 'empty preview' }, 400);
+      if (bytes.byteLength > PREVIEW_MAX_BYTES) return json({ error: 'preview_too_large', maxBytes: PREVIEW_MAX_BYTES }, 413);
+      await env.TASKS_KV.put(`preview:${previewMatch[1]}`, bytes);
+      await audit(env, { event: 'preview_upload', previewKey: previewMatch[1], size: bytes.byteLength });
+      return json({ ok: true, key: previewMatch[1], size: bytes.byteLength });
+    }
+    if (previewMatch && req.method === 'GET') {
+      if (!session) return json({ error: 'unauthorized' }, 401);
+      const stored = await env.TASKS_KV.get(`preview:${previewMatch[1]}`, 'arrayBuffer');
+      if (!stored) return json({ error: 'not found' }, 404);
+      const total = stored.byteLength;
+      const range = req.headers.get('Range') || '';
+      const rangeMatch = range.match(/^bytes=(\d*)-(\d*)$/);
+      const headers = {
+        'Content-Type': 'video/mp4',
+        'Accept-Ranges': 'bytes',
+        ...CORS, ...SECURITY,
+      };
+      if (rangeMatch && (rangeMatch[1] !== '' || rangeMatch[2] !== '')) {
+        let start;
+        let end;
+        if (rangeMatch[1] === '') {
+          const suffix = Number(rangeMatch[2]);
+          start = Math.max(0, total - suffix);
+          end = total - 1;
+        } else {
+          start = Number(rangeMatch[1]);
+          end = rangeMatch[2] === '' ? total - 1 : Math.min(Number(rangeMatch[2]), total - 1);
+        }
+        if (start > end || start >= total) {
+          return new Response(null, {
+            status: 416,
+            headers: { ...headers, 'Content-Range': `bytes */${total}` },
+          });
+        }
+        const slice = stored.slice(start, end + 1);
+        return new Response(slice, {
+          status: 206,
+          headers: {
+            ...headers,
+            'Content-Length': String(slice.byteLength),
+            'Content-Range': `bytes ${start}-${end}/${total}`,
+          },
+        });
+      }
+      return new Response(stored, {
+        headers: { ...headers, 'Content-Length': String(total) },
+      });
+    }
+    if (previewMatch && req.method === 'DELETE') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      await env.TASKS_KV.delete(`preview:${previewMatch[1]}`);
+      await audit(env, { event: 'preview_delete', previewKey: previewMatch[1] });
+      return json({ ok: true, key: previewMatch[1] });
     }
     if (url.pathname === '/audit' && req.method === 'GET') {
       if (!session) return json({ error: 'unauthorized' }, 401);

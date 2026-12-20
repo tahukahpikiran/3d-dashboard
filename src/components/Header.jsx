@@ -1,6 +1,6 @@
-import { BarChart3, CalendarDays, Database, ListTodo, Pause, Play } from 'lucide-react';
+import { BarChart3, CalendarDays, Clapperboard, Database, ListTodo, Pause, Play } from 'lucide-react';
 
-export default function Header({ activeCount, approvalCount, motionEnabled, onToggleMotion, onOpen }) {
+export default function Header({ activeCount, approvalCount, productionCount, motionEnabled, onToggleMotion, onOpen }) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -18,6 +18,10 @@ export default function Header({ activeCount, approvalCount, motionEnabled, onTo
         <button className="nav-button" type="button" onClick={() => onOpen('tasks')}>
           <ListTodo aria-hidden="true" />
           Tugas <span>{activeCount}</span>
+        </button>
+        <button className="nav-button" type="button" onClick={() => onOpen('production')}>
+          <Clapperboard aria-hidden="true" />
+          Produksi {productionCount ? <span>{productionCount} final siap ditinjau</span> : null}
         </button>
         <button className="nav-button" type="button" onClick={() => onOpen('schedule')}>
           <CalendarDays aria-hidden="true" />
