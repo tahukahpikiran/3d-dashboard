@@ -9,8 +9,8 @@ const STATUS_COLORS = {
   gagal: '#c2483d',
 };
 
-const ROOM_WIDTH = 3.7;
-const ROOM_CENTERS = [-11.1, -7.4, -3.7, 0, 3.7, 7.4, 11.1];
+const ROOM_WIDTH = 4.7;
+const ROOM_CENTERS = [-14.1, -9.4, -4.7, 0, 4.7, 9.4, 14.1];
 const ROOM_DEFS = {
   'riset-naskah': { centerX: ROOM_CENTERS[0], floor: '#232936', deskSide: -1, shelfSide: 1 },
   animator: { centerX: ROOM_CENTERS[1], floor: '#1E2A38', deskSide: 1, shelfSide: -1 },
@@ -42,13 +42,13 @@ const MEETING_POINTS = [
 ];
 
 const PANTRY_POINTS = [
-  { x: 10.15, z: 4.05, facing: Math.PI / 2 },
-  { x: 10.15, z: 4.85, facing: Math.PI / 2 },
-  { x: 10.55, z: 5.45, facing: Math.PI / 2 },
+  { x: 13.05, z: 4.05, facing: Math.PI / 2 },
+  { x: 13.05, z: 4.85, facing: Math.PI / 2 },
+  { x: 13.45, z: 5.45, facing: Math.PI / 2 },
   { x: 9.65, z: 4.45, facing: Math.PI / 2 },
-  { x: 10.85, z: 3.75, facing: Math.PI / 2 },
+  { x: 13.75, z: 3.75, facing: Math.PI / 2 },
   { x: 9.95, z: 5.55, facing: Math.PI },
-  { x: 11.05, z: 5.25, facing: Math.PI / 2 },
+  { x: 13.95, z: 5.25, facing: Math.PI / 2 },
 ];
 
 const ACTIVITY_DURATIONS = {
@@ -313,17 +313,17 @@ function roomLayout(employee) {
   const def = ROOM_DEFS[employee.id];
   const minX = def.centerX - ROOM_WIDTH / 2;
   const maxX = def.centerX + ROOM_WIDTH / 2;
-  const minZ = -4.6;
-  const maxZ = 0.4;
+  const minZ = -5.6;
+  const maxZ = 0.7;
   const centerX = def.centerX;
-  const centerZ = -2.1;
+  const centerZ = -2.45;
   const deskX = def.deskSide < 0 ? minX + 0.72 : maxX - 0.72;
-  const deskZ = -2.75;
+  const deskZ = -3.35;
   const deskPersonX = deskX - def.deskSide * 0.98;
   const boardX = centerX - def.deskSide * 0.52;
   const boardZ = minZ + 0.34;
   const shelfX = def.shelfSide < 0 ? minX + 0.4 : maxX - 0.4;
-  const shelfZ = -0.95;
+  const shelfZ = -1.25;
   const shelfPersonX = shelfX - def.shelfSide * 0.82;
 
   return {
@@ -358,12 +358,12 @@ function roomLayout(employee) {
     },
     door: {
       x: centerX,
-      insideZ: -0.18,
+      insideZ: 0.05,
       outsideZ: 1.05,
       partitionZ: maxZ,
       corridorZone: 'corridor',
     },
-    waypoint: { x: centerX, z: -0.55 },
+    waypoint: { x: centerX, z: -0.35 },
   };
 }
 
@@ -845,7 +845,7 @@ function makeMeetingArea(scene) {
 }
 
 function makePantry(scene) {
-  const rug = plane(4.2, 2.55, '#173A4A', [10.7, 0.03, 4.55], {
+  const rug = plane(4.2, 2.55, '#173A4A', [13.6, 0.03, 4.55], {
     transparent: true,
     opacity: 0.28,
     roughness: 0.96,
@@ -869,12 +869,12 @@ function makePantry(scene) {
     counter.add(cylinder(0.085, 0.07, 0.18, '#c96f3b', [-0.28, 1.16, z]));
   }
   scene.add(counter);
-  scene.add(box(1.05, 2.0, 0.95, '#d8d2c2', [12.25, 1.0, 6.15]));
+  scene.add(box(1.05, 2.0, 0.95, '#d8d2c2', [15.6, 1.0, 6.15]));
   scene.add(makePlant(8.9, 5.75, 0.9));
 }
 
 function makeLounge(scene) {
-  const rug = plane(4.2, 2.55, '#1D3348', [-10.7, 0.03, 4.55], {
+  const rug = plane(4.2, 2.55, '#1D3348', [-13.6, 0.03, 4.55], {
     transparent: true,
     opacity: 0.3,
     roughness: 0.96,
@@ -882,22 +882,22 @@ function makeLounge(scene) {
   rug.rotation.x = -Math.PI / 2;
   scene.add(rug);
   const sofa = new THREE.Group();
-  sofa.position.set(-11.0, 0, 5.25);
+  sofa.position.set(-14.0, 0, 5.25);
   sofa.add(box(3.0, 0.55, 0.95, '#1D3348', [0, 0.48, 0]));
   sofa.add(box(3.0, 0.85, 0.28, '#294b63', [0, 0.92, 0.42]));
   for (const x of [-1.42, 1.42]) sofa.add(box(0.34, 0.72, 0.95, '#294b63', [x, 0.68, 0]));
   for (const x of [-0.7, 0.7]) sofa.add(box(1.18, 0.18, 0.72, '#416f8f', [x, 0.8, -0.03]));
   scene.add(sofa);
-  scene.add(box(1.65, 0.12, 0.72, '#7c5636', [-11.0, 0.48, 4.15]));
-  for (const x of [-11.65, -10.35]) scene.add(box(0.09, 0.44, 0.09, '#12151C', [x, 0.22, 4.15]));
-  scene.add(makePlant(-8.9, 5.75, 0.9));
+  scene.add(box(1.65, 0.12, 0.72, '#7c5636', [-14.0, 0.48, 4.15]));
+  for (const x of [-14.65, -13.35]) scene.add(box(0.09, 0.44, 0.09, '#12151C', [x, 0.22, 4.15]));
+  scene.add(makePlant(-11.6, 5.75, 0.9));
 }
 
 function buildOfficeShell(scene) {
-  const platform = box(27.2, 0.38, 12.35, '#F1F5F9', [0, -0.2, 0.65]);
+  const platform = box(34.6, 0.38, 13.6, '#F1F5F9', [0, -0.2, 0.65]);
   scene.add(platform);
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(26.5, 11.65),
+    new THREE.PlaneGeometry(33.9, 12.9),
     new THREE.MeshStandardMaterial({ map: makeFloorTexture(), roughness: 0.88 }),
   );
   floor.rotation.x = -Math.PI / 2;
@@ -905,33 +905,33 @@ function buildOfficeShell(scene) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const runner = plane(25.8, 1.05, '#123B3A', [0, 0.026, 1.72], { roughness: 0.96 });
+  const runner = plane(33.0, 1.25, '#123B3A', [0, 0.026, 1.72], { roughness: 0.96 });
   runner.rotation.x = -Math.PI / 2;
   scene.add(runner);
-  const stripe = plane(25.8, 0.07, '#5EEAD4', [0, 0.034, 1.72], { roughness: 0.9 });
+  const stripe = plane(33.0, 0.07, '#5EEAD4', [0, 0.034, 1.72], { roughness: 0.9 });
   stripe.rotation.x = -Math.PI / 2;
   scene.add(stripe);
 
-  scene.add(box(26.8, 4.1, 0.2, '#334155', [0, 2.05, -4.82]));
-  scene.add(box(0.2, 4.1, 11.65, '#2E3A4D', [-13.28, 2.05, 0.65]));
-  scene.add(box(0.2, 4.1, 11.65, '#2E3A4D', [13.28, 2.05, 0.65]));
-  scene.add(box(26.8, 0.55, 0.2, '#2E3A4D', [0, 0.27, 6.55]));
+  scene.add(box(34.2, 4.1, 0.2, '#334155', [0, 2.05, -5.82]));
+  scene.add(box(0.2, 4.1, 12.9, '#2E3A4D', [-16.95, 2.05, 0.35]));
+  scene.add(box(0.2, 4.1, 12.9, '#2E3A4D', [16.95, 2.05, 0.35]));
+  scene.add(box(34.2, 0.55, 0.2, '#2E3A4D', [0, 0.27, 6.85]));
 
   for (const x of ROOM_CENTERS) {
     const window = makeWindow(2.25, 1.25);
-    window.position.set(x, 2.38, -4.69);
+    window.position.set(x, 2.38, -5.69);
     scene.add(window);
   }
 
-  partitionX(scene, 0.4, ROOM_CENTERS);
+  partitionX(scene, 0.7, ROOM_CENTERS);
   for (let i = 0; i <= ROOM_CENTERS.length; i += 1) {
-    partitionZ(scene, -12.95 + i * ROOM_WIDTH, -4.6, 0.4);
+    partitionZ(scene, -16.45 + i * ROOM_WIDTH, -5.6, 0.7);
   }
 
-  scene.add(makePendant(0, 4.55), makePendant(-10.7, 4.55), makePendant(10.7, 4.55));
+  scene.add(makePendant(0, 4.55), makePendant(-13.6, 4.55), makePendant(13.6, 4.55));
   scene.add(
-    makePlant(-12.55, 1.72, 0.82),
-    makePlant(12.55, 1.72, 0.82),
+    makePlant(-15.9, 1.72, 0.82),
+    makePlant(15.9, 1.72, 0.82),
     makePlant(-5.55, 5.9, 0.82),
     makePlant(5.55, 5.9, 0.82),
   );
@@ -1029,7 +1029,7 @@ function routeTo(view, stop) {
     add(0, corridorZ);
   } else if (view.zone === 'pantry') {
     add(9.65, view.person.root.position.z);
-    add(10.7, corridorZ);
+    add(13.6, corridorZ);
   }
 
   if (stop.zone === 'common') {
@@ -1037,7 +1037,7 @@ function routeTo(view, stop) {
     add(0, 3.35);
     add(stop.x, 3.35);
   } else if (stop.zone === 'pantry') {
-    add(10.7, corridorZ);
+    add(13.6, corridorZ);
     add(9.65, 4.55);
     add(9.65, stop.z);
   } else if (stop.zone === view.employee.id) {
@@ -1342,9 +1342,9 @@ export function createOffice(container, employees, onSelect) {
   renderer.domElement.addEventListener('pointermove', onPointerMove);
 
   function fitViewPose(aspect = camera.aspect || 1.6) {
-    const height = aspect < 1 ? 34 : 25;
+    const height = aspect < 1 ? 42 : 31;
     return {
-      position: new THREE.Vector3(0, height, aspect < 1 ? 13 : 9.5),
+      position: new THREE.Vector3(0, height, aspect < 1 ? 16 : 11.5),
       target: new THREE.Vector3(0, 0, 0.7),
     };
   }
@@ -1437,17 +1437,27 @@ export function createOffice(container, employees, onSelect) {
     }
 
     if (cinematic) {
-      cinematic.timer -= delta;
-      if (cinematic.timer <= 0) {
-        cinematic.index = (cinematic.index + 1) % ROOM_CENTERS.length;
-        cinematic.timer = 3.4;
-        const cx = ROOM_CENTERS[cinematic.index];
-        cameraGoal = {
-          position: new THREE.Vector3(cx, 6.4, 7.6),
-          target: new THREE.Vector3(cx, 0.7, -2.2),
-          hold: true,
-        };
-      }
+      cinematic.t += delta;
+      const seg = 4.6;
+      const idx = Math.floor(cinematic.t / seg) % ROOM_CENTERS.length;
+      const local = (cinematic.t % seg) / seg;
+      const cx = ROOM_CENTERS[idx];
+      const side = idx % 2 === 0 ? 1 : -1;
+      // Angle sweep: enter from one side high, push in low across the room, pull out the other side.
+      const angle = side * THREE.MathUtils.lerp(0.85, -0.85, local);
+      const push = Math.sin(local * Math.PI);
+      const dist = THREE.MathUtils.lerp(10.5, 6.2, push);
+      const height = THREE.MathUtils.lerp(7.2, 3.4, push);
+      const desired = new THREE.Vector3(
+        cx + Math.sin(angle) * dist * 0.62,
+        height,
+        -2.4 + Math.cos(angle) * dist,
+      );
+      const look = new THREE.Vector3(cx, 0.85, -2.6);
+      const blend = 1 - Math.exp(-delta * 2.6);
+      camera.position.lerp(desired, blend);
+      controls.target.lerp(look, blend);
+      cameraGoal = null;
     }
     if (cameraGoal) {
       const blend = 1 - Math.exp(-delta * 3.2);
@@ -1458,7 +1468,7 @@ export function createOffice(container, employees, onSelect) {
         controls.enabled = true;
       }
     }
-    controls.target.x = THREE.MathUtils.clamp(controls.target.x, -12.2, 12.2);
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, -15.8, 15.8);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0, 3.2);
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, -4.2, 5.8);
     controls.update();
@@ -1548,7 +1558,7 @@ export function createOffice(container, employees, onSelect) {
         controls.enabled = true;
         return false;
       }
-      cinematic = { index: -1, timer: 0 };
+      cinematic = { t: 0 };
       controls.enabled = false;
       userMovedCamera = true;
       return true;
