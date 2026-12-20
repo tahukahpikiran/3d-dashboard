@@ -15,9 +15,16 @@
  * (bersama TIKTOK_CLIENT_KEY dan TIKTOK_CLIENT_SECRET). Jangan kirim token
  * atau client secret ke chat, dan jangan commit ke repository.
  */
-import { saveTikTokRefreshToken } from './tiktok-token-store.mjs';
+import { access } from 'node:fs/promises';
+import { saveTikTokRefreshToken, TIKTOK_TOKEN_STORE_PATH } from './tiktok-token-store.mjs';
 
 const env = process.env;
+
+try {
+  await access(TIKTOK_TOKEN_STORE_PATH);
+  console.log('Refresh token TikTok sudah tersimpan terenkripsi; penukaran kode dilewati.');
+  process.exit(0);
+} catch {}
 const redirectUri =
   env.TIKTOK_REDIRECT_URI ||
   'https://tahukahpikiran.github.io/3d-dashboard/tiktok-callback.html';
