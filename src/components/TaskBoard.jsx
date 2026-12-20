@@ -48,8 +48,8 @@ export default function TaskBoard({ tasks, employees, onStatusChange, onApprove,
                       </select>
                       {task.status === 'persetujuan' ? (
                         <>
-                          <button type="button" className="button approve" onClick={() => onApprove(task.id)}>Setujui</button>
-                          <button type="button" className="button reject" onClick={() => onReject(task.id)}>Minta revisi</button>
+                          <button type="button" className="button approve" onClick={() => onApprove(task)}>Setujui</button>
+                          <button type="button" className="button reject" onClick={() => onReject(task)}>Tolak</button>
                         </>
                       ) : null}
                       <button type="button" className="icon-button" aria-label={`Hapus tugas ${task.title}`} onClick={() => onDelete(task.id)}><Trash2 aria-hidden="true" /></button>

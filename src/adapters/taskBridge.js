@@ -79,3 +79,8 @@ export async function fetchBackendTasks(config) {
 export async function postBackendTask(config, task) {
   return backendFetch(config, '/tasks', { method: 'POST', body: JSON.stringify(task) });
 }
+
+/** Persetujuan tugas sensitif dari dashboard; hanya sesi login yang boleh. */
+export async function decideBackendTask(config, taskId, decision) {
+  return backendFetch(config, `/tasks/${encodeURIComponent(taskId)}/${decision}`, { method: 'POST' });
+}

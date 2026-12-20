@@ -149,3 +149,11 @@ dipakai: `menunggu`, `dikerjakan`, `selesai`, `bermasalah`. Perintah
 terjadwal yang diberikan lewat dashboard dibuatkan cron oleh Kuro lalu
 disinkronkan ke daftar ini, dan hasil kerjanya dilaporkan kembali lewat
 `schedule-update` dengan id yang sama.
+
+Tugas sensitif yang dibuat dari dashboard berstatus `persetujuan`.
+Persetujuan diberikan langsung di dashboard lewat tombol Setujui/Tolak
+pada papan tugas (`POST /tasks/:id/approve` dan `/reject`, hanya sesi
+login; token Kuro ditolak). Setujui mengubah status menjadi `menunggu`
+dengan `approvedAt`, lalu Kuro mengerjakannya; Tolak mengubah status
+menjadi `gagal` dengan hasil "Ditolak dari dashboard". Persetujuan tidak
+perlu lewat chat kecuali urgent.

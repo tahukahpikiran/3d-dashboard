@@ -25,7 +25,8 @@
 // PUT /schedules (KURO_TOKEN) dan diperbarui PATCH /schedules/:id.
 //
 // Hak akses:
-//   Sesi dashboard (token dari /login, umur 5 hari): buat + baca tugas, audit, logout.
+//   Sesi dashboard (token dari /login, umur 5 hari): buat + baca tugas,
+//   setujui/tolak tugas sensitif (POST /tasks/:id/approve|reject), audit, logout.
 //   KURO_TOKEN: baca tugas + ubah status/hasil. Tidak bisa membuat tugas.
 //   Tugas sensitif otomatis berstatus 'persetujuan' dan menunggu persetujuan user di chat.
 const CORS = {
@@ -606,6 +607,31 @@ export default {
         employeeId: task.employeeId, sensitive,
       });
       return json({ task }, 201);
+    }
+
+    const decisionMatch = url.pathname.match(/^\/tasks\/(.+)\/(approve|reject)$/);
+    if (decisionMatch && req.method === 'POST') {
+      if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      const tasks = await readTasks(env);
+      const task = tasks.find((t) => t.id === decodeURIComponent(decisionMatch[1]));
+      if (!task) return json({ error: 'not found' }, 404);
+      if (task.status !== 'persetujuan') return json({ error: 'not_pending_approval', status: task.status }, 409);
+      const approve = decisionMatch[2] === 'approve';
+      task.status = approve ? 'menunggu' : 'gagal';
+      if (approve) {
+        task.approvedAt = new Date().toISOString();
+        task.approvedBy = { ip: clientIp(req), ua: clientUa(req) };
+        task.result = 'Disetujui dari dashboard, menunggu dikerjakan Kuro.';
+      } else {
+        task.result = 'Ditolak dari dashboard.';
+      }
+      task.updatedAt = new Date().toISOString();
+      await writeTasks(env, tasks);
+      await audit(env, {
+        event: approve ? 'tugas_disetujui' : 'tugas_ditolak',
+        ip: clientIp(req), taskId: task.id,
+      });
+      return json({ task });
     }
     const match = url.pathname.match(/^\/tasks\/(.+)$/);
     if (match && req.method === 'PATCH') {

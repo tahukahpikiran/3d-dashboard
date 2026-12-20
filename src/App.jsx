@@ -10,7 +10,7 @@ import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
 import { fetchLiveChannel, mergeLiveChannelData } from './adapters/liveChannel.js';
-import { backendReady, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
+import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
 function employeeStatus(tasks, employeeId) {
   const statuses = tasks.filter((task) => task.employeeId === employeeId).map((task) => task.status);
@@ -127,6 +127,28 @@ export default function App() {
     }));
   }, []);
 
+
+  async function decideTask(task, decision) {
+    const label = decision === 'approve' ? 'Setujui' : 'Tolak';
+    if (!confirm(`${label} tugas "${task.title}"?`)) return;
+    if (task.source === 'kuro' && backendReady(backendConfig)) {
+      try {
+        const data = await decideBackendTask(backendConfig, task.id, decision);
+        setRemoteTasks((current) => current.map((item) => (item.id === task.id ? data.task : item)));
+        showToast(decision === 'approve'
+          ? 'Tugas disetujui. Kuro akan mengerjakannya.'
+          : 'Tugas ditolak dari dashboard.');
+      } catch {
+        showToast('Keputusan belum terkirim. Worker mungkin belum diperbarui, coba lagi setelah login.');
+      }
+      return;
+    }
+    updateTask(task.id, decision === 'approve'
+      ? { status: 'menunggu', result: 'Disetujui dari dashboard.' }
+      : { status: 'gagal', result: 'Ditolak dari dashboard.' });
+    showToast(decision === 'approve' ? 'Tugas disetujui.' : 'Tugas ditolak dari dashboard.');
+  }
+
   function openEmployee(employeeId) {
     setSelectedEmployeeId(employeeId);
     setActiveModal('employee');
@@ -201,8 +223,8 @@ export default function App() {
           tasks={allTasks}
           employees={employees}
           onStatusChange={(taskId, status) => updateTask(taskId, { status })}
-          onApprove={(taskId) => { updateTask(taskId, { status: 'selesai', result: 'Disetujui dari dashboard.' }); showToast('Tugas disetujui dan ditandai selesai.'); }}
-          onReject={(taskId) => { updateTask(taskId, { status: 'menunggu', result: 'Revisi diminta dari dashboard.' }); showToast('Tugas dikembalikan untuk revisi.'); }}
+          onApprove={(task) => decideTask(task, 'approve')}
+          onReject={(task) => decideTask(task, 'reject')}
           onDelete={(taskId) => {
             if (confirm('Hapus tugas ini dari dashboard?')) {
               setState((current) => ({ ...current, tasks: current.tasks.filter((task) => task.id !== taskId) }));
