@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react';
 import { PRIORITY, STATUS } from '../constants.js';
 
 const ORDER = ['persetujuan', 'dikerjakan', 'menunggu', 'gagal', 'selesai'];
@@ -48,7 +49,7 @@ export default function TaskBoard({ tasks, employees, onStatusChange, onApprove,
                           <button type="button" className="button reject" onClick={() => onReject(task.id)}>Minta revisi</button>
                         </>
                       ) : null}
-                      <button type="button" className="icon-button" aria-label={`Hapus tugas ${task.title}`} onClick={() => onDelete(task.id)}>×</button>
+                      <button type="button" className="icon-button" aria-label={`Hapus tugas ${task.title}`} onClick={() => onDelete(task.id)}><Trash2 aria-hidden="true" /></button>
                     </div>
                   </article>
                 );

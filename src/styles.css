@@ -53,6 +53,7 @@
 }
 
 * { box-sizing: border-box; }
+html { font-size: 75%; }
 html, body { overflow-x: clip; }
 body {
   margin: 0;
@@ -60,7 +61,7 @@ body {
   background: var(--studio-deep);
   color: var(--heading);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
 }
 button, input, select, textarea { font: inherit; }
@@ -87,29 +88,27 @@ p { margin-top: 0; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   padding: 0.72rem clamp(0.85rem, 2.5vw, 1.6rem);
-  background: var(--studio);
+  background: var(--surface);
   color: var(--heading);
-  border-bottom: 4px solid var(--rust);
+  border-bottom: 2px solid var(--accent);
   animation: slide-down 420ms ease both;
 }
 .brand { display: flex; align-items: center; gap: 0.8rem; min-width: 0; }
-.brand-mark {
-  display: grid;
-  width: 2.85rem;
-  height: 2.85rem;
+.brand-logo {
+  width: 3.4rem;
+  height: 3.4rem;
   flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid var(--ochre);
-  background: var(--rust-dark);
-  color: var(--paper-strong);
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 700;
+  border-radius: 50%;
+  background: var(--heading);
+  object-fit: cover;
 }
+.brand-copy { min-width: 0; }
+.brand-copy h1, .brand-copy p { white-space: nowrap; }
 .brand p { margin: 0.08rem 0 0; color: var(--paper-dim); font-size: 0.86rem; }
-.topbar-actions { display: flex; align-items: center; gap: 0.45rem; }
+.topbar-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 0.45rem; margin-left: auto; }
 .nav-button {
   display: inline-flex;
   align-items: center;
@@ -123,7 +122,8 @@ p { margin-top: 0; }
   font-weight: 700;
   transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
-.nav-button:hover { background: var(--nav-hover); border-color: var(--ochre); transform: translateY(-1px); }
+.nav-button svg, .modal-close svg, .icon-button svg { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; }
+.nav-button:hover { background: var(--nav-hover); border-color: var(--accent); transform: translateY(-1px); }
 .nav-button:active { transform: translateY(1px); }
 .nav-button span {
   padding: 0.08rem 0.42rem;
@@ -222,7 +222,8 @@ p { margin-top: 0; }
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   padding: 1.15rem 1.25rem 1rem;
   border-bottom: 4px solid var(--rust);
   background: var(--paper);
@@ -254,7 +255,8 @@ p { margin-top: 0; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   min-height: 3.25rem;
   padding: 0.78rem 0.95rem;
   cursor: pointer;
@@ -371,7 +373,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--rust); outline: 
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   padding: 0.72rem 0;
   border-bottom: 1px solid var(--line);
 }
@@ -528,6 +531,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--rust); outline: 
 @media (max-width: 820px) {
   .app-shell { min-height: 520px; }
   .topbar { align-items: flex-start; flex-direction: column; gap: 0.65rem; }
+  .topbar-actions { justify-content: flex-start; margin-left: 0; }
   .topbar-actions { width: 100%; overflow-x: auto; padding-bottom: 0.1rem; }
   .nav-button { flex: 0 0 auto; }
   .office-hint { top: 0.75rem; left: 0.75rem; font-size: 0.82rem; }
@@ -550,7 +554,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--rust); outline: 
 @media (max-width: 520px) {
   h1 { font-size: 1.25rem; }
   h2 { font-size: 1.55rem; }
-  .brand-mark { width: 2.5rem; height: 2.5rem; }
+  .brand-logo { width: 3rem; height: 3rem; }
   .brand p { display: none; }
   .modal, .modal-wide { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
   .modal-header, .modal-body { padding-inline: 1rem; }

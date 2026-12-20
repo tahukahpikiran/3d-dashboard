@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
 
 export default function Modal({ open, title, description, onClose, children, wide = false }) {
   const dialogRef = useRef(null);
@@ -36,7 +37,7 @@ export default function Modal({ open, title, description, onClose, children, wid
             {description ? <p>{description}</p> : null}
           </div>
           <button ref={closeRef} className="modal-close" type="button" onClick={onClose} aria-label="Tutup">
-            ×
+            <X aria-hidden="true" />
           </button>
         </header>
         <div className="modal-body">{children}</div>

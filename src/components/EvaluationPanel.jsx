@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ChannelDataSummary } from './ChannelDataPanel.jsx';
 
@@ -83,7 +84,7 @@ export default function EvaluationPanel({ channelData, channelDataLoading, onRef
                 <span>{Number(metric.likes).toLocaleString('id-ID')} likes</span>
                 <span>{Number(metric.comments).toLocaleString('id-ID')} komentar</span>
               </div>
-              <button type="button" className="icon-button" aria-label={`Hapus metrik ${metric.title}`} onClick={() => onDeleteMetric(metric.id)}>×</button>
+              <button type="button" className="icon-button" aria-label={`Hapus metrik ${metric.title}`} onClick={() => onDeleteMetric(metric.id)}><Trash2 aria-hidden="true" /></button>
             </div>
           )) : <p className="empty-copy">Riwayat masih kosong.</p>}
         </div>
