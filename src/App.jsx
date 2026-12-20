@@ -11,6 +11,7 @@ import { employees, integrations, schedule } from './data/employees.js';
 import { createId, downloadJson, loadState, saveState } from './store.js';
 import { dispatchTaskToBackend } from './adapters/aiAdapter.js';
 import { fetchChannelData } from './adapters/channelData.js';
+import { buildIssueUrl, fetchRemoteTasks } from './adapters/taskBridge.js';
 
 function employeeStatus(tasks, employeeId) {
   const statuses = tasks.filter((task) => task.employeeId === employeeId).map((task) => task.status);
@@ -27,6 +28,7 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [channelData, setChannelData] = useState(null);
   const [channelDataLoading, setChannelDataLoading] = useState(true);
+  const [remoteTasks, setRemoteTasks] = useState([]);
   const [motionEnabled, setMotionEnabled] = useState(() => {
     try { return localStorage.getItem('tahukah-office-motion') !== 'off'; } catch { return true; }
   });
@@ -50,6 +52,12 @@ export default function App() {
   }, []);
 
   useEffect(() => { loadChannelData(); }, [loadChannelData]);
+  useEffect(() => { fetchRemoteTasks().then(setRemoteTasks).catch(() => setRemoteTasks([])); }, []);
+  const allTasks = useMemo(() => {
+    const remoteIds = new Set(remoteTasks.map((task) => task.id));
+    return [...remoteTasks.map((task) => ({ ...task, source: 'kuro' })),
+      ...state.tasks.filter((task) => !remoteIds.has(task.id))];
+  }, [remoteTasks, state.tasks]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const showToast = useCallback((message) => {
@@ -60,11 +68,11 @@ export default function App() {
 
   const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId) ?? employees[0];
   const statusByEmployee = useMemo(
-    () => Object.fromEntries(employees.map((employee) => [employee.id, employeeStatus(state.tasks, employee.id)])),
-    [state.tasks],
+    () => Object.fromEntries(employees.map((employee) => [employee.id, employeeStatus(allTasks, employee.id)])),
+    [allTasks],
   );
-  const activeCount = state.tasks.filter((task) => ['menunggu', 'dikerjakan'].includes(task.status)).length;
-  const approvalCount = state.tasks.filter((task) => task.status === 'persetujuan').length;
+  const activeCount = allTasks.filter((task) => ['menunggu', 'dikerjakan'].includes(task.status)).length;
+  const approvalCount = allTasks.filter((task) => task.status === 'persetujuan').length;
 
   const updateTask = useCallback((taskId, changes) => {
     setState((current) => ({
@@ -93,7 +101,8 @@ export default function App() {
       updatedAt: new Date().toISOString(),
     };
     setState((current) => ({ ...current, tasks: [...current.tasks, task] }));
-    showToast(`Tugas masuk antrean ${selectedEmployee.name}.`);
+    window.open(buildIssueUrl(task, selectedEmployee), '_blank', 'noopener');
+    showToast(`Tugas untuk ${selectedEmployee.name} dibuka di GitHub. Tekan Submit agar Kuro menerimanya.`);
 
     try {
       const dispatch = await dispatchTaskToBackend(task);
@@ -152,7 +161,7 @@ export default function App() {
         <EmployeePanel
           employee={selectedEmployee}
           status={statusByEmployee[selectedEmployee.id]}
-          tasks={state.tasks.filter((task) => task.employeeId === selectedEmployee.id)}
+          tasks={allTasks.filter((task) => task.employeeId === selectedEmployee.id)}
           onCreateTask={createTask}
         />
       </Modal>
@@ -165,7 +174,7 @@ export default function App() {
         wide
       >
         <TaskBoard
-          tasks={state.tasks}
+          tasks={allTasks}
           employees={employees}
           onStatusChange={(taskId, status) => updateTask(taskId, { status })}
           onApprove={(taskId) => { updateTask(taskId, { status: 'selesai', result: 'Disetujui dari dashboard.' }); showToast('Tugas disetujui dan ditandai selesai.'); }}
