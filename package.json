@@ -1,0 +1,1 @@
+{"dependencies":{"@fontsource/bricolage-grotesque":"^5.3.2","@fontsource/public-sans":"^5.3.1","three":"^0.187.0"},"devDependencies":{"vite":"^8.4.4"},"name":"tahukah-pikiran-3d-dashboard","private":true,"scripts":{"build":"vite build","dev":"vite","preview":"vite preview"},"type":"module","version":"0.1.0"}
