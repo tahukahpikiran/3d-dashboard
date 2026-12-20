@@ -45,9 +45,9 @@ const PANTRY_POINTS = [
   { x: 13.05, z: 4.05, facing: Math.PI / 2 },
   { x: 13.05, z: 4.85, facing: Math.PI / 2 },
   { x: 13.45, z: 5.45, facing: Math.PI / 2 },
-  { x: 9.65, z: 4.45, facing: Math.PI / 2 },
+  { x: 12.55, z: 4.45, facing: Math.PI / 2 },
   { x: 13.75, z: 3.75, facing: Math.PI / 2 },
-  { x: 9.95, z: 5.55, facing: Math.PI },
+  { x: 12.85, z: 5.55, facing: Math.PI },
   { x: 13.95, z: 5.25, facing: Math.PI / 2 },
 ];
 
