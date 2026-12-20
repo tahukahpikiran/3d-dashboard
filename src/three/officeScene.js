@@ -1238,16 +1238,16 @@ export function createOffice(container, employees, onSelect) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(cameraTarget);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.07;
+  controls.dampingFactor = 0.09;
   controls.minDistance = 5;
   controls.maxDistance = 46;
   controls.maxPolarAngle = Math.PI * 0.52;
   controls.minPolarAngle = Math.PI * 0.18;
-  controls.zoomToCursor = true;
-  controls.screenSpacePanning = true;
-  controls.rotateSpeed = 0.85;
-  controls.panSpeed = 1.0;
-  controls.zoomSpeed = 1.05;
+  controls.zoomToCursor = false;
+  controls.screenSpacePanning = false;
+  controls.rotateSpeed = 0.72;
+  controls.panSpeed = 0.9;
+  controls.zoomSpeed = 0.9;
   let userMovedCamera = false;
   let savedCamera = null;
   let cameraGoal = null;
@@ -1400,22 +1400,6 @@ export function createOffice(container, employees, onSelect) {
 
   function onPointerDown(event) {
     downPosition = [event.clientX, event.clientY];
-    if (controls.enabled && !cinematic) {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-      const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-      const hit = new THREE.Vector3();
-      if (raycaster.ray.intersectPlane(floorPlane, hit)) {
-        hit.x = THREE.MathUtils.clamp(hit.x, -16, 16);
-        hit.z = THREE.MathUtils.clamp(hit.z, -5.5, 6.5);
-        hit.y = Math.max(0.4, controls.target.y);
-        const shift = hit.clone().sub(controls.target);
-        controls.target.copy(hit);
-        camera.position.add(shift);
-      }
-    }
   }
 
   function onPointerUp(event) {
