@@ -1,13 +1,2577 @@
 {
   "schemaVersion": 1,
-  "status": "not_configured",
-  "generatedAt": null,
+  "status": "partial",
+  "generatedAt": "2026-12-20T13:57:26.034Z",
   "sources": {
-    "buffer": { "status": "not_configured" },
-    "youtube": { "status": "not_configured" },
-    "tiktok": { "status": "not_configured" },
-    "facebook": { "status": "not_configured" }
+    "buffer": {
+      "status": "connected",
+      "fetchedAt": "2026-12-20T13:57:26.034Z",
+      "organization": "My organization"
+    },
+    "youtube": {
+      "status": "connected",
+      "fetchedAt": "2026-12-20T13:57:26.034Z"
+    },
+    "tiktok": {
+      "status": "not_configured",
+      "fetchedAt": null
+    },
+    "facebook": {
+      "status": "not_configured",
+      "fetchedAt": null
+    }
   },
-  "channels": [],
-  "posts": []
+  "channels": [
+    {
+      "id": "6b0a917f8541f09ecbd0746c",
+      "platform": "facebook",
+      "name": "Tahukah Pikiran?",
+      "source": "buffer",
+      "url": "https://facebook.com/1443747985496816",
+      "followers": null,
+      "postCount": 45,
+      "scheduledCount": 0,
+      "metrics30d": {
+        "views": 7467,
+        "likes": 29,
+        "reactions": 29,
+        "comments": 1,
+        "shares": 4,
+        "saves": 0,
+        "raw": {
+          "postCount": 45,
+          "reactions": 29,
+          "comments": 1,
+          "engagementRate": 0.52,
+          "impressions": 7467,
+          "reach": 6763,
+          "shares": 4,
+          "clicks": 5
+        },
+        "postCount": 45,
+        "updatedAt": "2026-12-20T13:33:07.995Z"
+      },
+      "error": null
+    },
+    {
+      "id": "6b0a91c28541f09ecbd07679",
+      "platform": "tiktok",
+      "name": "tahukahpikiran",
+      "source": "buffer",
+      "url": "https://tiktok.com/@tahukahpikiran",
+      "followers": null,
+      "postCount": 43,
+      "scheduledCount": 0,
+      "metrics30d": {
+        "views": 10620,
+        "likes": 564,
+        "reactions": 564,
+        "comments": 6,
+        "shares": 10,
+        "saves": 0,
+        "raw": {
+          "postCount": 43,
+          "reactions": 564,
+          "comments": 6,
+          "engagementRate": 5.46,
+          "views": 10620,
+          "shares": 10,
+          "reach": 8610,
+          "totalTimeWatched": 1260.42,
+          "averageTimeWatched": 4.46
+        },
+        "postCount": 43,
+        "updatedAt": "2026-12-20T09:56:36.898Z"
+      },
+      "error": null
+    },
+    {
+      "id": "UC-fSM6EgqDtrzhhEJJsJlFw",
+      "platform": "youtube",
+      "name": "Tahukah Pikiran",
+      "source": "buffer+youtube",
+      "url": "https://www.youtube.com/@tahukahpikiran",
+      "followers": 28,
+      "postCount": 44,
+      "scheduledCount": 0,
+      "metrics30d": {
+        "views": 25727,
+        "likes": 368,
+        "reactions": 368,
+        "comments": 4,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 25727,
+          "likes": 368,
+          "comments": 4
+        },
+        "postCount": 44,
+        "updatedAt": "2026-12-20T13:57:26.034Z"
+      },
+      "error": null
+    }
+  ],
+  "posts": [
+    {
+      "id": "6b214e7918539530eed7ee83",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Chat lama dan catatan lama menyimpan versi yang tidak diedit ingatan. Baca dulu sebelum memutuskan. Apa yang biasanya membuatmu ingin menghubungi masa lalu?",
+      "status": "sent",
+      "dueAt": "2026-12-20T13:30:00.000Z",
+      "publishedAt": "2026-12-20T13:31:37.059Z",
+      "url": "https://www.facebook.com/reel/1935150354530513/",
+      "metrics": {
+        "views": 0,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "impressions": 0,
+          "reach": 0,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:33:07.995Z",
+      "error": null
+    },
+    {
+      "id": "6b214c15c19ffdcf252a082c",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Yang kamu rindukan mungkin versi editannya. Uji dulu sebelum chat. #psikologi #faktapsikologi #perilakumanusia #emosirelasi #part2",
+      "status": "sent",
+      "dueAt": "2026-12-20T12:30:00.000Z",
+      "publishedAt": "2026-12-20T12:32:42.591Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7721362942268034324",
+      "metrics": {
+        "views": 0,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 0,
+          "shares": 0,
+          "reach": 0,
+          "totalTimeWatched": 0,
+          "averageTimeWatched": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-15T14:17:57.056Z",
+      "error": null
+    },
+    {
+      "id": "6b27c539f171bd5fcdfcfd0e",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Ingatan mengedit, catatan tidak. Satu uji sederhana sebelum kamu mengirim pesan itu.",
+      "status": "sent",
+      "dueAt": "2026-12-20T12:07:20.000Z",
+      "publishedAt": "2026-12-20T12:07:20.000Z",
+      "url": "https://www.youtube.com/shorts/q3B8hBrGntU",
+      "metrics": {
+        "views": 0,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T12:08:25.554Z",
+      "error": null
+    },
+    {
+      "id": "q3B8hBrGntU",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Sebelum Chat Mantan, Baca Catatan Lamamu | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-20T12:07:20Z",
+      "url": "https://www.youtube.com/watch?v=q3B8hBrGntU",
+      "metrics": {
+        "views": 92,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 92,
+          "likes": 1,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b214e41f29e7f4acb0bb397",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Peneliti mengikuti tiga perjalanan dan menemukan penilaian sesudahnya lebih indah daripada catatan selama perjalanan. Ingatan bekerja sama pada hubungan lama. Apa yang paling kamu ",
+      "status": "sent",
+      "dueAt": "2026-12-20T08:00:00.000Z",
+      "publishedAt": "2026-12-20T08:02:15.732Z",
+      "url": "https://www.facebook.com/reel/1802890807446646/",
+      "metrics": {
+        "views": 19,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "impressions": 19,
+          "reach": 9,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.763Z",
+      "error": null
+    },
+    {
+      "id": "6b214bc4d2b75fc0c1d32041",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Setelah putus, otakmu mengedit ingatannya. Ini buktinya. #psikologi #faktapsikologi #perilakumanusia #emosirelasi",
+      "status": "sent",
+      "dueAt": "2026-12-20T07:00:00.000Z",
+      "publishedAt": "2026-12-20T07:02:30.854Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7721277895221529864",
+      "metrics": {
+        "views": 476,
+        "likes": 33,
+        "reactions": 33,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 33,
+          "comments": 0,
+          "engagementRate": 6.93,
+          "views": 476,
+          "shares": 0,
+          "reach": 0,
+          "totalTimeWatched": 70.22,
+          "averageTimeWatched": 7.77
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
+      "error": null
+    },
+    {
+      "id": "6b27683605791cbb68293e3d",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Emosi dan Relasi #05. Ingatan menilai masa lalu lebih indah daripada saat menjalaninya. Mitchell 1997.",
+      "status": "sent",
+      "dueAt": "2026-12-20T05:30:28.000Z",
+      "publishedAt": "2026-12-20T05:30:28.000Z",
+      "url": "https://www.youtube.com/shorts/yzoAd2HFU3k",
+      "metrics": {
+        "views": 693,
+        "likes": 15,
+        "reactions": 15,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 15,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 693
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.361Z",
+      "error": null
+    },
+    {
+      "id": "yzoAd2HFU3k",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Kenapa Mantan Terlihat Lebih Menarik Setelah Putus?",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-20T05:30:28Z",
+      "url": "https://www.youtube.com/watch?v=yzoAd2HFU3k",
+      "metrics": {
+        "views": 1289,
+        "likes": 15,
+        "reactions": 15,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1289,
+          "likes": 15,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b214e06d2357f491ae8205d",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Pengaruh lingkungan bekerja paling kuat saat tidak disadari. Begitu kamu menyadarinya, sebagian kekuatannya hilang. Barang apa yang terakhir kamu beli tanpa rencana?",
+      "status": "sent",
+      "dueAt": "2026-12-19T13:30:00.000Z",
+      "publishedAt": "2026-12-19T13:31:04.896Z",
+      "url": "https://www.facebook.com/reel/2275875739657014/",
+      "metrics": {
+        "views": 140,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 1.43,
+          "impressions": 140,
+          "reach": 127,
+          "shares": 0,
+          "clicks": 2
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.763Z",
+      "error": null
+    },
+    {
+      "id": "6b214b7a1eee635bfc69f9ea",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Kamu tidak bisa mematikan musik toko. Tapi kamu bisa menyadarinya. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh #part2",
+      "status": "sent",
+      "dueAt": "2026-12-19T12:30:00.000Z",
+      "publishedAt": "2026-12-19T12:33:11.277Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720991799954672897",
+      "metrics": {
+        "views": 486,
+        "likes": 21,
+        "reactions": 21,
+        "comments": 0,
+        "shares": 2,
+        "saves": 0,
+        "raw": {
+          "reactions": 21,
+          "comments": 0,
+          "engagementRate": 4.73,
+          "views": 486,
+          "shares": 2,
+          "reach": 0,
+          "totalTimeWatched": 62.52,
+          "averageTimeWatched": 5.65
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
+      "error": null
+    },
+    {
+      "id": "U5rqQjr39tE",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Cara Melawan Tempo Toko | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-19T12:16:41Z",
+      "url": "https://www.youtube.com/watch?v=U5rqQjr39tE",
+      "metrics": {
+        "views": 634,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 634,
+          "likes": 1,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b21517a9f9532d15192a357",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Daftar belanja sebelum masuk, dan sadari musiknya. Dua langkah kecil melawan pengaruh lingkungan.",
+      "status": "sent",
+      "dueAt": "2026-12-19T12:16:14.730Z",
+      "publishedAt": "2026-12-19T12:16:16.369Z",
+      "url": "https://www.youtube.com/shorts/U5rqQjr39tE",
+      "metrics": {
+        "views": 623,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 1,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 623
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.324Z",
+      "error": null
+    },
+    {
+      "id": "6b214dcd58f498c6728f1cfd",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Di satu supermarket tahun 1982, musik lambat membuat pembeli melangkah lebih pelan dan penjualan naik dibanding musik cepat. Musik apa yang kamu dengar di toko langgananmu?",
+      "status": "sent",
+      "dueAt": "2026-12-19T08:00:00.000Z",
+      "publishedAt": "2026-12-19T08:02:17.926Z",
+      "url": "https://www.facebook.com/reel/1172847132381243/",
+      "metrics": {
+        "views": 241,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 2,
+          "comments": 0,
+          "engagementRate": 0.83,
+          "impressions": 241,
+          "reach": 224,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b214b30faba2bc7192e7f75",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Toko mengatur langkahmu lewat lagu yang kamu abaikan. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh",
+      "status": "sent",
+      "dueAt": "2026-12-19T07:00:00.000Z",
+      "publishedAt": "2026-12-19T07:03:48.447Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720906874832293172",
+      "metrics": {
+        "views": 468,
+        "likes": 18,
+        "reactions": 18,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 18,
+          "comments": 0,
+          "engagementRate": 3.85,
+          "views": 468,
+          "shares": 0,
+          "reach": 0,
+          "totalTimeWatched": 64.35,
+          "averageTimeWatched": 5.9
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
+      "error": null
+    },
+    {
+      "id": "6b26169a151d64bd6f52985f",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Kebiasaan Aneh #06. Tempo musik latar memengaruhi kecepatan langkah dan belanja tanpa disadari. Milliman 1982.",
+      "status": "sent",
+      "dueAt": "2026-12-19T05:30:01.000Z",
+      "publishedAt": "2026-12-19T05:30:01.000Z",
+      "url": "https://www.youtube.com/shorts/jRg_7FsK_7g",
+      "metrics": {
+        "views": 443,
+        "likes": 3,
+        "reactions": 3,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 3,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 443
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.327Z",
+      "error": null
+    },
+    {
+      "id": "jRg_7FsK_7g",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Musik Lambat Membuatmu Belanja Lebih Banyak?",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-19T05:30:01Z",
+      "url": "https://www.youtube.com/watch?v=jRg_7FsK_7g",
+      "metrics": {
+        "views": 451,
+        "likes": 3,
+        "reactions": 3,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 451,
+          "likes": 3,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b214d8cf0f6bc933b6c4327",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Bukan mantra percaya diri. Hanya fakta bahwa penonton melihat jauh lebih sedikit daripada yang kamu rasakan. Apa yang biasanya kamu lakukan sebelum presentasi?",
+      "status": "sent",
+      "dueAt": "2026-12-18T13:30:00.000Z",
+      "publishedAt": "2026-12-18T13:31:57.381Z",
+      "url": "https://www.facebook.com/reel/1492172809689292/",
+      "metrics": {
+        "views": 210,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "impressions": 210,
+          "reach": 197,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b214adfa22daae071f476cb",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Satu pengetahuan kecil sebelum presentasi bisa mengubah penampilanmu. #psikologi #faktapsikologi #perilakumanusia #bacaorang #part2",
+      "status": "sent",
+      "dueAt": "2026-12-18T12:30:00.000Z",
+      "publishedAt": "2026-12-18T12:34:26.565Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720621006770949397",
+      "metrics": {
+        "views": 503,
+        "likes": 20,
+        "reactions": 20,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 20,
+          "comments": 0,
+          "engagementRate": 3.98,
+          "views": 503,
+          "shares": 0,
+          "reach": 91,
+          "totalTimeWatched": 57.07,
+          "averageTimeWatched": 4.98
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
+      "error": null
+    },
+    {
+      "id": "6b251a2177f354263ce2dde1",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Pembicara yang diberi tahu gugupnya tidak seterlihat itu tampil lebih baik menurut penonton. Savitsky dan Gilovich 2003.",
+      "status": "sent",
+      "dueAt": "2026-12-18T11:32:51.000Z",
+      "publishedAt": "2026-12-18T11:32:51.000Z",
+      "url": "https://www.youtube.com/shorts/0OVdiSQB69A",
+      "metrics": {
+        "views": 461,
+        "likes": 6,
+        "reactions": 6,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 6,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 461
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.485Z",
+      "error": null
+    },
+    {
+      "id": "0OVdiSQB69A",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Tahu Ilusi Ini Membuat Presentasimu Lebih Baik | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-18T11:32:51Z",
+      "url": "https://www.youtube.com/watch?v=0OVdiSQB69A",
+      "metrics": {
+        "views": 482,
+        "likes": 6,
+        "reactions": 6,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 482,
+          "likes": 6,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b214d53c9bcd4421df5baa4",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Jantung berdebar terasa seperti pengumuman ke seluruh ruangan. Padahal penonton hanya melihat wajah dan mendengar suara. Presentasi apa yang paling membuatmu gugup?",
+      "status": "sent",
+      "dueAt": "2026-12-18T08:00:00.000Z",
+      "publishedAt": "2026-12-18T08:03:17.588Z",
+      "url": "https://www.facebook.com/reel/1914241149931489/",
+      "metrics": {
+        "views": 169,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "impressions": 169,
+          "reach": 158,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b214a9590cdb413ddf5d6dc",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Kamu merasa semua orang mendengar gugupmu. Mereka tidak. #psikologi #faktapsikologi #perilakumanusia #bacaorang",
+      "status": "sent",
+      "dueAt": "2026-12-18T07:00:00.000Z",
+      "publishedAt": "2026-12-18T07:02:39.472Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720535748771859730",
+      "metrics": {
+        "views": 481,
+        "likes": 23,
+        "reactions": 23,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 23,
+          "comments": 0,
+          "engagementRate": 4.78,
+          "views": 481,
+          "shares": 0,
+          "reach": 332,
+          "totalTimeWatched": 48.28,
+          "averageTimeWatched": 4.21
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
+      "error": null
+    },
+    {
+      "id": "6b24c52d4b200a5e43008466",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Baca Orang #05. Kita melebih-lebihkan seberapa terbaca gugup kita oleh orang lain. Gilovich 1998.",
+      "status": "sent",
+      "dueAt": "2026-12-18T05:30:20.000Z",
+      "publishedAt": "2026-12-18T05:30:20.000Z",
+      "url": "https://www.youtube.com/shorts/zlh4hRuZx1g",
+      "metrics": {
+        "views": 304,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 2,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 304
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.345Z",
+      "error": null
+    },
+    {
+      "id": "zlh4hRuZx1g",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Suara Bergetar? Penonton Hampir Tidak Mendengarnya",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-18T05:30:20Z",
+      "url": "https://www.youtube.com/watch?v=zlh4hRuZx1g",
+      "metrics": {
+        "views": 306,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 306,
+          "likes": 2,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b214d17f29e7f4acb0ba64c",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Presentasi, hari kerja, bahkan obrolan sulit. Yang diingat orang adalah puncak dan akhirnya. Akhir apa yang mau kamu perbaiki minggu ini?",
+      "status": "sent",
+      "dueAt": "2026-12-17T13:30:00.000Z",
+      "publishedAt": "2026-12-17T13:31:11.422Z",
+      "url": "https://www.facebook.com/reel/2293344174947856/",
+      "metrics": {
+        "views": 206,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 1,
+          "comments": 0,
+          "engagementRate": 0.49,
+          "impressions": 206,
+          "reach": 186,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b214a142a665c3f0297539c",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Kamu tidak bisa mengendalikan seluruh hari. Tapi kamu bisa mengendalikan akhirnya. #psikologi #faktapsikologi #perilakumanusia #biasotak #part2",
+      "status": "sent",
+      "dueAt": "2026-12-17T12:30:00.000Z",
+      "publishedAt": "2026-12-17T12:42:01.492Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720251418862423317",
+      "metrics": {
+        "views": 486,
+        "likes": 41,
+        "reactions": 41,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 41,
+          "comments": 0,
+          "engagementRate": 8.44,
+          "views": 486,
+          "shares": 0,
+          "reach": 483,
+          "totalTimeWatched": 73.55,
+          "averageTimeWatched": 6.45
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "mc5b6FR0gnE",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Akhiri dengan Kuat, Otakmu Akan Mengingatnya | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-17T11:31:52Z",
+      "url": "https://www.youtube.com/watch?v=mc5b6FR0gnE",
+      "metrics": {
+        "views": 458,
+        "likes": 9,
+        "reactions": 9,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 458,
+          "likes": 9,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b215101fea0edf08420405f",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Peak-end rule bisa dipakai terbalik. Satu puncak kecil dan akhir yang rapi mengubah penilaian seluruh hari.",
+      "status": "sent",
+      "dueAt": "2026-12-17T11:31:26.784Z",
+      "publishedAt": "2026-12-17T11:31:30.895Z",
+      "url": "https://www.youtube.com/shorts/mc5b6FR0gnE",
+      "metrics": {
+        "views": 458,
+        "likes": 9,
+        "reactions": 9,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 9,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 458
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.325Z",
+      "error": null
+    },
+    {
+      "id": "6b214ce22a221167845c2582",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Penerbangan pulang yang kacau bisa membuat seluruh liburan terasa buruk. Otak menyimpan puncak dan akhir, lalu membuang sisanya. Liburan apa yang kamu nilai dari akhirnya?",
+      "status": "sent",
+      "dueAt": "2026-12-17T08:00:00.000Z",
+      "publishedAt": "2026-12-17T08:02:34.813Z",
+      "url": "https://www.facebook.com/reel/1183227297940415/",
+      "metrics": {
+        "views": 221,
+        "likes": 4,
+        "reactions": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 4,
+          "comments": 0,
+          "engagementRate": 1.81,
+          "impressions": 221,
+          "reach": 197,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b2149b70891c6105778815d",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Liburan lima hari dinilai otakmu dari satu jam terakhir saja. #psikologi #faktapsikologi #perilakumanusia #biasotak",
+      "status": "sent",
+      "dueAt": "2026-12-17T07:00:00.000Z",
+      "publishedAt": "2026-12-17T07:05:38.841Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720164987934657810",
+      "metrics": {
+        "views": 499,
+        "likes": 28,
+        "reactions": 28,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 28,
+          "comments": 0,
+          "engagementRate": 5.61,
+          "views": 499,
+          "shares": 0,
+          "reach": 497,
+          "totalTimeWatched": 69.22,
+          "averageTimeWatched": 5.86
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "6b2373b4ac40b49846bccd3b",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Bias Otak #06. Ingatan menilai pengalaman dari puncaknya dan akhirnya, bukan rata-ratanya. Kahneman 1993.",
+      "status": "sent",
+      "dueAt": "2026-12-17T05:30:29.000Z",
+      "publishedAt": "2026-12-17T05:30:29.000Z",
+      "url": "https://www.youtube.com/shorts/vI_LBGX6hLU",
+      "metrics": {
+        "views": 476,
+        "likes": 4,
+        "reactions": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 4,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 476
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.320Z",
+      "error": null
+    },
+    {
+      "id": "vI_LBGX6hLU",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Liburan 5 Hari Dinilai dari 1 Jam Terakhir?",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-17T05:30:29Z",
+      "url": "https://www.youtube.com/watch?v=vI_LBGX6hLU",
+      "metrics": {
+        "views": 476,
+        "likes": 4,
+        "reactions": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 476,
+          "likes": 4,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b214ca24c0d5efd8c348a14",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Yang membuat mengaku salah terasa berat adalah vonisnya. Coba ganti vonis itu dengan fakta kecil. Kalimat apa yang paling sulit kamu ucapkan?",
+      "status": "sent",
+      "dueAt": "2026-12-16T13:30:00.000Z",
+      "publishedAt": "2026-12-16T13:31:33.578Z",
+      "url": "https://www.facebook.com/reel/1667703805399821/",
+      "metrics": {
+        "views": 142,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "impressions": 142,
+          "reach": 127,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b214937e9ae4714264e42c8",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Aku salah soal ini. Bukan, aku orang yang selalu salah. #psikologi #faktapsikologi #perilakumanusia #emosirelasi #part2",
+      "status": "sent",
+      "dueAt": "2026-12-16T12:30:00.000Z",
+      "publishedAt": "2026-12-16T12:35:16.243Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719878987308190996?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
+      "metrics": {
+        "views": 491,
+        "likes": 43,
+        "reactions": 43,
+        "comments": 2,
+        "shares": 1,
+        "saves": 0,
+        "raw": {
+          "reactions": 43,
+          "comments": 2,
+          "engagementRate": 9.37,
+          "views": 491,
+          "shares": 1,
+          "reach": 486,
+          "totalTimeWatched": 70.3,
+          "averageTimeWatched": 6
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "6b227690c20c11539ca79832",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Pisahkan perilakumu dari identitasmu. Satu kalimat kecil membuat pengakuan jauh lebih ringan.",
+      "status": "sent",
+      "dueAt": "2026-12-16T11:30:23.000Z",
+      "publishedAt": "2026-12-16T11:30:23.000Z",
+      "url": "https://www.youtube.com/shorts/-hoyeAcQuIw",
+      "metrics": {
+        "views": 433,
+        "likes": 6,
+        "reactions": 6,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 6,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 433
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.378Z",
+      "error": null
+    },
+    {
+      "id": "-hoyeAcQuIw",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Cara Mengaku Salah Tanpa Merasa Runtuh | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-16T11:30:23Z",
+      "url": "https://www.youtube.com/watch?v=-hoyeAcQuIw",
+      "metrics": {
+        "views": 433,
+        "likes": 6,
+        "reactions": 6,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 433,
+          "likes": 6,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b214c6918539530eed7d393",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Kamu sudah tahu jawabannya, tapi mulut tetap membela diri. Yang dilindungi otak bukan pendapatmu, tapi citra dirimu sebagai orang yang masuk akal. Pernah mengalaminya?",
+      "status": "sent",
+      "dueAt": "2026-12-16T08:00:00.000Z",
+      "publishedAt": "2026-12-16T08:01:43.380Z",
+      "url": "https://www.facebook.com/reel/2170525123856449/",
+      "metrics": {
+        "views": 207,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 2,
+          "comments": 0,
+          "engagementRate": 0.97,
+          "impressions": 207,
+          "reach": 192,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b224384a7a4fe98b490c905",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Emosi dan Relasi #04. Mengakui salah terasa seperti serangan karena yang bertabrakan bukan fakta, tapi citra diri. Festinger 1957.",
+      "status": "sent",
+      "dueAt": "2026-12-16T07:52:37.000Z",
+      "publishedAt": "2026-12-16T07:52:37.000Z",
+      "url": "https://www.youtube.com/shorts/jw2K-a1eZgw",
+      "metrics": {
+        "views": 273,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 1,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 273
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.511Z",
+      "error": null
+    },
+    {
+      "id": "jw2K-a1eZgw",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Kenapa Sulit Sekali Bilang Aku Salah?",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-16T07:52:37Z",
+      "url": "https://www.youtube.com/watch?v=jw2K-a1eZgw",
+      "metrics": {
+        "views": 273,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 273,
+          "likes": 1,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b214899cf25407a1e919ff6",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Mengakui salah terasa seperti serangan. Ini yang terjadi di otak. #psikologi #faktapsikologi #perilakumanusia #emosirelasi",
+      "status": "sent",
+      "dueAt": "2026-12-16T07:00:00.000Z",
+      "publishedAt": "2026-12-16T07:03:04.672Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719793436404043029?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
+      "metrics": {
+        "views": 444,
+        "likes": 43,
+        "reactions": 43,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 43,
+          "comments": 0,
+          "engagementRate": 9.68,
+          "views": 444,
+          "shares": 0,
+          "reach": 443,
+          "totalTimeWatched": 38.72,
+          "averageTimeWatched": 3.59
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "6b214a7154a85578edb8da90",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Feed tidak akan memberimu garis finish. Jadi kamu yang membuatnya. Timer, matikan autoplay, HP di luar jangkauan.",
+      "status": "sent",
+      "dueAt": "2026-12-15T14:09:51.000Z",
+      "publishedAt": "2026-12-15T14:09:51.000Z",
+      "url": "https://www.youtube.com/shorts/fy3sX-8GpDw",
+      "metrics": {
+        "views": 7,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 7
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.322Z",
+      "error": null
+    },
+    {
+      "id": "fy3sX-8GpDw",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "3 Cara Memasang Garis Finish di Feed-mu | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-15T14:09:51Z",
+      "url": "https://www.youtube.com/watch?v=fy3sX-8GpDw",
+      "metrics": {
+        "views": 7,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 7,
+          "likes": 0,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b1abc688f42180df291888e",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Timer 15 menit, matikan autoplay, HP di luar jangkauan. Tiga cara memasang garis finish sendiri. Cara mana yang kamu coba malam ini?",
+      "status": "sent",
+      "dueAt": "2026-12-15T13:30:00.000Z",
+      "publishedAt": "2026-12-15T13:31:54.845Z",
+      "url": "https://www.facebook.com/reel/1181961547613449/",
+      "metrics": {
+        "views": 173,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "impressions": 173,
+          "reach": 161,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b1abbc1ca55e5ced7eb9137",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Feed tidak akan memberimu garis finish. Jadi kamu yang membuatnya. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh #part2",
+      "status": "sent",
+      "dueAt": "2026-12-15T12:30:00.000Z",
+      "publishedAt": "2026-12-15T12:34:21.162Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719507913856879924?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
+      "metrics": {
+        "views": 145,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 2,
+          "comments": 0,
+          "engagementRate": 1.38,
+          "views": 145,
+          "shares": 0,
+          "reach": 144,
+          "totalTimeWatched": 13.17,
+          "averageTimeWatched": 3.87
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "wkdxnD-jIMI",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Kenapa Scroll Terasa Tidak Bisa Berhenti?",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-15T11:57:12Z",
+      "url": "https://www.youtube.com/watch?v=wkdxnD-jIMI",
+      "metrics": {
+        "views": 215,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 215,
+          "likes": 2,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b1aba4f8f42180df29174ae",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Kebiasaan Aneh #05 — Feed menghapus semua batas alami. Berhenti jadi keputusan yang harus kamu buat sendiri, berulang-ulang.",
+      "status": "sent",
+      "dueAt": "2026-12-15T11:56:56.034Z",
+      "publishedAt": "2026-12-15T11:56:57.898Z",
+      "url": "https://www.youtube.com/shorts/wkdxnD-jIMI",
+      "metrics": {
+        "views": 215,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 2,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 215
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.333Z",
+      "error": null
+    },
+    {
+      "id": "6b1abb09e8d95fb2f5b881e9",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Buku punya bab terakhir, episode punya akhir. Feed tidak punya keduanya. Solusinya bukan kemauan lebih kuat, tapi garis finish buatan. Pasang timer 15 menit malam ini.",
+      "status": "sent",
+      "dueAt": "2026-12-15T08:00:00.000Z",
+      "publishedAt": "2026-12-15T08:03:45.390Z",
+      "url": "https://www.facebook.com/reel/1021165377180380/",
+      "metrics": {
+        "views": 124,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 1,
+          "comments": 0,
+          "engagementRate": 0.81,
+          "impressions": 124,
+          "reach": 119,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b1abaa33001c2b90261a6f1",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Feed-mu memang dirancang tanpa garis finish. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh",
+      "status": "sent",
+      "dueAt": "2026-12-15T07:00:00.000Z",
+      "publishedAt": "2026-12-15T07:04:11.105Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719422658873658645?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
+      "metrics": {
+        "views": 411,
+        "likes": 16,
+        "reactions": 16,
+        "comments": 1,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 16,
+          "comments": 1,
+          "engagementRate": 4.14,
+          "views": 411,
+          "shares": 0,
+          "reach": 410,
+          "totalTimeWatched": 59.3,
+          "averageTimeWatched": 6.45
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab9f1efe31d77dc6fed1b",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Saat seseorang santai, perhatikan caranya duduk, tangannya, nadanya. Itulah normalnya dia. Perubahan kecil apa yang pernah kamu tangkap dari seseorang?",
+      "status": "sent",
+      "dueAt": "2026-12-14T13:30:00.000Z",
+      "publishedAt": "2026-12-14T13:32:04.241Z",
+      "url": "https://www.facebook.com/reel/4604147653193753/",
+      "metrics": {
+        "views": 168,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "impressions": 168,
+          "reach": 153,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab992ee0e2badb8012c9a",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Baseline itu bukan teori. Kamu bisa melihatnya dalam dua menit. #psikologi #faktapsikologi #perilakumanusia #bacaorang #part2",
+      "status": "sent",
+      "dueAt": "2026-12-14T12:30:00.000Z",
+      "publishedAt": "2026-12-14T12:35:55.080Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719137055833476372?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
+      "metrics": {
+        "views": 208,
+        "likes": 6,
+        "reactions": 6,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 6,
+          "comments": 0,
+          "engagementRate": 2.88,
+          "views": 208,
+          "shares": 0,
+          "reach": 207,
+          "totalTimeWatched": 29.62,
+          "averageTimeWatched": 6.05
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "W0QEYJ3FxOM",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Cara Membaca Baseline Seseorang dalam 2 Menit | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-14T11:55:24Z",
+      "url": "https://www.youtube.com/watch?v=W0QEYJ3FxOM",
+      "metrics": {
+        "views": 4,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 4,
+          "likes": 1,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab937f2889ce67a000850",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Dua menit pertama percakapan santai adalah datamu. Perhatikan perubahannya, bukan satu pose.",
+      "status": "sent",
+      "dueAt": "2026-12-14T11:55:00.000Z",
+      "publishedAt": "2026-12-14T11:55:06.739Z",
+      "url": "https://www.youtube.com/shorts/W0QEYJ3FxOM",
+      "metrics": {
+        "views": 4,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 1,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 4
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.383Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab8da12992c00717b486d",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Lengan menyilang lebih sering berarti dingin, lelah, atau sekadar nyaman. Yang penting bukan posenya, tapi perubahannya dari kebiasaan dasar seseorang. Seperti apa dia biasanya?",
+      "status": "sent",
+      "dueAt": "2026-12-14T08:00:00.000Z",
+      "publishedAt": "2026-12-14T08:03:43.363Z",
+      "url": "https://www.facebook.com/reel/1135521835947646/",
+      "metrics": {
+        "views": 1,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "impressions": 1,
+          "reach": 1,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b230fc02ff626c7f922f2a7",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Mitos bahasa tubuh paling terkenal ini ternyata salah. #psikologi #faktapsikologi #perilakumanusia #bacaorang",
+      "status": "sent",
+      "dueAt": "2026-12-14T07:58:24.000Z",
+      "publishedAt": "2026-12-14T07:58:24.000Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719065943426485505?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
+      "metrics": {
+        "views": 492,
+        "likes": 15,
+        "reactions": 15,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 15,
+          "comments": 0,
+          "engagementRate": 3.05,
+          "views": 492,
+          "shares": 0,
+          "reach": 490,
+          "totalTimeWatched": 80.37,
+          "averageTimeWatched": 7.43
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "ZdwNhnJ1Uqs",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Lengan Menyilang Bukan Berarti Menolak",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-14T07:31:34Z",
+      "url": "https://www.youtube.com/watch?v=ZdwNhnJ1Uqs",
+      "metrics": {
+        "views": 223,
+        "likes": 3,
+        "reactions": 3,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 223,
+          "likes": 3,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab82912992c00717b3fdc",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Baca Orang #04 — Makna gestur muncul dari perubahan, bukan dari posenya. Baca baseline seseorang dulu.",
+      "status": "sent",
+      "dueAt": "2026-12-14T07:30:00.000Z",
+      "publishedAt": "2026-12-14T07:31:07.878Z",
+      "url": "https://www.youtube.com/shorts/ZdwNhnJ1Uqs",
+      "metrics": {
+        "views": 223,
+        "likes": 3,
+        "reactions": 3,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 3,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 223
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.365Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab7c9ee0e2badb8010ee7",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Draf tiga bulan tidak selesai, bisnis kecil yang terus merugi. Kalau mulai dari nol hari ini, apakah kamu akan memilih proyek ini lagi? Proyek apa yang paling sulit kamu lepaskan?",
+      "status": "sent",
+      "dueAt": "2026-12-13T13:30:00.000Z",
+      "publishedAt": "2026-12-13T13:31:27.158Z",
+      "url": "https://www.facebook.com/reel/996983496464963/",
+      "metrics": {
+        "views": 235,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 1,
+          "comments": 0,
+          "engagementRate": 0.43,
+          "impressions": 235,
+          "reach": 210,
+          "shares": 0,
+          "clicks": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.764Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab76729ea9e23c913c8f6",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Yang kamu pertahankan mungkin bukan proyeknya. Tapi usahamu. #psikologi #faktapsikologi #perilakumanusia #biasotak #part2",
+      "status": "sent",
+      "dueAt": "2026-12-13T12:30:00.000Z",
+      "publishedAt": "2026-12-13T12:32:32.499Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7718765221354999060?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
+      "metrics": {
+        "views": 368,
+        "likes": 13,
+        "reactions": 13,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 13,
+          "comments": 0,
+          "engagementRate": 3.53,
+          "views": 368,
+          "shares": 0,
+          "reach": 368,
+          "totalTimeWatched": 34.02,
+          "averageTimeWatched": 4.99
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "djT8XP9bAXM",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Proyek Gagal yang Sulit Dilepas | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-13T11:50:33Z",
+      "url": "https://www.youtube.com/watch?v=djT8XP9bAXM",
+      "metrics": {
+        "views": 236,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 236,
+          "likes": 2,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab704275cb21d07efcfa8",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Efek IKEA tidak berhenti di furnitur. Uji satu pertanyaan untuk proyek yang mandek.",
+      "status": "sent",
+      "dueAt": "2026-12-13T11:50:00.000Z",
+      "publishedAt": "2026-12-13T11:50:02.210Z",
+      "url": "https://www.youtube.com/shorts/djT8XP9bAXM",
+      "metrics": {
+        "views": 236,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 2,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 236
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.337Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab6a6c375567220eeb6da",
+      "platform": "facebook",
+      "source": "buffer",
+      "title": "Peneliti 2012: orang yang melipat origami sendiri menawar 23 sen untuk karyanya, orang lain hanya 5 sen. Tenaga menaikkan nilai di matamu. Barang rakitan apa yang paling kamu bangg",
+      "status": "sent",
+      "dueAt": "2026-12-13T08:00:00.000Z",
+      "publishedAt": "2026-12-13T08:02:04.980Z",
+      "url": "https://www.facebook.com/reel/2360503608075179/",
+      "metrics": {
+        "views": 171,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0.58,
+          "impressions": 171,
+          "reach": 157,
+          "shares": 0,
+          "clicks": 1
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:35:45.765Z",
+      "error": null
+    },
+    {
+      "id": "6b230fc02ff626c7f922f2a8",
+      "platform": "tiktok",
+      "source": "buffer",
+      "title": "Lemarimu miring. Tapi kamu membelanya mati-matian. #psikologi #faktapsikologi #perilakumanusia #biasotak",
+      "status": "sent",
+      "dueAt": "2026-12-13T07:24:01.000Z",
+      "publishedAt": "2026-12-13T07:24:01.000Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7718685968642936072?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
+      "metrics": {
+        "views": 429,
+        "likes": 14,
+        "reactions": 14,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 14,
+          "comments": 0,
+          "engagementRate": 3.26,
+          "views": 429,
+          "shares": 0,
+          "reach": 429,
+          "totalTimeWatched": 36.43,
+          "averageTimeWatched": 6.09
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
+      "error": null
+    },
+    {
+      "id": "GAL0jHtba_o",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Lemarimu Miring, Tapi Kamu Membelanya? IKEA Effect",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-13T07:22:58Z",
+      "url": "https://www.youtube.com/watch?v=GAL0jHtba_o",
+      "metrics": {
+        "views": 479,
+        "likes": 8,
+        "reactions": 8,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 479,
+          "likes": 8,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "6b1ab5e1f7f0b52d1766769c",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Bias Otak #05 — Tenaga yang kamu curahkan menaikkan nilai barang di matamu. Norton, Mochon & Ariely 2012.",
+      "status": "sent",
+      "dueAt": "2026-12-13T07:22:33.963Z",
+      "publishedAt": "2026-12-13T07:22:35.343Z",
+      "url": "https://www.youtube.com/shorts/GAL0jHtba_o",
+      "metrics": {
+        "views": 479,
+        "likes": 8,
+        "reactions": 8,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 8,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 479
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T09:47:37.354Z",
+      "error": null
+    },
+    {
+      "id": "xKQVef6F3SE",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Ingatan Bisa Salah. Catatanmu Tidak | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-12T11:40:22Z",
+      "url": "https://www.youtube.com/watch?v=xKQVef6F3SE",
+      "metrics": {
+        "views": 201,
+        "likes": 7,
+        "reactions": 7,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 201,
+          "likes": 7,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "-QsA2VsL7p4",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "'Kamu Terlalu Sensitif' — Kalimat Berbahaya",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-12T06:11:35Z",
+      "url": "https://www.youtube.com/watch?v=-QsA2VsL7p4",
+      "metrics": {
+        "views": 270,
+        "likes": 4,
+        "reactions": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 270,
+          "likes": 4,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "CX7poS80ElQ",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Bereskan Satu Sudut, 2 Menit | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-11T11:34:35Z",
+      "url": "https://www.youtube.com/watch?v=CX7poS80ElQ",
+      "metrics": {
+        "views": 180,
+        "likes": 6,
+        "reactions": 6,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 180,
+          "likes": 6,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "g2tXdR4XiEw",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Meja Berantakan Bikin Capek? Ini Alasannya",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-11T05:30:53Z",
+      "url": "https://www.youtube.com/watch?v=g2tXdR4XiEw",
+      "metrics": {
+        "views": 76,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 76,
+          "likes": 1,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "cFpMqKdHKsY",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Satu Komentar Pedas Menghapus Sepuluh Pujian | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-10T11:31:48Z",
+      "url": "https://www.youtube.com/watch?v=cFpMqKdHKsY",
+      "metrics": {
+        "views": 824,
+        "likes": 9,
+        "reactions": 9,
+        "comments": 2,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 824,
+          "likes": 9,
+          "comments": 2
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "GpcPR0a_GqA",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "10 Pujian Kalah oleh 1 Komentar Pedas",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-10T05:31:00Z",
+      "url": "https://www.youtube.com/watch?v=GpcPR0a_GqA",
+      "metrics": {
+        "views": 260,
+        "likes": 2,
+        "reactions": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 260,
+          "likes": 2,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "Z_O9IDOrVv8",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Pasang Satu Batas Kecil, Lihat Reaksinya | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-09T11:31:41Z",
+      "url": "https://www.youtube.com/watch?v=Z_O9IDOrVv8",
+      "metrics": {
+        "views": 985,
+        "likes": 10,
+        "reactions": 10,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 985,
+          "likes": 10,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "G6q0V6nVtbM",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Baru Kenal 2 Minggu, Sudah Belahan Jiwa?",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-09T05:30:48Z",
+      "url": "https://www.youtube.com/watch?v=G6q0V6nVtbM",
+      "metrics": {
+        "views": 536,
+        "likes": 9,
+        "reactions": 9,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 536,
+          "likes": 9,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "ROckauileoM",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Senyum Palsu Bisa Ketahuan dari Matanya | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-08T11:31:31Z",
+      "url": "https://www.youtube.com/watch?v=ROckauileoM",
+      "metrics": {
+        "views": 1026,
+        "likes": 14,
+        "reactions": 14,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1026,
+          "likes": 14,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "GYfxrLXqdl8",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Senyum Asli vs Palsu? Lihat Satu Otot Ini",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-08T05:30:47Z",
+      "url": "https://www.youtube.com/watch?v=GYfxrLXqdl8",
+      "metrics": {
+        "views": 1110,
+        "likes": 20,
+        "reactions": 20,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1110,
+          "likes": 20,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "GCu0SfAl9ME",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Bolos Sehari Tidak Merusak Kebiasaanmu | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-07T11:31:42Z",
+      "url": "https://www.youtube.com/watch?v=GCu0SfAl9ME",
+      "metrics": {
+        "views": 282,
+        "likes": 3,
+        "reactions": 3,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 282,
+          "likes": 3,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "eFLXMmkg0dE",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Buka HP Tanpa Sadar? Lingkaran Kebiasaan",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-07T05:30:51Z",
+      "url": "https://www.youtube.com/watch?v=eFLXMmkg0dE",
+      "metrics": {
+        "views": 299,
+        "likes": 6,
+        "reactions": 6,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 299,
+          "likes": 6,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "YSBwPesovXc",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Dua Anggur, Empat Harga | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-06T11:30:55Z",
+      "url": "https://www.youtube.com/watch?v=YSBwPesovXc",
+      "metrics": {
+        "views": 1195,
+        "likes": 4,
+        "reactions": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1195,
+          "likes": 4,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "zFcBhMmcobE",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Kopi Mahal Terasa Lebih Enak? Price Placebo",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-06T05:30:46Z",
+      "url": "https://www.youtube.com/watch?v=zFcBhMmcobE",
+      "metrics": {
+        "views": 275,
+        "likes": 4,
+        "reactions": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 275,
+          "likes": 4,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "xEqN_i0y890",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Cara Menatap Tanpa Membuat Orang Risih | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-05T11:31:17Z",
+      "url": "https://www.youtube.com/watch?v=xEqN_i0y890",
+      "metrics": {
+        "views": 1139,
+        "likes": 11,
+        "reactions": 11,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1139,
+          "likes": 11,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "E0iJFF_OKLg",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Kontak Mata 3 Detik: Tertarik atau Mengancam?",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-05T05:31:04Z",
+      "url": "https://www.youtube.com/watch?v=E0iJFF_OKLg",
+      "metrics": {
+        "views": 1547,
+        "likes": 31,
+        "reactions": 31,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1547,
+          "likes": 31,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "7PNyc4h8ZTc",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Kalimat Maaf yang Benar Cuma 3 Bagian | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-04T11:31:21Z",
+      "url": "https://www.youtube.com/watch?v=7PNyc4h8ZTc",
+      "metrics": {
+        "views": 1079,
+        "likes": 12,
+        "reactions": 12,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1079,
+          "likes": 12,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "KflTEAalehE",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "'Maaf Kalau Kamu Tersinggung' Bukan Minta Maaf",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-04T05:31:00Z",
+      "url": "https://www.youtube.com/watch?v=KflTEAalehE",
+      "metrics": {
+        "views": 65,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 65,
+          "likes": 0,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "YxFbu959zmU",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "3 Tanda Kamu Sedang Merasa Terlalu Ahli | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-03T11:31:22Z",
+      "url": "https://www.youtube.com/watch?v=YxFbu959zmU",
+      "metrics": {
+        "views": 1342,
+        "likes": 36,
+        "reactions": 36,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1342,
+          "likes": 36,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "e0UlmnhobWU",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Baru Belajar Sedikit, Sudah Merasa Ahli?",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-03T05:30:56Z",
+      "url": "https://www.youtube.com/watch?v=e0UlmnhobWU",
+      "metrics": {
+        "views": 446,
+        "likes": 11,
+        "reactions": 11,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 446,
+          "likes": 11,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "ivBNI4EmsL8",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Kamu Tidak Butuh Begadang untuk Merasa Bebas | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-02T11:33:02Z",
+      "url": "https://www.youtube.com/watch?v=ivBNI4EmsL8",
+      "metrics": {
+        "views": 1308,
+        "likes": 34,
+        "reactions": 34,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1308,
+          "likes": 34,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "1gQj-oCwSZU",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Jam 1 Pagi Masih Scroll? Itu Balas Dendam",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-02T05:30:37Z",
+      "url": "https://www.youtube.com/watch?v=1gQj-oCwSZU",
+      "metrics": {
+        "views": 7,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 7,
+          "likes": 0,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "3xfy8l1e-aA",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Kakinya Mengetuk? Itu Sinyal Keduanya | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-01T11:31:12Z",
+      "url": "https://www.youtube.com/watch?v=3xfy8l1e-aA",
+      "metrics": {
+        "views": 671,
+        "likes": 9,
+        "reactions": 9,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 671,
+          "likes": 9,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "uxc8fgTq20o",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Mulut Bilang Betah, Kakinya Bilang Pulang",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-01T06:32:07Z",
+      "url": "https://www.youtube.com/watch?v=uxc8fgTq20o",
+      "metrics": {
+        "views": 397,
+        "likes": 5,
+        "reactions": 5,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 397,
+          "likes": 5,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "tOczBfkH3VM",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Cuma 1 dari 4 Orang yang Sadar Bajumu | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-11-30T11:31:13Z",
+      "url": "https://www.youtube.com/watch?v=tOczBfkH3VM",
+      "metrics": {
+        "views": 1370,
+        "likes": 29,
+        "reactions": 29,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1370,
+          "likes": 29,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "zfPDlBPfpEw",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Ada Noda di Bajumu? Spotlight Effect",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-11-30T05:30:42Z",
+      "url": "https://www.youtube.com/watch?v=zfPDlBPfpEw",
+      "metrics": {
+        "views": 814,
+        "likes": 7,
+        "reactions": 7,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 814,
+          "likes": 7,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "WPDeK-CgVl0",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Otakmu Bisa Dilatih Berhenti Mengecek HP | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-11-29T11:30:28Z",
+      "url": "https://www.youtube.com/watch?v=WPDeK-CgVl0",
+      "metrics": {
+        "views": 638,
+        "likes": 7,
+        "reactions": 7,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 638,
+          "likes": 7,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    },
+    {
+      "id": "sqLWJ1tBVgw",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "HP Bergetar Padahal Tidak? Phantom Vibration",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-11-29T05:30:52Z",
+      "url": "https://www.youtube.com/watch?v=sqLWJ1tBVgw",
+      "metrics": {
+        "views": 1327,
+        "likes": 13,
+        "reactions": 13,
+        "comments": 2,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 1327,
+          "likes": 13,
+          "comments": 2
+        }
+      },
+      "metricsUpdatedAt": "2026-12-20T13:57:26.034Z",
+      "error": null
+    }
+  ]
 }
