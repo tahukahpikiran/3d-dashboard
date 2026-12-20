@@ -156,14 +156,27 @@ export function ChannelDataSummary({ channelData, loading, liveChannel, backendL
   );
 }
 
-export function UpcomingApiPosts({ channelData }) {
-  const posts = [...(channelData?.posts ?? [])]
-    .filter((post) => ['scheduled', 'draft'].includes(post.status))
+export function UpcomingApiPosts({ channelData, youtubeQueue }) {
+  const bufferPosts = [...(channelData?.posts ?? [])]
+    .filter((post) => ['scheduled', 'draft'].includes(post.status) && post.platform !== 'youtube')
+    .map((post) => ({ ...post, queueLabel: post.status === 'draft' ? 'Draft Buffer' : 'Terjadwal · Buffer' }));
+  const youtubePosts = (youtubeQueue?.scheduled ?? []).map((video) => ({
+    id: video.id,
+    source: 'youtube-studio',
+    platform: 'youtube',
+    status: 'scheduled',
+    title: video.title,
+    url: video.url,
+    dueAt: video.publishAt,
+    queueLabel: 'Terjadwal · YouTube Studio',
+  }));
+  const posts = [...bufferPosts, ...youtubePosts]
     .sort((a, b) => new Date(a.dueAt || 0) - new Date(b.dueAt || 0))
-    .slice(0, 18);
+    .slice(0, 30);
+  const drafts = youtubeQueue?.drafts ?? [];
 
-  if (!posts.length) {
-    return <p className="empty-copy">Belum ada antrean API yang terbaca. Jadwal tetap di atas adalah jadwal baku channel.</p>;
+  if (!posts.length && !drafts.length) {
+    return <p className="empty-copy">Belum ada antrean yang terbaca. Jadwal tetap di atas adalah jadwal baku channel.</p>;
   }
 
   return (
@@ -171,12 +184,28 @@ export function UpcomingApiPosts({ channelData }) {
       {posts.map((post) => (
         <div className="channel-post" key={`${post.source}-${post.id}`}>
           <div>
-            <strong>{post.title || 'Tanpa judul'}</strong>
-            <span className="channel-post-meta"><PlatformIcon platform={post.platform} />{PLATFORM_LABEL[post.platform] ?? post.platform} · {post.status === 'draft' ? 'Draft' : 'Terjadwal'}</span>
+            {post.url ? (
+              <a href={post.url} target="_blank" rel="noreferrer">{post.title || 'Tanpa judul'}</a>
+            ) : <strong>{post.title || 'Tanpa judul'}</strong>}
+            <span className="channel-post-meta"><PlatformIcon platform={post.platform} />{PLATFORM_LABEL[post.platform] ?? post.platform} · {post.queueLabel}</span>
           </div>
           <span>{formatWib(post.dueAt)}</span>
         </div>
       ))}
+      {drafts.length ? (
+        <>
+          <h3>Draft YouTube Studio</h3>
+          {drafts.map((video) => (
+            <div className="channel-post" key={`yt-draft-${video.id}`}>
+              <div>
+                <a href={video.url} target="_blank" rel="noreferrer">{video.title || 'Tanpa judul'}</a>
+                <span className="channel-post-meta"><PlatformIcon platform="youtube" />YouTube · Draft {video.privacyStatus === 'unlisted' ? 'tidak publik' : 'privat'}</span>
+              </div>
+              <span>Belum terjadwal</span>
+            </div>
+          ))}
+        </>
+      ) : null}
     </div>
   );
 }

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hubungkan YouTube — Tahukah Pikiran Dashboard</title>
+<style>
+  body { margin: 0; background: #f3ead9; color: #211d19; font-family: Georgia, serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; line-height: 1.65; }
+  h1 { font-size: 2rem; line-height: 1.15; }
+  label { display: block; font-weight: 700; margin-top: 1.5rem; }
+  input { box-sizing: border-box; width: 100%; padding: .8rem; margin-top: .4rem; border: 1px solid #8d7a5c; background: #fff8ea; color: inherit; font: inherit; }
+  button { margin-top: 1rem; padding: .8rem 1.1rem; border: 0; background: #9a3f2c; color: #fff8ea; font: inherit; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .note { color: #5d5347; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hubungkan akun TikTok</h1>
+  <p>Masukkan Client ID OAuth dari Google Cloud. Client ID hanya dipakai di browser ini untuk membuat alamat otorisasi dan tidak disimpan. Izin yang diminta hanya membaca (<code>youtube.readonly</code>), untuk menampilkan antrean terjadwal YouTube Studio di dashboard.</p>
+  <p>Login dengan akun Google pemilik channel Tahukah Pikiran. Bila Google menampilkan peringatan aplikasi belum terverifikasi, itu wajar untuk aplikasi pribadi: lanjutkan lewat tautan lanjutan, lalu izinkan.</p>
+  <label for="client-key">Client ID OAuth Google</label>
+  <input id="client-key" autocomplete="off" spellcheck="false" placeholder="Tempel Client ID di sini (berakhiran .apps.googleusercontent.com)">
+  <button id="authorize" type="button" disabled>Lanjut otorisasi YouTube</button>
+  <p class="note">Jangan masukkan Client secret di halaman ini. Client secret hanya dipasang sebagai secret di Cloudflare Worker.</p>
+</main>
+<script>
+  const input = document.getElementById('client-key');
+  const button = document.getElementById('authorize');
+  input.addEventListener('input', () => { button.disabled = input.value.trim().length < 8; });
+  button.addEventListener('click', () => {
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map((value) => value.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem('youtube-oauth-state', state);
+    const params = new URLSearchParams({
+      client_id: input.value.trim(),
+      redirect_uri: 'https://tahukahpikiran.github.io/3d-dashboard/youtube-callback.html',
+      response_type: 'code',
+      scope: 'https://www.googleapis.com/auth/youtube.readonly',
+      access_type: 'offline',
+      prompt: 'consent',
+      state
+    });
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString();
+  });
+</script>
+</body>
+</html>

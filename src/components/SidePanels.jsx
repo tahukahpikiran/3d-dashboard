@@ -3,7 +3,7 @@ import { LayoutDashboard, Plug, Server } from 'lucide-react';
 import Stats from './Stats.jsx';
 import { UpcomingApiPosts, integrationStatus } from './ChannelDataPanel.jsx';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
-import { connectTikTok, fetchLiveChannel } from '../adapters/liveChannel.js';
+import { connectTikTok, connectYouTube, fetchLiveChannel, fetchYouTubeQueue } from '../adapters/liveChannel.js';
 
 function nextScheduleIndex(schedule) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -19,12 +19,23 @@ function nextScheduleIndex(schedule) {
   return index === -1 ? 0 : index;
 }
 
-export function SchedulePanel({ schedule, channelData }) {
+export function SchedulePanel({ schedule, channelData, backendConfig }) {
   const [nextIndex, setNextIndex] = useState(() => nextScheduleIndex(schedule));
+  const [youtubeQueue, setYoutubeQueue] = useState(null);
+  const [queueMessage, setQueueMessage] = useState('');
+  const loggedIn = backendReady(backendConfig);
   useEffect(() => {
     const timer = setInterval(() => setNextIndex(nextScheduleIndex(schedule)), 60_000);
     return () => clearInterval(timer);
   }, [schedule]);
+  useEffect(() => {
+    if (!loggedIn) return;
+    let cancelled = false;
+    fetchYouTubeQueue(backendConfig)
+      .then((data) => { if (!cancelled) setYoutubeQueue(data); })
+      .catch(() => { if (!cancelled) setQueueMessage('Antrean YouTube belum bisa dibaca. Worker mungkin belum diperbarui.'); });
+    return () => { cancelled = true; };
+  }, [backendConfig, loggedIn]);
 
   const groups = [
     ['Video utama', schedule.slice(0, 3)],
@@ -49,11 +60,14 @@ export function SchedulePanel({ schedule, channelData }) {
           </div>
         </details>
       ))}
-      <details className="accordion">
+      <details className="accordion" open>
         <summary>Antrean dari API</summary>
         <div className="accordion-body">
-          <p className="panel-note">Antrean TikTok dan Facebook dibaca dari Buffer. YouTube dijadwalkan lewat YouTube Studio, jadi antreannya tidak tampil di sini dan baru terbaca setelah videonya tayang. Data disinkronkan tiap 4 jam, metrik Buffer bisa terlambat sampai sekitar 24 jam.</p>
-          <UpcomingApiPosts channelData={channelData} />
+          <p className="panel-note">Antrean TikTok dan Facebook dibaca dari Buffer (sinkronisasi 4 jam, metrik bisa terlambat sampai sekitar 24 jam). Antrean YouTube dibaca langsung dari YouTube Studio lewat OAuth dan hanya tampil setelah login; tanpa login, publik tidak melihatnya.</p>
+          {!loggedIn ? <p className="panel-note" role="status">Login di menu Data untuk melihat antrean terjadwal YouTube Studio. Antrean Buffer tetap tampil di bawah.</p> : null}
+          {loggedIn && youtubeQueue && !youtubeQueue.connected ? <p className="panel-note" role="status">{youtubeQueue.message || 'YouTube belum terhubung. Hubungkan lewat menu Data.'}</p> : null}
+          {queueMessage ? <p className="panel-note" role="status">{queueMessage}</p> : null}
+          <UpcomingApiPosts channelData={channelData} youtubeQueue={youtubeQueue} />
         </div>
       </details>
       <p className="panel-note">Semua jam memakai WIB. Video final tetap perlu persetujuanmu sebelum dijadwalkan.</p>
@@ -81,6 +95,9 @@ function BackendSettings({ config, onSave }) {
   const [live, setLive] = useState(null);
   const [liveMessage, setLiveMessage] = useState('');
   const [tiktokCode, setTiktokCode] = useState('');
+  const [youtubeCode, setYoutubeCode] = useState('');
+  const [youtubeQueue, setYoutubeQueue] = useState(null);
+  const [youtubeMessage, setYoutubeMessage] = useState('');
   const loggedIn = backendReady(config);
   useEffect(() => {
     if (!loggedIn) return;
@@ -88,6 +105,9 @@ function BackendSettings({ config, onSave }) {
     fetchLiveChannel(config)
       .then((data) => { if (!cancelled) setLive(data); })
       .catch(() => { if (!cancelled) setLiveMessage('Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.'); });
+    fetchYouTubeQueue(config)
+      .then((data) => { if (!cancelled) setYoutubeQueue(data); })
+      .catch(() => { if (!cancelled) setYoutubeMessage('Status antrean YouTube belum bisa dibaca. Worker mungkin belum diperbarui.'); });
     return () => { cancelled = true; };
   }, [config, loggedIn]);
   async function loadFresh() {
@@ -109,6 +129,27 @@ function BackendSettings({ config, onSave }) {
       setLive(await fetchLiveChannel(config, { force: true }).catch(() => null));
     } catch (error) {
       setLiveMessage(error.message);
+    }
+  }
+  async function saveYouTubeCode(event) {
+    event.preventDefault();
+    try {
+      await connectYouTube(config, youtubeCode);
+      setYoutubeCode('');
+      setYoutubeMessage('YouTube terhubung ke backend. Memuat antrean terjadwal…');
+      setYoutubeQueue(await fetchYouTubeQueue(config, { force: true }).catch(() => null));
+    } catch (error) {
+      setYoutubeMessage(error.message);
+    }
+  }
+  async function loadFreshQueue() {
+    try {
+      setYoutubeQueue(await fetchYouTubeQueue(config, { force: true }));
+      setYoutubeMessage('Antrean YouTube segar dimuat dari YouTube Studio.');
+    } catch (error) {
+      setYoutubeMessage(error.status === 429
+        ? `Baru saja dimuat. Coba lagi dalam ${error.retryAfterSeconds || 120} detik.`
+        : error.message);
     }
   }
   async function login(event) {
@@ -157,6 +198,27 @@ function BackendSettings({ config, onSave }) {
               <button className="button primary wide" type="submit" disabled={!tiktokCode.trim()}>Simpan kode</button>
             </form>
             {liveMessage ? <p className="panel-note" role="status">{liveMessage}</p> : null}
+            <h3>Antrean YouTube Studio</h3>
+            <p className="panel-note" role="status">
+              YouTube OAuth: {youtubeQueue?.connected
+                ? `terhubung${youtubeQueue.channelTitle ? ` (${youtubeQueue.channelTitle})` : ''}, ${youtubeQueue.scheduled?.length ?? 0} video terjadwal, ${youtubeQueue.drafts?.length ?? 0} draft.`
+                : youtubeQueue?.message || 'memeriksa…'}
+            </p>
+            <p className="panel-note">
+              Izin hanya membaca (youtube.readonly). Antrean terjadwal tampil di menu Jadwal
+              setelah login dan tidak masuk data publik. Hubungkan: buka halaman otorisasi,
+              masukkan Client ID OAuth Google, login akun pemilik channel, salin kode dari
+              halaman callback, lalu tempel di sini. Kode hanya berlaku sekali dan cepat kedaluwarsa.
+            </p>
+            <a className="button wide" href={`${import.meta.env.BASE_URL}youtube-auth.html`} target="_blank" rel="noreferrer">Hubungkan YouTube</a>
+            <form className="task-form" onSubmit={saveYouTubeCode}>
+              <label>Kode otorisasi YouTube
+                <input autoComplete="off" value={youtubeCode} onChange={(e) => setYoutubeCode(e.target.value)} />
+              </label>
+              <button className="button primary wide" type="submit" disabled={!youtubeCode.trim()}>Simpan kode</button>
+            </form>
+            <button className="button wide" type="button" onClick={loadFreshQueue}>Muat antrean segar</button>
+            {youtubeMessage ? <p className="panel-note" role="status">{youtubeMessage}</p> : null}
             <button className="button wide" type="button" onClick={() => logout(false)}>Keluar</button>
             <button className="button wide" type="button" onClick={() => logout(true)}>Keluar dari semua perangkat</button>
           </>

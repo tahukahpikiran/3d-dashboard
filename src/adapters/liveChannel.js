@@ -36,6 +36,19 @@ export async function connectTikTok(config, code) {
   });
 }
 
+export async function connectYouTube(config, code) {
+  return liveFetch(config, '/youtube/connect', {
+    method: 'POST',
+    body: JSON.stringify({ code: code.trim() }),
+  });
+}
+
+/** Antrean terjadwal YouTube Studio; hanya terbaca dengan sesi login. */
+export async function fetchYouTubeQueue(config, { force = false } = {}) {
+  if (!backendReady(config)) return null;
+  return liveFetch(config, `/youtube-queue${force ? '?force=1' : ''}`);
+}
+
 function upsertChannel(channels, platform, patch) {
   const index = channels.findIndex((channel) => channel.platform === platform && channel.source !== 'buffer');
   const fallback = channels.findIndex((channel) => channel.platform === platform);

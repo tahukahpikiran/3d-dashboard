@@ -90,3 +90,42 @@ secret TikTok (`TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
 `TIKTOK_REFRESH_TOKEN`, `TIKTOK_AUTH_CODE`, `TIKTOK_TOKEN_ENCRYPTION_KEY`)
 dan langkah `tiktok:exchange`. Data TikTok lama di `channel-data.json`
 menjadi cadangan; angka segar dari backend menimpanya di dashboard.
+
+## Antrean terjadwal YouTube Studio (OAuth)
+
+Video YouTube terjadwal di YouTube Studio tidak terbaca API key (data
+privat akun) dan tidak lewat Buffer lagi. Backend membacanya lewat OAuth
+dengan izin hanya membaca `https://www.googleapis.com/auth/youtube.readonly`.
+Antrean hanya tampil untuk sesi login dashboard di menu Jadwal; data publik
+sinkronisasi 4 jam tidak memuatnya. Refresh token disimpan di KV privat
+akun Cloudflare (`youtube-refresh`), tanpa enkripsi tambahan.
+
+Setup sekali:
+
+1. Google Cloud Console, pakai project yang sama dengan YouTube Data API
+   key yang sudah ada. Pastikan YouTube Data API v3 aktif.
+2. APIs & Services -> OAuth consent screen: isi nama aplikasi dan email,
+   lalu **Publish app** (keluar dari mode Testing). Tanpa publish, refresh
+   token kedaluwarsa tiap 7 hari. Aplikasi tidak perlu verifikasi Google
+   untuk akun sendiri; saat menghubungkan akan muncul peringatan aplikasi
+   belum terverifikasi, lanjutkan lewat tautan lanjutan lalu izinkan.
+3. APIs & Services -> Credentials -> Create credentials -> OAuth client ID,
+   tipe **Web application**. Authorized redirect URIs isi persis:
+   `https://tahukahpikiran.github.io/3d-dashboard/youtube-callback.html`
+4. Salin Client ID dan Client secret ke password manager. Jangan kirim
+   lewat chat.
+5. Cloudflare Worker -> Settings -> Variables and Secrets, tambahkan
+   secret `YOUTUBE_CLIENT_ID` dan `YOUTUBE_CLIENT_SECRET`.
+6. Tempel ulang `backend/cloudflare-worker.js` terbaru, Deploy.
+7. Login dashboard menu Data -> Backend realtime -> bagian
+   **Antrean YouTube Studio** -> **Hubungkan YouTube**: masukkan Client ID,
+   login akun Google pemilik channel, izinkan, salin kode dari halaman
+   callback, tempel ke field kode, tekan **Simpan kode**. Kode hanya
+   berlaku sekali dan cepat kedaluwarsa.
+8. Buka menu Jadwal -> Antrean dari API: video terjadwal YouTube tampil
+   sejajar antrean TikTok/Facebook Buffer, draft tampil terpisah.
+
+Backend meng-cache antrean 10 menit di KV; muat paksa dibatasi 1 kali per
+2 menit per sesi. Bila izin dicabut atau kedaluwarsa, dashboard meminta
+hubungkan ulang. Backend tidak bisa mengupload, mengubah, atau menghapus
+video: izinnya hanya membaca.

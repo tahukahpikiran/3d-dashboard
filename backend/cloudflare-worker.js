@@ -6,6 +6,8 @@
 //   Secret YOUTUBE_API_KEY      : YouTube Data API (data langsung, opsional)
 //   Secret TIKTOK_CLIENT_KEY    : app TikTok for Developers (opsional)
 //   Secret TIKTOK_CLIENT_SECRET : pasangan client key TikTok (opsional)
+//   Secret YOUTUBE_CLIENT_ID    : OAuth client Google (antrean Studio, opsional)
+//   Secret YOUTUBE_CLIENT_SECRET: pasangan client ID OAuth (opsional)
 //   Var YOUTUBE_HANDLE          : opsional, bawaan @tahukahpikiran
 //
 // Data channel langsung: GET /channel-live (sesi dashboard) menarik YouTube
@@ -13,6 +15,10 @@
 // lewat GitHub Actions karena kuota API-nya. Refresh token TikTok hanya
 // dimiliki backend ini (KV 'tiktok-refresh') dan berotasi tiap dipakai;
 // workflow GitHub tidak boleh memakai TikTok lagi.
+//
+// Antrean YouTube Studio: GET /youtube-queue (sesi dashboard) membaca video
+// terjadwal/draft lewat OAuth youtube.readonly. Refresh token di KV
+// 'youtube-refresh' (KV privat). Antrean tidak pernah masuk data publik.
 //
 // Hak akses:
 //   Sesi dashboard (token dari /login, umur 5 hari): buat + baca tugas, audit, logout.
@@ -306,6 +312,160 @@ async function handleTikTokConnect(req, env, session) {
   }
 }
 
+const YOUTUBE_REDIRECT_URI = 'https://tahukahpikiran.github.io/3d-dashboard/youtube-callback.html';
+
+async function youtubeTokenRequest(env, params) {
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: env.YOUTUBE_CLIENT_ID,
+      client_secret: env.YOUTUBE_CLIENT_SECRET,
+      ...params,
+    }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.access_token) {
+    const error = new Error('youtube_token');
+    error.code = data?.error || '';
+    throw error;
+  }
+  return data;
+}
+
+async function handleYouTubeConnect(req, env, session) {
+  if (!session) return json({ error: 'unauthorized' }, 401);
+  if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET) {
+    return json({ error: 'not_configured', message: 'Secret YOUTUBE_CLIENT_ID dan YOUTUBE_CLIENT_SECRET belum dipasang di Cloudflare.' }, 503);
+  }
+  const body = await req.json().catch(() => null);
+  const code = String(body?.code || '').trim();
+  if (!code) return json({ error: 'invalid code' }, 400);
+  try {
+    const token = await youtubeTokenRequest(env, {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: YOUTUBE_REDIRECT_URI,
+    });
+    if (!token.refresh_token) {
+      return json({
+        error: 'no_refresh_token',
+        message: 'Google tidak memberi refresh token. Hubungkan ulang dari halaman otorisasi (prompt consent) lalu simpan kode barunya.',
+      }, 502);
+    }
+    await env.TASKS_KV.put('youtube-refresh', token.refresh_token);
+    await env.TASKS_KV.delete('youtube-queue');
+    await audit(env, { event: 'youtube_connected', ip: clientIp(req) });
+    return json({ ok: true });
+  } catch {
+    return json({ error: 'exchange_failed', message: 'Kode otorisasi gagal ditukar. Kode hanya berlaku sekali dan cepat kedaluwarsa, buat kode baru lalu coba lagi.' }, 502);
+  }
+}
+
+async function fetchYouTubeQueue(env) {
+  const base = { fetchedAt: new Date().toISOString(), cached: false, scheduled: [], drafts: [] };
+  if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET) {
+    return {
+      ...base, connected: false, status: 'not_configured',
+      message: 'Secret OAuth YouTube belum dipasang di Cloudflare.',
+    };
+  }
+  const refreshToken = await env.TASKS_KV.get('youtube-refresh');
+  if (!refreshToken) {
+    return {
+      ...base, connected: false, status: 'not_connected',
+      message: 'YouTube belum dihubungkan. Hubungkan lewat menu Data.',
+    };
+  }
+  try {
+    const token = await youtubeTokenRequest(env, {
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    });
+    const auth = { Authorization: `Bearer ${token.access_token}` };
+    const channelData = await fetchJson(
+      'https://www.googleapis.com/youtube/v3/channels?part=contentDetails,snippet&mine=true',
+      { headers: auth },
+    );
+    const channel = channelData?.items?.[0];
+    if (!channel) {
+      return { ...base, connected: true, status: 'error', message: 'Channel YouTube tidak ditemukan untuk akun ini.' };
+    }
+    const uploads = channel.contentDetails?.relatedPlaylists?.uploads;
+    let videos = [];
+    if (uploads) {
+      const playlist = await fetchJson(
+        `https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&playlistId=${encodeURIComponent(uploads)}&maxResults=50`,
+        { headers: auth },
+      );
+      const ids = (playlist?.items || []).map((item) => item.contentDetails?.videoId).filter(Boolean);
+      if (ids.length) {
+        const detail = await fetchJson(
+          `https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id=${ids.join(',')}`,
+          { headers: auth },
+        );
+        videos = detail?.items || [];
+      }
+    }
+    const now = Date.now();
+    const scheduled = [];
+    const drafts = [];
+    for (const video of videos) {
+      const publishAt = video.status?.publishAt || null;
+      const privacyStatus = video.status?.privacyStatus || '';
+      const entry = {
+        id: video.id,
+        title: video.snippet?.title || 'Tanpa judul',
+        privacyStatus,
+        url: `https://www.youtube.com/watch?v=${video.id}`,
+      };
+      if (publishAt && new Date(publishAt).getTime() > now) {
+        scheduled.push({ ...entry, publishAt });
+      } else if (privacyStatus === 'private' || privacyStatus === 'unlisted') {
+        drafts.push({ ...entry, publishedAt: video.snippet?.publishedAt || null });
+      }
+    }
+    scheduled.sort((a, b) => new Date(a.publishAt) - new Date(b.publishAt));
+    drafts.sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0));
+    return {
+      ...base,
+      connected: true,
+      status: 'ok',
+      channelTitle: channel.snippet?.title || 'Tahukah Pikiran',
+      scheduled,
+      drafts: drafts.slice(0, 20),
+    };
+  } catch (error) {
+    if (error?.code === 'invalid_grant') {
+      return {
+        ...base, connected: false, status: 'reconnect',
+        message: 'Izin YouTube kedaluwarsa atau dicabut. Hubungkan ulang lewat menu Data.',
+      };
+    }
+    return { ...base, connected: true, status: 'error', message: 'Gagal membaca antrean YouTube.' };
+  }
+}
+
+async function handleYouTubeQueue(req, env, url, session) {
+  if (!session) return json({ error: 'unauthorized' }, 401);
+  const force = url.searchParams.get('force') === '1';
+  if (force) {
+    const forceKey = `ytqueueforce:${session.hash}`;
+    const last = Number(await env.TASKS_KV.get(forceKey)) || 0;
+    const wait = LIVE_FORCE_WINDOW - Math.floor((Date.now() - last) / 1000);
+    if (last && wait > 0) return json({ error: 'rate_limited', retryAfterSeconds: wait }, 429);
+    await env.TASKS_KV.put(forceKey, String(Date.now()), { expirationTtl: LIVE_FORCE_WINDOW });
+  } else {
+    const cached = await env.TASKS_KV.get('youtube-queue');
+    if (cached) return json({ ...JSON.parse(cached), cached: true });
+  }
+  const payload = await fetchYouTubeQueue(env);
+  if (payload.status === 'ok') {
+    await env.TASKS_KV.put('youtube-queue', JSON.stringify(payload), { expirationTtl: LIVE_CACHE_TTL });
+  }
+  return json(payload);
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -334,6 +494,12 @@ export default {
     }
     if (url.pathname === '/tiktok/connect' && req.method === 'POST') {
       return handleTikTokConnect(req, env, session);
+    }
+    if (url.pathname === '/youtube/connect' && req.method === 'POST') {
+      return handleYouTubeConnect(req, env, session);
+    }
+    if (url.pathname === '/youtube-queue' && req.method === 'GET') {
+      return handleYouTubeQueue(req, env, url, session);
     }
     if (url.pathname === '/audit' && req.method === 'GET') {
       if (!session) return json({ error: 'unauthorized' }, 401);
