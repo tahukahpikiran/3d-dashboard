@@ -1,0 +1,45 @@
+name: Sync channel data
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Setiap 4 jam (menit ke-17 UTC). Satu run memakai sekitar 8 request
+    # Buffer, jadi jadwal ini sekitar 1.440 request per 30 hari dan tetap
+    # di bawah batas Buffer Free 3.000 request per 30 hari untuk 3 channel.
+    # Jadwal 30 menit sekali akan memakai sekitar 11.520 request per 30 hari.
+    - cron: '17 */4 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-channel-data
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fetch channel data
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          YOUTUBE_HANDLE: '@tahukahpikiran'
+        run: npm run sync:channels
+      - name: Commit updated channel data
+        run: |
+          if git diff --quiet -- public/channel-data.json; then
+            echo "Tidak ada perubahan data channel."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/channel-data.json
+          git commit -m "chore(data): sync channel metrics"
+          git push
