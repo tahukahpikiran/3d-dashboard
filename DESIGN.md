@@ -9,19 +9,18 @@ lewat modal. Rincian di dalam modal memakai accordion.
 
 ## Typography
 
-- Display: Fraunces
-- Body/UI: Instrument Sans
+- Display: Comfortaa
+- Body/UI: Comfortaa
 - Angka memakai tabular numerals bila tersedia.
 
 ## Color
 
-- Paper: `#f3ead9`
-- Paper strong: `#fff8ea`
-- Ink: `#211d19`
-- Rust: `#9a3f2c`
-- Ochre: `#d9a441`
-- Olive: `#6f7d3a`
-- Blue: `#365f7d`
+- Background utama / Deep Slate: `#12151C`
+- Surface / Card / Charcoal Blue: `#1B202B`
+- Teks utama / Soft Cloud: `#F1F5F9`
+- Teks sekunder / Cool Gray: `#94A3B8`
+- Aksen utama / Mint Breeze: `#5EEAD4`
+- Aksen sekunder / Soft Sky: `#7DD3FC`
 
 Semua warna UI dideklarasikan sebagai token di `src/styles.css`.
 

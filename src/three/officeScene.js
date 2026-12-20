@@ -12,13 +12,13 @@ const STATUS_COLORS = {
 const ROOM_WIDTH = 3.7;
 const ROOM_CENTERS = [-11.1, -7.4, -3.7, 0, 3.7, 7.4, 11.1];
 const ROOM_DEFS = {
-  'riset-naskah': { centerX: ROOM_CENTERS[0], floor: '#d9c8ae', deskSide: -1, shelfSide: 1 },
-  animator: { centerX: ROOM_CENTERS[1], floor: '#e2d0a8', deskSide: 1, shelfSide: -1 },
-  qc: { centerX: ROOM_CENTERS[2], floor: '#d8d2b8', deskSide: -1, shelfSide: 1 },
-  scheduler: { centerX: ROOM_CENTERS[3], floor: '#cbd6d2', deskSide: 1, shelfSide: -1 },
-  monitor: { centerX: ROOM_CENTERS[4], floor: '#dcc9c4', deskSide: -1, shelfSide: 1 },
-  analis: { centerX: ROOM_CENTERS[5], floor: '#ccd8c8', deskSide: 1, shelfSide: -1 },
-  'long-form': { centerX: ROOM_CENTERS[6], floor: '#e0cbb4', deskSide: -1, shelfSide: 1 },
+  'riset-naskah': { centerX: ROOM_CENTERS[0], floor: '#232936', deskSide: -1, shelfSide: 1 },
+  animator: { centerX: ROOM_CENTERS[1], floor: '#1E2A38', deskSide: 1, shelfSide: -1 },
+  qc: { centerX: ROOM_CENTERS[2], floor: '#252B3A', deskSide: -1, shelfSide: 1 },
+  scheduler: { centerX: ROOM_CENTERS[3], floor: '#1B2B33', deskSide: 1, shelfSide: -1 },
+  monitor: { centerX: ROOM_CENTERS[4], floor: '#2A2433', deskSide: -1, shelfSide: 1 },
+  analis: { centerX: ROOM_CENTERS[5], floor: '#1E332E', deskSide: 1, shelfSide: -1 },
+  'long-form': { centerX: ROOM_CENTERS[6], floor: '#2B2A35', deskSide: -1, shelfSide: 1 },
 };
 
 const APPEARANCE = {
@@ -155,18 +155,18 @@ function makeFloorTexture() {
 
 function makeSignTexture(title, subtitle, accent = '#d98a16') {
   return canvasTexture(768, 190, (ctx) => {
-    ctx.fillStyle = '#fff8ea';
+    ctx.fillStyle = '#1B202B';
     ctx.beginPath();
     ctx.roundRect(8, 8, 752, 174, 10);
     ctx.fill();
     ctx.fillStyle = accent;
     ctx.fillRect(8, 158, 752, 12);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#211d19';
-    ctx.font = '800 58px "Fraunces", Arial, sans-serif';
+    ctx.fillStyle = '#F1F5F9';
+    ctx.font = '800 58px "Comfortaa", Arial, sans-serif';
     ctx.fillText(title, 384, 92);
-    ctx.fillStyle = '#5d5348';
-    ctx.font = '650 34px "Instrument Sans", Arial, sans-serif';
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '650 34px "Comfortaa", Arial, sans-serif';
     ctx.fillText(subtitle, 384, 140);
   });
 }
@@ -186,16 +186,16 @@ function makeSign(title, subtitle, accent, width = 2.9) {
 
 function makeMainSign() {
   const texture = canvasTexture(1024, 220, (ctx) => {
-    ctx.fillStyle = '#211d19';
+    ctx.fillStyle = '#F1F5F9';
     ctx.beginPath();
     ctx.roundRect(10, 10, 1004, 200, 10);
     ctx.fill();
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 76px "Fraunces", Arial, sans-serif';
+    ctx.font = '800 76px "Comfortaa", Arial, sans-serif';
     ctx.fillText('TAHUKAH PIKIRAN', 512, 102);
-    ctx.fillStyle = '#e8b45a';
-    ctx.font = '600 37px "Instrument Sans", Arial, sans-serif';
+    ctx.fillStyle = '#5EEAD4';
+    ctx.font = '600 37px "Comfortaa", Arial, sans-serif';
     ctx.fillText('Ruang produksi, monitoring, dan evaluasi', 512, 164);
   });
   const sign = new THREE.Mesh(
@@ -208,15 +208,15 @@ function makeMainSign() {
 
 function makeBoardTexture(employee) {
   return canvasTexture(640, 420, (ctx) => {
-    ctx.fillStyle = '#fbf7ec';
+    ctx.fillStyle = '#1B202B';
     ctx.fillRect(0, 0, 640, 420);
     ctx.fillStyle = employee.color;
     ctx.fillRect(0, 0, 640, 66);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 34px "Fraunces", Arial, sans-serif';
+    ctx.font = '800 34px "Comfortaa", Arial, sans-serif';
     ctx.fillText(employee.division, 28, 44);
 
-    const noteColors = ['#e9c46a', '#a8b98a', '#d99a82', '#91a8a4', '#e8ddc9'];
+    const noteColors = ['#e9c46a', '#a8b98a', '#d99a82', '#91a8a4', '#1B202B'];
     for (let i = 0; i < 5; i += 1) {
       ctx.save();
       ctx.translate(42 + i * 112, 96 + (i % 2) * 18);
@@ -298,8 +298,8 @@ function makePlant(x, z, scale = 1) {
 function makePendant(x, z) {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
-  group.add(cylinder(0.018, 0.018, 0.62, '#332b24', [0, 3.05, 0], { segments: 10 }));
-  const shade = cylinder(0.12, 0.34, 0.34, '#332b24', [0, 2.62, 0], { segments: 28 });
+  group.add(cylinder(0.018, 0.018, 0.62, '#12151C', [0, 3.05, 0], { segments: 10 }));
+  const shade = cylinder(0.12, 0.34, 0.34, '#12151C', [0, 2.62, 0], { segments: 28 });
   group.add(shade);
   group.add(sphere(0.1, '#ffd98a', [0, 2.43, 0], {
     emissive: new THREE.Color('#ffb84d'),
@@ -407,7 +407,7 @@ function makeDesk(employee, layout) {
       castShadow: false,
     }));
   }
-  group.add(box(0.38, 0.025, 0.52, '#fbf7ec', [-deskSide * 0.18, 0.875, 0.78]));
+  group.add(box(0.38, 0.025, 0.52, '#1B202B', [-deskSide * 0.18, 0.875, 0.78]));
   group.add(cylinder(0.09, 0.075, 0.18, employee.accent, [deskSide * 0.28, 0.95, -0.86]));
   group.add(cylinder(0.035, 0.05, 0.58, '#263746', [deskSide * 0.34, 1.12, 0.92]));
   const lampShade = cylinder(0.09, 0.2, 0.24, employee.color, [deskSide * 0.2, 1.43, 0.92]);
@@ -546,10 +546,10 @@ function makeLabel(employee) {
     ctx.stroke();
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 58px "Fraunces", Arial, sans-serif';
+    ctx.font = '900 58px "Comfortaa", Arial, sans-serif';
     ctx.fillText(employee.name, 320, 80);
     ctx.fillStyle = employee.accent;
-    ctx.font = '650 36px "Instrument Sans", Arial, sans-serif';
+    ctx.font = '650 36px "Comfortaa", Arial, sans-serif';
     ctx.fillText(activity, 320, 126);
     texture.needsUpdate = true;
   }
@@ -697,7 +697,7 @@ function makePerson(employee) {
 
   const cup = new THREE.Group();
   cup.position.set(0.42, 0.94, 0.42);
-  cup.add(cylinder(0.085, 0.065, 0.2, '#fbf7ec', [0, 0, 0]));
+  cup.add(cylinder(0.085, 0.065, 0.2, '#1B202B', [0, 0, 0]));
   cup.add(cylinder(0.088, 0.088, 0.035, employee.accent, [0, 0.11, 0]));
   cup.visible = false;
   body.add(cup);
@@ -739,18 +739,18 @@ function partitionSegmentX(scene, z, x1, x2) {
   const length = x2 - x1;
   if (length <= 0.05) return;
   const center = (x1 + x2) / 2;
-  scene.add(box(length, 0.86, 0.15, '#e8ddc9', [center, 0.43, z]));
-  scene.add(box(length, 0.58, 0.055, '#b7c4b2', [center, 1.15, z], {
+  scene.add(box(length, 0.86, 0.15, '#1B202B', [center, 0.43, z]));
+  scene.add(box(length, 0.58, 0.055, '#7DD3FC', [center, 1.15, z], {
     transparent: true,
     opacity: 0.32,
     roughness: 0.18,
     castShadow: false,
   }));
-  scene.add(box(length, 0.09, 0.2, '#4a3828', [center, 1.49, z]));
+  scene.add(box(length, 0.09, 0.2, '#2A3140', [center, 1.49, z]));
   const posts = Math.max(2, Math.round(length / 1.55) + 1);
   for (let i = 0; i < posts; i += 1) {
     const x = x1 + (length * i) / (posts - 1);
-    scene.add(box(0.13, 1.54, 0.2, '#332b24', [x, 0.77, z]));
+    scene.add(box(0.13, 1.54, 0.2, '#12151C', [x, 0.77, z]));
   }
 }
 
@@ -760,9 +760,9 @@ function partitionX(scene, z, doors = []) {
   for (const door of sorted) {
     partitionSegmentX(scene, z, start, door - 0.62);
     for (const offset of [-0.66, 0.66]) {
-      scene.add(box(0.15, 1.82, 0.24, '#211d19', [door + offset, 0.91, z]));
+      scene.add(box(0.15, 1.82, 0.24, '#F1F5F9', [door + offset, 0.91, z]));
     }
-    scene.add(box(1.46, 0.14, 0.26, '#211d19', [door, 1.86, z]));
+    scene.add(box(1.46, 0.14, 0.26, '#F1F5F9', [door, 1.86, z]));
     start = door + 0.62;
   }
   partitionSegmentX(scene, z, start, 12.95);
@@ -771,31 +771,31 @@ function partitionX(scene, z, doors = []) {
 function partitionZ(scene, x, z1, z2) {
   const length = z2 - z1;
   const center = (z1 + z2) / 2;
-  scene.add(box(0.15, 0.86, length, '#e2d5bd', [x, 0.43, center]));
-  scene.add(box(0.055, 0.58, length, '#b7c4b2', [x, 1.15, center], {
+  scene.add(box(0.15, 0.86, length, '#171C26', [x, 0.43, center]));
+  scene.add(box(0.055, 0.58, length, '#7DD3FC', [x, 1.15, center], {
     transparent: true,
     opacity: 0.32,
     roughness: 0.18,
     castShadow: false,
   }));
-  scene.add(box(0.2, 0.09, length, '#4a3828', [x, 1.49, center]));
+  scene.add(box(0.2, 0.09, length, '#2A3140', [x, 1.49, center]));
   const posts = Math.max(2, Math.round(length / 1.55) + 1);
   for (let i = 0; i < posts; i += 1) {
     const z = z1 + (length * i) / (posts - 1);
-    scene.add(box(0.2, 1.54, 0.13, '#332b24', [x, 0.77, z]));
+    scene.add(box(0.2, 1.54, 0.13, '#12151C', [x, 0.77, z]));
   }
 }
 
 function makeWindow(width = 2.2, height = 1.65) {
   const group = new THREE.Group();
-  group.add(box(width, height, 0.09, '#332b24', [0, 0, 0]));
+  group.add(box(width, height, 0.09, '#12151C', [0, 0, 0]));
   group.add(plane(width - 0.18, height - 0.18, '#c7d2bd', [0, 0, 0.055], {
     emissive: new THREE.Color('#8fa58b'),
     emissiveIntensity: 0.32,
     roughness: 0.22,
   }));
-  group.add(box(0.07, height - 0.12, 0.11, '#332b24', [0, 0, 0.065]));
-  group.add(box(width - 0.12, 0.07, 0.11, '#332b24', [0, 0, 0.065]));
+  group.add(box(0.07, height - 0.12, 0.11, '#12151C', [0, 0, 0.065]));
+  group.add(box(width - 0.12, 0.07, 0.11, '#12151C', [0, 0, 0.065]));
   return group;
 }
 
@@ -811,7 +811,7 @@ function makeChair(x, z, rotationY, color = '#4a4238') {
 }
 
 function makeMeetingArea(scene) {
-  const rug = plane(6.4, 2.55, '#7a2e2a', [0, 0.03, 4.55], {
+  const rug = plane(6.4, 2.55, '#123B3A', [0, 0.03, 4.55], {
     transparent: true,
     opacity: 0.34,
     roughness: 0.96,
@@ -825,7 +825,7 @@ function makeMeetingArea(scene) {
   table.add(box(3.85, 0.1, 1.08, '#96683f', [0, 0.7, 0]));
   for (const x of [-1.78, 1.78]) {
     for (const z of [-0.48, 0.48]) {
-      table.add(box(0.12, 0.76, 0.12, '#332b24', [x, 0.38, z]));
+      table.add(box(0.12, 0.76, 0.12, '#12151C', [x, 0.38, z]));
     }
   }
   for (const x of [-1.35, 0, 1.35]) {
@@ -835,17 +835,17 @@ function makeMeetingArea(scene) {
   scene.add(table);
   scene.add(
     makeChair(-1.35, 3.72, 0, '#9a3f2c'),
-    makeChair(0, 3.72, 0, '#b7791f'),
+    makeChair(0, 3.72, 0, '#173A4A'),
     makeChair(1.35, 3.72, 0, '#6f7d3a'),
-    makeChair(-2.45, 4.55, Math.PI / 2, '#365f7d'),
+    makeChair(-2.45, 4.55, Math.PI / 2, '#1D3348'),
     makeChair(2.45, 4.55, -Math.PI / 2, '#6b4a63'),
     makeChair(-1.35, 5.38, Math.PI, '#2f6f6a'),
-    makeChair(1.35, 5.38, Math.PI, '#7a2e2a'),
+    makeChair(1.35, 5.38, Math.PI, '#123B3A'),
   );
 }
 
 function makePantry(scene) {
-  const rug = plane(4.2, 2.55, '#b7791f', [10.7, 0.03, 4.55], {
+  const rug = plane(4.2, 2.55, '#173A4A', [10.7, 0.03, 4.55], {
     transparent: true,
     opacity: 0.28,
     roughness: 0.96,
@@ -856,12 +856,12 @@ function makePantry(scene) {
   const counter = new THREE.Group();
   counter.position.set(12.15, 0, 4.55);
   counter.add(box(1.15, 0.95, 3.15, '#4a4238', [0, 0.48, 0]));
-  counter.add(box(1.3, 0.12, 3.35, '#e8ddc9', [0, 1.0, 0]));
+  counter.add(box(1.3, 0.12, 3.35, '#1B202B', [0, 1.0, 0]));
   for (const z of [-1.0, 0, 1.0]) {
-    counter.add(box(0.06, 0.62, 0.72, '#332b24', [-0.6, 0.48, z]));
-    counter.add(sphere(0.045, '#e0a458', [-0.65, 0.52, z + 0.24]));
+    counter.add(box(0.06, 0.62, 0.72, '#12151C', [-0.6, 0.48, z]));
+    counter.add(sphere(0.045, '#5EEAD4', [-0.65, 0.52, z + 0.24]));
   }
-  counter.add(box(0.68, 0.72, 0.72, '#211d19', [0.05, 1.43, -0.95]));
+  counter.add(box(0.68, 0.72, 0.72, '#F1F5F9', [0.05, 1.43, -0.95]));
   counter.add(box(0.08, 0.34, 0.42, '#100e0c', [-0.32, 1.48, -0.95]));
   counter.add(cylinder(0.11, 0.09, 0.24, '#fbf4e4', [-0.3, 1.18, -0.45]));
   counter.add(cylinder(0.16, 0.2, 0.42, '#d8cbb2', [0, 1.28, 0.25]));
@@ -874,7 +874,7 @@ function makePantry(scene) {
 }
 
 function makeLounge(scene) {
-  const rug = plane(4.2, 2.55, '#365f7d', [-10.7, 0.03, 4.55], {
+  const rug = plane(4.2, 2.55, '#1D3348', [-10.7, 0.03, 4.55], {
     transparent: true,
     opacity: 0.3,
     roughness: 0.96,
@@ -883,18 +883,18 @@ function makeLounge(scene) {
   scene.add(rug);
   const sofa = new THREE.Group();
   sofa.position.set(-11.0, 0, 5.25);
-  sofa.add(box(3.0, 0.55, 0.95, '#365f7d', [0, 0.48, 0]));
+  sofa.add(box(3.0, 0.55, 0.95, '#1D3348', [0, 0.48, 0]));
   sofa.add(box(3.0, 0.85, 0.28, '#294b63', [0, 0.92, 0.42]));
   for (const x of [-1.42, 1.42]) sofa.add(box(0.34, 0.72, 0.95, '#294b63', [x, 0.68, 0]));
   for (const x of [-0.7, 0.7]) sofa.add(box(1.18, 0.18, 0.72, '#416f8f', [x, 0.8, -0.03]));
   scene.add(sofa);
   scene.add(box(1.65, 0.12, 0.72, '#7c5636', [-11.0, 0.48, 4.15]));
-  for (const x of [-11.65, -10.35]) scene.add(box(0.09, 0.44, 0.09, '#332b24', [x, 0.22, 4.15]));
+  for (const x of [-11.65, -10.35]) scene.add(box(0.09, 0.44, 0.09, '#12151C', [x, 0.22, 4.15]));
   scene.add(makePlant(-8.9, 5.75, 0.9));
 }
 
 function buildOfficeShell(scene) {
-  const platform = box(27.2, 0.38, 12.35, '#211d19', [0, -0.2, 0.65]);
+  const platform = box(27.2, 0.38, 12.35, '#F1F5F9', [0, -0.2, 0.65]);
   scene.add(platform);
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(26.5, 11.65),
@@ -905,17 +905,17 @@ function buildOfficeShell(scene) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const runner = plane(25.8, 1.05, '#7a2e2a', [0, 0.026, 1.72], { roughness: 0.96 });
+  const runner = plane(25.8, 1.05, '#123B3A', [0, 0.026, 1.72], { roughness: 0.96 });
   runner.rotation.x = -Math.PI / 2;
   scene.add(runner);
-  const stripe = plane(25.8, 0.07, '#e0a458', [0, 0.034, 1.72], { roughness: 0.9 });
+  const stripe = plane(25.8, 0.07, '#5EEAD4', [0, 0.034, 1.72], { roughness: 0.9 });
   stripe.rotation.x = -Math.PI / 2;
   scene.add(stripe);
 
-  scene.add(box(26.8, 4.1, 0.2, '#e8ddc9', [0, 2.05, -4.82]));
-  scene.add(box(0.2, 4.1, 11.65, '#ddd0b8', [-13.28, 2.05, 0.65]));
-  scene.add(box(0.2, 4.1, 11.65, '#e2d5bd', [13.28, 2.05, 0.65]));
-  scene.add(box(26.8, 0.55, 0.2, '#ddd0b8', [0, 0.27, 6.55]));
+  scene.add(box(26.8, 4.1, 0.2, '#1B202B', [0, 2.05, -4.82]));
+  scene.add(box(0.2, 4.1, 11.65, '#171C26', [-13.28, 2.05, 0.65]));
+  scene.add(box(0.2, 4.1, 11.65, '#171C26', [13.28, 2.05, 0.65]));
+  scene.add(box(26.8, 0.55, 0.2, '#171C26', [0, 0.27, 6.55]));
 
   for (const x of ROOM_CENTERS) {
     const window = makeWindow(2.25, 1.25);
@@ -940,7 +940,7 @@ function buildOfficeShell(scene) {
   bench.position.set(-5.55, 0, 4.55);
   bench.add(box(2.6, 0.16, 0.58, '#7c5636', [0, 0.58, 0]));
   bench.add(box(2.6, 0.58, 0.13, '#5f4128', [0, 0.96, 0.28]));
-  for (const x of [-1.08, 1.08]) bench.add(box(0.11, 0.54, 0.48, '#332b24', [x, 0.27, 0]));
+  for (const x of [-1.08, 1.08]) bench.add(box(0.11, 0.54, 0.48, '#12151C', [x, 0.27, 0]));
   scene.add(bench);
 
   const dispenser = new THREE.Group();
@@ -1141,8 +1141,8 @@ function posePerson(view, elapsed, delta) {
 
 export function createOffice(container, employees, onSelect) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#d9c8ae');
-  scene.fog = new THREE.Fog('#d9c8ae', 42, 78);
+  scene.background = new THREE.Color('#232936');
+  scene.fog = new THREE.Fog('#232936', 42, 78);
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
   const cameraTarget = new THREE.Vector3(0, 0.78, 0.15);
@@ -1286,7 +1286,7 @@ export function createOffice(container, employees, onSelect) {
   const selectionRing = new THREE.Mesh(
     new THREE.RingGeometry(0.68, 0.8, 64),
     new THREE.MeshBasicMaterial({
-      color: '#e0a458',
+      color: '#5EEAD4',
       transparent: true,
       opacity: 0.96,
       side: THREE.DoubleSide,
