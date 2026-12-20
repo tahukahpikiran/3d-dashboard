@@ -15,18 +15,20 @@
 <body>
 <main>
   <h1>Kebijakan Privasi</h1>
-  <p>Dashboard Tahukah Pikiran adalah alat internal untuk memantau dan mengevaluasi channel Tahukah Pikiran di YouTube, TikTok, dan Facebook.</p>
+  <p>Dashboard Tahukah Pikiran adalah alat internal untuk memantau dan mengevaluasi channel Tahukah Pikiran di YouTube, TikTok, dan Facebook. Dashboard ini hanya digunakan oleh pemilik dan pengelola channel tersebut, bukan layanan publik untuk pengguna umum.</p>
   <h2>Data yang dibaca</h2>
-  <p>Dengan izin pemilik akun, dashboard membaca data publik dan statistik channel: nama channel, jumlah pengikut, daftar video publik, jumlah tayangan, suka, komentar, dan bagikan, serta status antrean posting.</p>
+  <p>Dengan izin pemilik akun, dashboard membaca data publik dan statistik channel: nama channel, jumlah pengikut, daftar video publik, jumlah tayangan, suka, komentar, dan bagikan, serta status antrean posting. Data TikTok dan Facebook dibaca melalui Buffer dan API platform terkait dengan izin pemilik akun.</p>
+  <h2>Data YouTube dan Google</h2>
+  <p>Dashboard terhubung ke akun Google pemilik channel melalui OAuth dengan izin baca saja (<code>youtube.readonly</code>). Dengan izin itu dashboard membaca data channel YouTube milik pemilik, termasuk statistik channel dan video serta daftar video terjadwal dan draft yang belum tayang, semata-mata untuk monitoring jadwal dan evaluasi performa oleh pemilik channel. Dashboard tidak mengupload, mengubah, atau menghapus video, dan tidak membaca data akun Google lain di luar data YouTube tersebut.</p>
   <h2>Penggunaan data</h2>
-  <p>Data hanya dipakai untuk menampilkan statistik dan evaluasi performa channel kepada pemiliknya. Data tidak dijual dan tidak dibagikan ke pihak ketiga untuk iklan.</p>
+  <p>Data hanya dipakai untuk menampilkan statistik, antrean terjadwal, dan evaluasi performa channel kepada pemiliknya. Data tidak dijual, tidak dibagikan ke pihak ketiga, dan tidak dipakai untuk iklan. Data antrean YouTube hanya ditampilkan setelah pemilik masuk (login) ke dashboard.</p>
   <h2>Penyimpanan</h2>
-  <p>Kredensial API disimpan sebagai secret di server atau layanan sinkronisasi, tidak pernah di halaman web publik. Hasil sinkronisasi berupa ringkasan statistik disimpan untuk ditampilkan di dashboard.</p>
+  <p>Kredensial API dan refresh token OAuth disimpan sebagai secret di backend Cloudflare milik pemilik channel, dengan refresh token tersimpan di penyimpanan KV privat backend tersebut. Kredensial tidak pernah disimpan di halaman web publik dan tidak dikirim ke browser pengunjung. Hasil sinkronisasi berupa ringkasan statistik disimpan untuk ditampilkan di dashboard.</p>
   <h2>Penghapusan dan pencabutan izin</h2>
-  <p>Pemilik akun dapat mencabut izin aplikasi kapan saja dari pengaturan platform terkait. Setelah izin dicabut, dashboard berhenti membaca data baru dari platform tersebut.</p>
+  <p>Pemilik akun dapat mencabut izin aplikasi kapan saja dari pengaturan platform terkait. Untuk Google, akses dapat dicabut di <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Setelah izin dicabut, dashboard berhenti membaca data baru dari platform tersebut. Pemilik juga dapat meminta pengelola menghapus refresh token yang tersimpan di backend dengan menghubungi alamat kontak di bawah.</p>
   <h2>Kontak</h2>
   <p>Pertanyaan tentang kebijakan ini dapat dikirim ke <a href="mailto:tahukahpikiran@gmail.com">tahukahpikiran@gmail.com</a>.</p>
-  <p>Terakhir diperbarui: 20 Desember 2026.</p>
+  <p>Terakhir diperbarui: 21 Desember 2026.</p>
 </main>
 </body>
 </html>
