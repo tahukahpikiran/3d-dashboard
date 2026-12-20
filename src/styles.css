@@ -754,6 +754,10 @@ a.button { text-decoration: none; }
 .status-tayang { background: var(--status-ready); }
 .status-selesai { background: var(--status-ready); }
 .task-board { display: grid; gap: 1.1rem; }
+.task-tab-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.batch-subtab-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); border-bottom: 0; padding-bottom: 0; }
+.task-group { display: grid; gap: 0.6rem; }
+.task-group-heading { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.98rem; }
 .batch-summary { display: grid; gap: 1rem; }
 .batch-summary-item { border: 1px solid var(--line); padding: 0.85rem; background: var(--paper); }
 .batch-summary-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
@@ -782,8 +786,7 @@ a.button { text-decoration: none; }
 .batch-stepper .status { margin-top: 0; justify-self: start; font-size: 0.7rem; }
 .batch-stepper p { margin: 0; color: var(--ink-soft); font-size: 0.78rem; overflow-wrap: anywhere; }
 .batch-videos { margin-top: 0.7rem; }
-.batch-videos summary { cursor: pointer; color: var(--heading); font-weight: 700; font-size: 0.9rem; padding: 0.35rem 0; }
-.batch-videos summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.batch-videos h4 { margin: 0; color: var(--heading); font-weight: 700; font-size: 0.9rem; padding: 0.35rem 0; }
 .batch-videos ul { display: grid; margin: 0; padding: 0; list-style: none; }
 .batch-videos li {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;

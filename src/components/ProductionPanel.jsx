@@ -145,6 +145,7 @@ function VideoRow({ batch, video, backendConfig, employees, onBatchChange, showT
  * penanggung jawabnya, bukan di menu tersendiri.
  */
 export function BatchSummary({ batches, loading, message, employees, loggedIn }) {
+  const [pickedBatchId, setPickedBatchId] = useState(null);
   if (!loggedIn) {
     return (
       <p className="panel-note" role="status">
@@ -161,10 +162,28 @@ export function BatchSummary({ batches, loading, message, employees, loggedIn })
       </p>
     );
   }
+  const shown = batches.filter((batch) => batch.id === (pickedBatchId ?? batches[0]?.id));
   return (
     <div className="batch-summary">
       {message ? <p className="panel-note">{message}</p> : null}
-      {batches.map((batch) => (
+      {batches.length > 1 ? (
+        <div className="tab-list batch-subtab-list" role="tablist" aria-label="Pilih batch">
+          {batches.map((batch) => (
+            <button
+              key={batch.id}
+              type="button"
+              role="tab"
+              aria-selected={(pickedBatchId ?? batches[0]?.id) === batch.id}
+              className={`tab-button queue-tab-button ${(pickedBatchId ?? batches[0]?.id) === batch.id ? 'active' : ''}`}
+              onClick={() => setPickedBatchId(batch.id)}
+            >
+              <span className="queue-tab-label">{batch.label}</span>
+              {batch.notify ? <span className="queue-count-badge" aria-label="final siap ditinjau">!</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {shown.map((batch) => (
         <section className="batch-summary-item" key={batch.id} aria-label={`Batch ${batch.label}`}>
           <header className="batch-summary-head">
             <div>
@@ -186,8 +205,8 @@ export function BatchSummary({ batches, loading, message, employees, loggedIn })
               </li>
             ))}
           </ol>
-          <details className="batch-videos">
-            <summary>Video batch ini ({(batch.videos || []).length})</summary>
+          <div className="batch-videos">
+            <h4>Video batch ini ({(batch.videos || []).length})</h4>
             <ul>
               {(batch.videos || []).map((video) => (
                 <li key={video.id}>
@@ -200,7 +219,7 @@ export function BatchSummary({ batches, loading, message, employees, loggedIn })
                 </li>
               ))}
             </ul>
-          </details>
+          </div>
         </section>
       ))}
     </div>
@@ -208,12 +227,26 @@ export function BatchSummary({ batches, loading, message, employees, loggedIn })
 }
 
 /** Video final yang menunggu keputusan user; preview KV dan Setujui/Minta revisi. */
-export function ConfirmationQueue({ batches, backendConfig, employees, onBatchChange, showToast }) {
+export function ConfirmationQueue({ batches, backendConfig, employees, loggedIn, onBatchChange, showToast }) {
   const waiting = (batches || []).flatMap((batch) =>
     (batch.videos || [])
       .filter((video) => video.status === 'menunggu_konfirmasi')
       .map((video) => ({ batch, video })));
-  if (!waiting.length || !backendReady(backendConfig)) return null;
+  if (!loggedIn || !backendReady(backendConfig)) {
+    return (
+      <p className="panel-note" role="status">
+        Login di menu Data untuk menonton preview final dan memberi konfirmasi.
+      </p>
+    );
+  }
+  if (!waiting.length) {
+    return (
+      <div className="empty-state">
+        <strong>Tidak ada final yang menunggu konfirmasimu.</strong>
+        <p>Video final berikutnya muncul di sini setelah produksi dan QC selesai. Kamu menerima notifikasi saat final siap ditinjau.</p>
+      </div>
+    );
+  }
   return (
     <section className="confirmation-queue" aria-label="Menunggu konfirmasimu">
       <h3>Menunggu konfirmasimu</h3>
