@@ -91,7 +91,9 @@ Buffer / YouTube / TikTok / Facebook API
   -> dashboard membaca JSON hasil sinkronisasi
 ```
 
-Script sinkronisasi sudah mendukung empat sumber:
+Jalur yang dipakai: **Buffer untuk tiga channel + YouTube Data API** untuk
+video upload manual Studio. Script juga mendukung TikTok/Facebook langsung
+sebagai opsi nanti, tetapi tidak wajib dan tidak perlu akun developer baru.
 
 1. **Buffer API** — satu personal API key untuk channel, antrean, draft,
    posting terkirim, error, dan metrik YouTube/TikTok/Facebook yang melewati
@@ -106,14 +108,14 @@ Script sinkronisasi sudah mendukung empat sumber:
    Handle default `@tahukahpikiran`. OAuth opsional memakai
    `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, dan
    `YOUTUBE_REFRESH_TOKEN`.
-3. **TikTok Display API** — untuk follower dan metrik video publik. Perlu
+3. **TikTok Display API (opsional, tidak dipakai sekarang)** — untuk follower dan metrik video publik. Perlu
    aplikasi TikTok for Developers dengan Login Kit + Display API dan scope
    `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`.
    Simpan token hasil OAuth sebagai secret. Refresh token TikTok berotasi,
    jadi untuk jangka panjang lebih aman memakai backend dengan penyimpanan
    token; GitHub Actions cocok untuk access token yang diperbarui manual atau
    bila refresh token dikelola layanan lain.
-4. **Facebook Graph API** — untuk follower Page, Reels, dan video insights.
+4. **Facebook Graph API (opsional, tidak dipakai sekarang)** — untuk follower Page, Reels, dan video insights.
    Perlu Meta app dan Page access token dengan izin `pages_show_list`,
    `pages_read_engagement`, `read_insights`, dan
    `pages_manage_engagement` untuk video insights. Simpan
