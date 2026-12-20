@@ -13,6 +13,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { loadTikTokRefreshToken, saveTikTokRefreshToken } from './tiktok-token-store.mjs';
 
 const env = process.env;
 const now = new Date();
@@ -269,7 +270,8 @@ async function fetchYouTube() {
 
 async function tiktokAccessToken() {
   if (env.TIKTOK_ACCESS_TOKEN) return env.TIKTOK_ACCESS_TOKEN;
-  if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET || !env.TIKTOK_REFRESH_TOKEN) return null;
+  const refreshToken = await loadTikTokRefreshToken();
+  if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET || !refreshToken) return null;
   const data = await fetchJson('https://open.tiktokapis.com/v2/oauth/token/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -277,9 +279,12 @@ async function tiktokAccessToken() {
       client_key: env.TIKTOK_CLIENT_KEY,
       client_secret: env.TIKTOK_CLIENT_SECRET,
       grant_type: 'refresh_token',
-      refresh_token: env.TIKTOK_REFRESH_TOKEN,
+      refresh_token: refreshToken,
     }),
   });
+  if (data.refresh_token && data.refresh_token !== refreshToken) {
+    await saveTikTokRefreshToken(data.refresh_token);
+  }
   return data.access_token;
 }
 
@@ -476,7 +481,7 @@ async function runSource(name, fn) {
 
 async function main() {
   const credentialPresence = Object.fromEntries(
-    ['BUFFER_API_KEY', 'YOUTUBE_API_KEY', 'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REFRESH_TOKEN']
+    ['BUFFER_API_KEY', 'YOUTUBE_API_KEY', 'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REFRESH_TOKEN', 'TIKTOK_TOKEN_ENCRYPTION_KEY']
       .map((name) => [name, Boolean(env[name]?.trim())]),
   );
   console.log(`credentials present: ${JSON.stringify(credentialPresence)}`);
