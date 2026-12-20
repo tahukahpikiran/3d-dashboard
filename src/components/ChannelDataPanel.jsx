@@ -1,3 +1,4 @@
+import { Clapperboard, Eye, ListOrdered, RefreshCw, Users } from 'lucide-react';
 const SOURCE_LABEL = {
   connected: 'Terhubung',
   partial: 'Sebagian terhubung',
@@ -7,6 +8,12 @@ const SOURCE_LABEL = {
   loading: 'Memuat',
 };
 
+
+export function PlatformIcon({ platform }) {
+  if (platform === 'youtube' || platform === 'YouTube') return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none"/></svg>);
+  if (platform === 'facebook' || platform === 'Facebook') return (<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 8h2.5V4.5H14A4.5 4.5 0 0 0 9.5 9v2H7v3.5h2.5V21H13v-6.5h2.6l.4-3.5h-3V9c0-.6.4-1 1-1Z"/></svg>);
+  return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M9 18V5l10-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="15" r="3"/></svg>);
+}
 const PLATFORM_LABEL = {
   youtube: 'YouTube',
   tiktok: 'TikTok',
@@ -42,6 +49,26 @@ function metricLine(post) {
   return parts.join(' · ') || 'Metrik belum masuk';
 }
 
+const TIKTOK_SCOPES = 'user.info.basic,user.info.profile,user.info.stats,video.list';
+const TIKTOK_REDIRECT_URI =
+  'https://tahukahpikiran.github.io/3d-dashboard/tiktok-callback.html';
+
+function tiktokAuthorizeUrl() {
+  // Client key adalah pengenal publik app TikTok, aman di frontend.
+  // Client secret dan token tidak pernah boleh masuk ke sini.
+  const clientKey = import.meta.env.VITE_TIKTOK_CLIENT_KEY;
+  if (!clientKey) return null;
+  const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const params = new URLSearchParams({
+    client_key: clientKey,
+    scope: TIKTOK_SCOPES,
+    response_type: 'code',
+    redirect_uri: TIKTOK_REDIRECT_URI,
+    state,
+  });
+  return `https://www.tiktok.com/v2/auth/authorize/?${params.toString()}`;
+}
+
 export function ChannelDataSummary({ channelData, loading, onRefresh }) {
   const channels = channelData?.channels ?? [];
   const posts = [...(channelData?.posts ?? [])]
@@ -49,6 +76,7 @@ export function ChannelDataSummary({ channelData, loading, onRefresh }) {
     .sort((a, b) => new Date(b.publishedAt || b.dueAt || 0) - new Date(a.publishedAt || a.dueAt || 0))
     .slice(0, 12);
   const status = loading ? 'loading' : (channelData?.status ?? 'unavailable');
+  const tiktokUrl = tiktokAuthorizeUrl();
 
   return (
     <div className="channel-data">
@@ -58,24 +86,32 @@ export function ChannelDataSummary({ channelData, loading, onRefresh }) {
           <span>Sinkronisasi terakhir: {formatWib(channelData?.generatedAt)}</span>
         </div>
         <button className="button" type="button" onClick={onRefresh} disabled={loading}>
-          {loading ? 'Memuat…' : 'Muat ulang data'}
+          <RefreshCw aria-hidden="true" /> {loading ? 'Memuat…' : 'Muat ulang data'}
         </button>
       </div>
+
+      {tiktokUrl ? (
+        <p className="empty-copy">
+          Data TikTok langsung memakai izin akun pemilik channel.{' '}
+          <a href={tiktokUrl}>Hubungkan TikTok</a> untuk memberi izin
+          membaca profil, statistik, dan video publik.
+        </p>
+      ) : null}
 
       {channels.length ? (
         <div className="channel-grid">
           {channels.map((channel) => (
             <article className="channel-card" key={`${channel.source}-${channel.id}`}>
               <header>
-                <strong>{PLATFORM_LABEL[channel.platform] ?? channel.platform}</strong>
+                <strong className="channel-title"><PlatformIcon platform={channel.platform} />{PLATFORM_LABEL[channel.platform] ?? channel.platform}</strong>
                 <span>{channel.source === 'buffer' ? 'Buffer' : 'API langsung'}</span>
               </header>
               <p>{channel.name}</p>
               <dl>
-                <div><dt>{channel.platform === 'youtube' ? 'Subscriber' : 'Follower'}</dt><dd>{channel.followers == null ? '—' : number(channel.followers)}</dd></div>
-                <div><dt>Video/posting</dt><dd>{channel.postCount == null ? '—' : number(channel.postCount)}</dd></div>
-                <div><dt>Views 30 hari</dt><dd>{channel.metrics30d?.views == null ? '—' : number(channel.metrics30d.views)}</dd></div>
-                <div><dt>Antrean</dt><dd>{number(channel.scheduledCount)}</dd></div>
+                <div><dt className="channel-metric-label"><Users aria-hidden="true" />{channel.platform === 'youtube' ? 'Subscriber' : 'Follower'}</dt><dd>{channel.followers == null ? '—' : number(channel.followers)}</dd></div>
+                <div><dt className="channel-metric-label"><Clapperboard aria-hidden="true" />Video/posting</dt><dd>{channel.postCount == null ? '—' : number(channel.postCount)}</dd></div>
+                <div><dt className="channel-metric-label"><Eye aria-hidden="true" />Views 30 hari</dt><dd>{channel.metrics30d?.views == null ? '—' : number(channel.metrics30d.views)}</dd></div>
+                <div><dt className="channel-metric-label"><ListOrdered aria-hidden="true" />Antrean</dt><dd>{number(channel.scheduledCount)}</dd></div>
               </dl>
               {channel.error ? <p className="channel-error">{channel.error}</p> : null}
             </article>
@@ -97,8 +133,8 @@ export function ChannelDataSummary({ channelData, loading, onRefresh }) {
                 {post.url ? (
                   <a href={post.url} target="_blank" rel="noreferrer">{post.title || 'Tanpa judul'}</a>
                 ) : <strong>{post.title || 'Tanpa judul'}</strong>}
-                <span>
-                  {PLATFORM_LABEL[post.platform] ?? post.platform} · {formatWib(post.publishedAt || post.dueAt)}
+                <span className="channel-post-meta">
+                  <PlatformIcon platform={post.platform} />{PLATFORM_LABEL[post.platform] ?? post.platform} · {formatWib(post.publishedAt || post.dueAt)}
                   {post.metricsUpdatedAt ? ` · metrik ${formatWib(post.metricsUpdatedAt)}` : ''}
                 </span>
               </div>
@@ -127,7 +163,7 @@ export function UpcomingApiPosts({ channelData }) {
         <div className="channel-post" key={`${post.source}-${post.id}`}>
           <div>
             <strong>{post.title || 'Tanpa judul'}</strong>
-            <span>{PLATFORM_LABEL[post.platform] ?? post.platform} · {post.status === 'draft' ? 'Draft' : 'Terjadwal'}</span>
+            <span className="channel-post-meta"><PlatformIcon platform={post.platform} />{PLATFORM_LABEL[post.platform] ?? post.platform} · {post.status === 'draft' ? 'Draft' : 'Terjadwal'}</span>
           </div>
           <span>{formatWib(post.dueAt)}</span>
         </div>

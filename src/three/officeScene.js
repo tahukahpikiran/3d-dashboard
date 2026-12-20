@@ -739,7 +739,7 @@ function partitionSegmentX(scene, z, x1, x2) {
   const length = x2 - x1;
   if (length <= 0.05) return;
   const center = (x1 + x2) / 2;
-  scene.add(box(length, 0.86, 0.15, '#1B202B', [center, 0.43, z]));
+  scene.add(box(length, 0.86, 0.15, '#334155', [center, 0.43, z]));
   scene.add(box(length, 0.58, 0.055, '#7DD3FC', [center, 1.15, z], {
     transparent: true,
     opacity: 0.32,
@@ -771,7 +771,7 @@ function partitionX(scene, z, doors = []) {
 function partitionZ(scene, x, z1, z2) {
   const length = z2 - z1;
   const center = (z1 + z2) / 2;
-  scene.add(box(0.15, 0.86, length, '#171C26', [x, 0.43, center]));
+  scene.add(box(0.15, 0.86, length, '#2E3A4D', [x, 0.43, center]));
   scene.add(box(0.055, 0.58, length, '#7DD3FC', [x, 1.15, center], {
     transparent: true,
     opacity: 0.32,
@@ -912,10 +912,10 @@ function buildOfficeShell(scene) {
   stripe.rotation.x = -Math.PI / 2;
   scene.add(stripe);
 
-  scene.add(box(26.8, 4.1, 0.2, '#1B202B', [0, 2.05, -4.82]));
-  scene.add(box(0.2, 4.1, 11.65, '#171C26', [-13.28, 2.05, 0.65]));
-  scene.add(box(0.2, 4.1, 11.65, '#171C26', [13.28, 2.05, 0.65]));
-  scene.add(box(26.8, 0.55, 0.2, '#171C26', [0, 0.27, 6.55]));
+  scene.add(box(26.8, 4.1, 0.2, '#334155', [0, 2.05, -4.82]));
+  scene.add(box(0.2, 4.1, 11.65, '#2E3A4D', [-13.28, 2.05, 0.65]));
+  scene.add(box(0.2, 4.1, 11.65, '#2E3A4D', [13.28, 2.05, 0.65]));
+  scene.add(box(26.8, 0.55, 0.2, '#2E3A4D', [0, 0.27, 6.55]));
 
   for (const x of ROOM_CENTERS) {
     const window = makeWindow(2.25, 1.25);
@@ -1141,8 +1141,8 @@ function posePerson(view, elapsed, delta) {
 
 export function createOffice(container, employees, onSelect) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#232936');
-  scene.fog = new THREE.Fog('#232936', 42, 78);
+  scene.background = new THREE.Color('#2B3342');
+  scene.fog = new THREE.Fog('#2B3342', 42, 78);
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
   const cameraTarget = new THREE.Vector3(0, 0.78, 0.15);

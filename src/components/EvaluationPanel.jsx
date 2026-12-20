@@ -1,6 +1,6 @@
-import { Trash2 } from 'lucide-react';
+import { Eye, Heart, MessageCircle, Save, Trash2, TrendingUp, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ChannelDataSummary } from './ChannelDataPanel.jsx';
+import { ChannelDataSummary, PlatformIcon } from './ChannelDataPanel.jsx';
 
 const initialForm = { title: '', platform: 'YouTube', kind: 'Utama', views: 0, likes: 0, comments: 0, shares: 0 };
 
@@ -41,9 +41,9 @@ export default function EvaluationPanel({ channelData, channelDataLoading, onRef
         <div className="accordion-body">
           {metrics.length ? (
             <dl className="metric-summary">
-              <div><dt>Total views</dt><dd>{totals.views.toLocaleString('id-ID')}</dd></div>
-              <div><dt>Engagement rate</dt><dd>{engagement.toFixed(2)}%</dd></div>
-              <div><dt>Views terbanyak</dt><dd>{best.title}<small>{best.platform} · {Number(best.views).toLocaleString('id-ID')} views</small></dd></div>
+              <div><dt className="metric-label"><Eye aria-hidden="true" />Total views</dt><dd>{totals.views.toLocaleString('id-ID')}</dd></div>
+              <div><dt className="metric-label"><TrendingUp aria-hidden="true" />Engagement rate</dt><dd>{engagement.toFixed(2)}%</dd></div>
+              <div><dt className="metric-label"><Trophy aria-hidden="true" />Views terbanyak</dt><dd>{best.title}<small>{best.platform} · {Number(best.views).toLocaleString('id-ID')} views</small></dd></div>
             </dl>
           ) : <p className="empty-copy">Belum ada metrik. Isi catatan pertama dari angka yang kamu lihat di platform.</p>}
         </div>
@@ -68,7 +68,7 @@ export default function EvaluationPanel({ channelData, channelDataLoading, onRef
             <label>Likes<input type="number" min="0" required value={form.likes} onChange={update('likes')} /></label>
             <label>Komentar<input type="number" min="0" required value={form.comments} onChange={update('comments')} /></label>
             <label>Share/save<input type="number" min="0" required value={form.shares} onChange={update('shares')} /></label>
-            <button className="button primary" type="submit">Simpan metrik</button>
+            <button className="button primary" type="submit"><Save aria-hidden="true" />Simpan metrik</button>
           </form>
         </div>
       </details>
@@ -78,11 +78,11 @@ export default function EvaluationPanel({ channelData, channelDataLoading, onRef
         <div className="accordion-body metric-list">
           {metrics.length ? metrics.slice().reverse().slice(0, 12).map((metric) => (
             <div className="metric-row" key={metric.id}>
-              <div><strong>{metric.title}</strong><span>{metric.platform} · {metric.kind}</span></div>
+              <div><strong>{metric.title}</strong><span className="channel-post-meta"><PlatformIcon platform={metric.platform} />{metric.platform} · {metric.kind}</span></div>
               <div className="metric-numbers">
-                <span>{Number(metric.views).toLocaleString('id-ID')} views</span>
-                <span>{Number(metric.likes).toLocaleString('id-ID')} likes</span>
-                <span>{Number(metric.comments).toLocaleString('id-ID')} komentar</span>
+                <span className="metric-number"><Eye aria-hidden="true" />{Number(metric.views).toLocaleString('id-ID')} views</span>
+                <span className="metric-number"><Heart aria-hidden="true" />{Number(metric.likes).toLocaleString('id-ID')} likes</span>
+                <span className="metric-number"><MessageCircle aria-hidden="true" />{Number(metric.comments).toLocaleString('id-ID')} komentar</span>
               </div>
               <button type="button" className="icon-button" aria-label={`Hapus metrik ${metric.title}`} onClick={() => onDeleteMetric(metric.id)}><Trash2 aria-hidden="true" /></button>
             </div>
