@@ -745,3 +745,12 @@ a.button { text-decoration: none; }
 .channel-accordion-region { animation: accordion-in 220ms ease both; }
 .channel-accordion-body { display: grid; gap: 0.7rem; padding: 1rem; }
 .channel-accordion-body > .panel-note { margin: 0; }
+
+.work-schedule-list { display: grid; }
+.work-schedule-heading { margin: 0.8rem 0 0.2rem; color: var(--heading); font-size: 0.92rem; }
+.work-schedule-heading:first-child { margin-top: 0; }
+.work-schedule-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8rem; padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
+.work-schedule-item:last-child { border-bottom: 0; }
+.work-schedule-item strong { color: var(--heading); line-height: 1.35; }
+.work-schedule-item span { display: block; margin-top: 0.12rem; color: var(--ink-soft); font-size: 0.84rem; line-height: 1.4; }
+.work-schedule-item .status { flex: none; margin-top: 0; }

@@ -20,13 +20,17 @@
 // terjadwal/draft lewat OAuth youtube.readonly. Refresh token di KV
 // 'youtube-refresh' (KV privat). Antrean tidak pernah masuk data publik.
 //
+// Jadwal kerja Kuro: GET /schedules (sesi dashboard) menampilkan jadwal
+// kerja terjadwal (cek pra/pasca tayang dll) yang disinkronkan Kuro lewat
+// PUT /schedules (KURO_TOKEN) dan diperbarui PATCH /schedules/:id.
+//
 // Hak akses:
 //   Sesi dashboard (token dari /login, umur 5 hari): buat + baca tugas, audit, logout.
 //   KURO_TOKEN: baca tugas + ubah status/hasil. Tidak bisa membuat tugas.
 //   Tugas sensitif otomatis berstatus 'persetujuan' dan menunggu persetujuan user di chat.
 const CORS = {
   'Access-Control-Allow-Origin': 'https://tahukahpikiran.github.io',
-  'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type,Authorization',
 };
 const SECURITY = {
@@ -466,6 +470,30 @@ async function handleYouTubeQueue(req, env, url, session) {
   return json(payload);
 }
 
+const SCHEDULE_STATUSES = ['menunggu', 'dikerjakan', 'selesai', 'bermasalah'];
+async function readSchedules(env) {
+  const raw = await env.TASKS_KV.get('work-schedules');
+  const list = raw ? JSON.parse(raw) : [];
+  return Array.isArray(list) ? list : [];
+}
+function cleanSchedule(item, now) {
+  if (!item || typeof item !== 'object') return null;
+  const id = String(item.id || '').trim().slice(0, 80);
+  const title = String(item.title || '').trim().slice(0, 200);
+  const runAt = String(item.runAt || '');
+  if (!id || !title || Number.isNaN(new Date(runAt).getTime())) return null;
+  return {
+    id,
+    title,
+    employeeId: String(item.employeeId || 'monitor').slice(0, 40),
+    runAt: new Date(runAt).toISOString(),
+    status: SCHEDULE_STATUSES.includes(item.status) ? item.status : 'menunggu',
+    result: String(item.result || '').slice(0, 2000),
+    updatedAt: item.updatedAt && !Number.isNaN(new Date(item.updatedAt).getTime())
+      ? new Date(item.updatedAt).toISOString() : now,
+  };
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -500,6 +528,41 @@ export default {
     }
     if (url.pathname === '/youtube-queue' && req.method === 'GET') {
       return handleYouTubeQueue(req, env, url, session);
+    }
+
+    if (url.pathname === '/schedules' && req.method === 'GET') {
+      if (!session) return json({ error: 'unauthorized' }, 401);
+      const schedules = (await readSchedules(env))
+        .sort((a, b) => new Date(a.runAt) - new Date(b.runAt));
+      return json({ schedules });
+    }
+    if (url.pathname === '/schedules' && req.method === 'PUT') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => null);
+      const list = Array.isArray(body) ? body : body?.schedules;
+      if (!Array.isArray(list) || list.length > 100) return json({ error: 'invalid schedules' }, 400);
+      const now = new Date().toISOString();
+      const schedules = list.map((item) => cleanSchedule(item, now));
+      if (schedules.some((item) => !item)) return json({ error: 'invalid schedule item' }, 400);
+      schedules.sort((a, b) => new Date(a.runAt) - new Date(b.runAt));
+      await env.TASKS_KV.put('work-schedules', JSON.stringify(schedules));
+      await audit(env, { event: 'schedule_sync', count: schedules.length });
+      return json({ schedules });
+    }
+    const scheduleMatch = url.pathname.match(/^\/schedules\/(.+)$/);
+    if (scheduleMatch && req.method === 'PATCH') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => ({}));
+      const schedules = await readSchedules(env);
+      const item = schedules.find((entry) => entry.id === decodeURIComponent(scheduleMatch[1]));
+      if (!item) return json({ error: 'not found' }, 404);
+      const before = item.status;
+      if (SCHEDULE_STATUSES.includes(body.status)) item.status = body.status;
+      if (typeof body.result === 'string') item.result = body.result.slice(0, 2000);
+      item.updatedAt = new Date().toISOString();
+      await env.TASKS_KV.put('work-schedules', JSON.stringify(schedules));
+      await audit(env, { event: 'schedule_update', scheduleId: item.id, from: before, to: item.status });
+      return json({ schedule: item });
     }
     if (url.pathname === '/audit' && req.method === 'GET') {
       if (!session) return json({ error: 'unauthorized' }, 401);

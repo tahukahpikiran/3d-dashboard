@@ -217,7 +217,7 @@ export default function App() {
         description="Enam slot tayang Tahukah Pikiran setiap hari."
         onClose={closeModal}
       >
-        <SchedulePanel schedule={schedule} channelData={channelData} backendConfig={backendConfig} />
+        <SchedulePanel schedule={schedule} channelData={channelData} backendConfig={backendConfig} employees={employees} />
       </Modal>
 
       <Modal

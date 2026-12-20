@@ -123,3 +123,9 @@ export function mergeLiveChannelData(channelData, live) {
     },
   };
 }
+
+/** Jadwal kerja Kuro (cek pra/pasca tayang dll); hanya terbaca dengan sesi login. */
+export async function fetchWorkSchedules(config) {
+  if (!backendReady(config)) return null;
+  return liveFetch(config, '/schedules');
+}

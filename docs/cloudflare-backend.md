@@ -129,3 +129,23 @@ Backend meng-cache antrean 10 menit di KV; muat paksa dibatasi 1 kali per
 2 menit per sesi. Bila izin dicabut atau kedaluwarsa, dashboard meminta
 hubungkan ulang. Backend tidak bisa mengupload, mengubah, atau menghapus
 video: izinnya hanya membaca.
+
+## Jadwal kerja Kuro
+
+Menu Jadwal menampilkan **Jadwal kerja Kuro**: pekerjaan terjadwal yang
+disiapkan Kuro, misalnya cek pra-tayang dan pasca-tayang. Daftarnya
+disimpan backend di KV `work-schedules` dan hanya terbaca sesi login
+dashboard lewat `GET /schedules`; publik tidak melihatnya.
+
+Kuro menyinkronkan daftarnya dengan token khusus Kuro:
+
+```text
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py schedules-sync <file.json>
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py schedule-update <id> --status selesai --result "ringkasan"
+```
+
+Sinkronisasi mengganti seluruh daftar (maks 100 jadwal). Status yang
+dipakai: `menunggu`, `dikerjakan`, `selesai`, `bermasalah`. Perintah
+terjadwal yang diberikan lewat dashboard dibuatkan cron oleh Kuro lalu
+disinkronkan ke daftar ini, dan hasil kerjanya dilaporkan kembali lewat
+`schedule-update` dengan id yang sama.
