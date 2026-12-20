@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, Plug, Server } from 'lucide-react';
-import Stats from './Stats.jsx';
-import { UpcomingApiPosts, integrationStatus } from './ChannelDataPanel.jsx';
+import { Cable, ChevronDown, Plug } from 'lucide-react';
+import { PlatformIcon, UpcomingApiPosts, formatWib, integrationStatus } from './ChannelDataPanel.jsx';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
 import { connectTikTok, connectYouTube, fetchLiveChannel, fetchYouTubeQueue } from '../adapters/liveChannel.js';
 
@@ -88,28 +87,64 @@ function IntegrationPanel({ integrations, channelData }) {
   );
 }
 
-function BackendSettings({ config, onSave }) {
+function ChannelAccordion({ id, platform, name, badge, badgeTone, open, onToggle, children }) {
+  const panelId = `channel-panel-${id}`;
+  return (
+    <section className={`channel-accordion ${open ? 'open' : ''}`}>
+      <h3 className="channel-accordion-heading">
+        <button
+          type="button"
+          className="channel-accordion-button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={onToggle}
+        >
+          <span className="channel-accordion-title">
+            <PlatformIcon platform={platform} />
+            <span>{name}</span>
+          </span>
+          <span className={`channel-badge ${badgeTone}`}>{badge}</span>
+          <ChevronDown className="channel-chevron" aria-hidden="true" />
+        </button>
+      </h3>
+      {open ? (
+        <div className="channel-accordion-region" id={panelId} role="region" aria-label={`Koneksi ${name}`}>
+          <div className="channel-accordion-body">{children}</div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function numberOrDash(value) {
+  return value == null ? '—' : Number(value).toLocaleString('id-ID');
+}
+
+function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQueue, setYoutubeQueue }) {
   const [url, setUrl] = useState(config?.url || '');
   const [passphrase, setPassphrase] = useState('');
   const [message, setMessage] = useState('');
-  const [live, setLive] = useState(null);
   const [liveMessage, setLiveMessage] = useState('');
   const [tiktokCode, setTiktokCode] = useState('');
   const [youtubeCode, setYoutubeCode] = useState('');
-  const [youtubeQueue, setYoutubeQueue] = useState(null);
   const [youtubeMessage, setYoutubeMessage] = useState('');
+  const [openChannel, setOpenChannel] = useState(undefined);
   const loggedIn = backendReady(config);
+
+  const youtubeConnected = Boolean(youtubeQueue?.connected || live?.youtube?.status === 'ok');
+  const tiktokConnected = Boolean(live?.tiktok?.status === 'ok' || live?.tiktokConnected);
+  const facebookChannel = channelData?.channels?.find((channel) => channel.platform === 'facebook');
+
   useEffect(() => {
-    if (!loggedIn) return;
-    let cancelled = false;
-    fetchLiveChannel(config)
-      .then((data) => { if (!cancelled) setLive(data); })
-      .catch(() => { if (!cancelled) setLiveMessage('Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.'); });
-    fetchYouTubeQueue(config)
-      .then((data) => { if (!cancelled) setYoutubeQueue(data); })
-      .catch(() => { if (!cancelled) setYoutubeMessage('Status antrean YouTube belum bisa dibaca. Worker mungkin belum diperbarui.'); });
-    return () => { cancelled = true; };
-  }, [config, loggedIn]);
+    if (openChannel !== undefined) return;
+    if (!loggedIn) { setOpenChannel(null); return; }
+    if (youtubeQueue && !youtubeConnected) setOpenChannel('youtube');
+    else if (live && !tiktokConnected) setOpenChannel('tiktok');
+    else if (live && youtubeQueue) setOpenChannel(null);
+  }, [loggedIn, live, youtubeQueue, youtubeConnected, tiktokConnected, openChannel]);
+
+  const toggleChannel = (id) => setOpenChannel((current) => (current === id ? null : id));
+
   async function loadFresh() {
     try {
       setLive(await fetchLiveChannel(config, { force: true }));
@@ -167,61 +202,17 @@ function BackendSettings({ config, onSave }) {
     onSave(await logoutBackend(config, all));
     setMessage(all ? 'Keluar dari semua perangkat. Login lagi untuk memakai backend.' : 'Sudah keluar. Login lagi untuk memakai backend.');
   }
+
+  const youtubeBadge = !loggedIn ? 'Belum login' : youtubeConnected ? 'Terhubung' : youtubeQueue || live ? 'Belum terhubung' : 'Memeriksa…';
+  const tiktokBadge = !loggedIn ? 'Belum login' : tiktokConnected ? 'Terhubung' : live ? 'Belum terhubung' : 'Memeriksa…';
+
   return (
       <div className="data-panel-body">
         {loggedIn ? (
-          <>
-            <p className="panel-note" role="status">
-              Sesi aktif sampai {new Date(config.expiresAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}.
-              Tugas terkirim langsung ke Kuro. Tugas sensitif seperti posting atau penjadwalan menunggu persetujuanmu di chat.
-            </p>
-            <h3>Data channel langsung</h3>
-            <p className="panel-note" role="status">
-              YouTube: {live?.youtube?.status === 'ok' ? 'terhubung' : live?.youtube?.message || 'memeriksa…'}<br />
-              TikTok: {live?.tiktok?.status === 'ok' ? 'terhubung' : live?.tiktok?.message || 'memeriksa…'}
-            </p>
-            <p className="panel-note">
-              Data langsung ditarik saat diminta dan di-cache backend 10 menit.
-              Buffer dan Facebook tetap sinkronisasi 4 jam karena kuota Buffer Free.
-            </p>
-            <button className="button wide" type="button" onClick={loadFresh}>Muat data segar</button>
-            <p className="panel-note">
-              Hubungkan TikTok: buka halaman otorisasi, login sebagai @tahukahpikiran,
-              salin kode otorisasi dari halaman callback, lalu tempel di sini.
-              Kode hanya berlaku sekali dan cepat kedaluwarsa.
-            </p>
-            <a className="button wide" href={`${import.meta.env.BASE_URL}tiktok-auth.html`} target="_blank" rel="noreferrer">Hubungkan TikTok</a>
-            <form className="task-form" onSubmit={saveTikTokCode}>
-              <label>Kode otorisasi TikTok
-                <input autoComplete="off" value={tiktokCode} onChange={(e) => setTiktokCode(e.target.value)} />
-              </label>
-              <button className="button primary wide" type="submit" disabled={!tiktokCode.trim()}>Simpan kode</button>
-            </form>
-            {liveMessage ? <p className="panel-note" role="status">{liveMessage}</p> : null}
-            <h3>Antrean YouTube Studio</h3>
-            <p className="panel-note" role="status">
-              YouTube OAuth: {youtubeQueue?.connected
-                ? `terhubung${youtubeQueue.channelTitle ? ` (${youtubeQueue.channelTitle})` : ''}, ${youtubeQueue.scheduled?.length ?? 0} video terjadwal, ${youtubeQueue.drafts?.length ?? 0} draft.`
-                : youtubeQueue?.message || 'memeriksa…'}
-            </p>
-            <p className="panel-note">
-              Izin hanya membaca (youtube.readonly). Antrean terjadwal tampil di menu Jadwal
-              setelah login dan tidak masuk data publik. Hubungkan: buka halaman otorisasi,
-              masukkan Client ID OAuth Google, login akun pemilik channel, salin kode dari
-              halaman callback, lalu tempel di sini. Kode hanya berlaku sekali dan cepat kedaluwarsa.
-            </p>
-            <a className="button wide" href={`${import.meta.env.BASE_URL}youtube-auth.html`} target="_blank" rel="noreferrer">Hubungkan YouTube</a>
-            <form className="task-form" onSubmit={saveYouTubeCode}>
-              <label>Kode otorisasi YouTube
-                <input autoComplete="off" value={youtubeCode} onChange={(e) => setYoutubeCode(e.target.value)} />
-              </label>
-              <button className="button primary wide" type="submit" disabled={!youtubeCode.trim()}>Simpan kode</button>
-            </form>
-            <button className="button wide" type="button" onClick={loadFreshQueue}>Muat antrean segar</button>
-            {youtubeMessage ? <p className="panel-note" role="status">{youtubeMessage}</p> : null}
-            <button className="button wide" type="button" onClick={() => logout(false)}>Keluar</button>
-            <button className="button wide" type="button" onClick={() => logout(true)}>Keluar dari semua perangkat</button>
-          </>
+          <p className="panel-note" role="status">
+            Sesi aktif sampai {new Date(config.expiresAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}.
+            Tugas terkirim langsung ke Kuro. Tugas sensitif seperti posting atau penjadwalan menunggu persetujuanmu di chat.
+          </p>
         ) : (
           <>
             <p className="panel-note">Login sekali, sesi berlaku 5 hari. Kata sandi tidak disimpan di browser. Tanpa login, tugas tidak bisa dikirim dan data channel mengikuti sinkronisasi 4 jam.</p>
@@ -237,19 +228,157 @@ function BackendSettings({ config, onSave }) {
           </>
         )}
         {message ? <p className="panel-note" role="status">{message}</p> : null}
+
+        <div className="channel-accordions">
+          <ChannelAccordion
+            id="youtube" platform="youtube" name="YouTube"
+            badge={youtubeBadge} badgeTone={youtubeConnected ? 'ok' : 'warn'}
+            open={openChannel === 'youtube'} onToggle={() => toggleChannel('youtube')}
+          >
+            {loggedIn ? (
+              <>
+                <p className="panel-note" role="status">
+                  {youtubeQueue?.connected
+                    ? `Terhubung${youtubeQueue.channelTitle ? ` (${youtubeQueue.channelTitle})` : ''}, ${youtubeQueue.scheduled?.length ?? 0} video terjadwal, ${youtubeQueue.drafts?.length ?? 0} draft.`
+                    : youtubeQueue?.message || live?.youtube?.message || 'Memeriksa status YouTube…'}
+                  {live?.youtube?.status === 'ok'
+                    ? ` Subscriber ${numberOrDash(live.youtube.subscriberCount)}, ${numberOrDash(live.youtube.videoCount)} video.`
+                    : ''}
+                </p>
+                <p className="panel-note">
+                  Izin hanya membaca (youtube.readonly). Antrean terjadwal tampil di menu Jadwal
+                  setelah login dan tidak masuk data publik. Hubungkan: buka halaman otorisasi,
+                  masukkan Client ID OAuth Google, login akun pemilik channel, salin kode dari
+                  halaman callback, lalu tempel di sini. Kode hanya berlaku sekali dan cepat kedaluwarsa.
+                </p>
+                <button className="button wide" type="button" onClick={loadFreshQueue}>Muat antrean segar</button>
+                <a className="button wide" href={`${import.meta.env.BASE_URL}youtube-auth.html`} target="_blank" rel="noreferrer">
+                  {youtubeConnected ? 'Hubungkan ulang YouTube' : 'Hubungkan YouTube'}
+                </a>
+                <form className="task-form" onSubmit={saveYouTubeCode}>
+                  <label>Kode otorisasi YouTube
+                    <input autoComplete="off" value={youtubeCode} onChange={(e) => setYoutubeCode(e.target.value)} />
+                  </label>
+                  <button className="button primary wide" type="submit" disabled={!youtubeCode.trim()}>Simpan kode</button>
+                </form>
+                {youtubeMessage ? <p className="panel-note" role="status">{youtubeMessage}</p> : null}
+              </>
+            ) : (
+              <p className="panel-note">Login dulu untuk melihat antrean YouTube Studio dan menghubungkan akun channel.</p>
+            )}
+          </ChannelAccordion>
+
+          <ChannelAccordion
+            id="tiktok" platform="tiktok" name="TikTok"
+            badge={tiktokBadge} badgeTone={tiktokConnected ? 'ok' : 'warn'}
+            open={openChannel === 'tiktok'} onToggle={() => toggleChannel('tiktok')}
+          >
+            {loggedIn ? (
+              <>
+                <p className="panel-note" role="status">
+                  {live?.tiktok?.status === 'ok'
+                    ? `Terhubung${live.tiktok.name ? ` (${live.tiktok.name})` : ''}, follower ${numberOrDash(live.tiktok.followerCount)}, ${numberOrDash(live.tiktok.videoCount)} video, ${numberOrDash(live.tiktok.likesCount)} likes.`
+                    : live?.tiktok?.message || 'Memeriksa status TikTok…'}
+                </p>
+                <p className="panel-note">
+                  Data langsung ditarik saat diminta dan di-cache backend 10 menit.
+                  Hubungkan TikTok: buka halaman otorisasi, login sebagai @tahukahpikiran,
+                  salin kode otorisasi dari halaman callback, lalu tempel di sini.
+                  Kode hanya berlaku sekali dan cepat kedaluwarsa.
+                </p>
+                <button className="button wide" type="button" onClick={loadFresh}>Muat data segar</button>
+                <a className="button wide" href={`${import.meta.env.BASE_URL}tiktok-auth.html`} target="_blank" rel="noreferrer">
+                  {tiktokConnected ? 'Hubungkan ulang TikTok' : 'Hubungkan TikTok'}
+                </a>
+                <form className="task-form" onSubmit={saveTikTokCode}>
+                  <label>Kode otorisasi TikTok
+                    <input autoComplete="off" value={tiktokCode} onChange={(e) => setTiktokCode(e.target.value)} />
+                  </label>
+                  <button className="button primary wide" type="submit" disabled={!tiktokCode.trim()}>Simpan kode</button>
+                </form>
+                {liveMessage ? <p className="panel-note" role="status">{liveMessage}</p> : null}
+              </>
+            ) : (
+              <p className="panel-note">Login dulu untuk melihat data TikTok langsung dan menghubungkan akun channel.</p>
+            )}
+          </ChannelAccordion>
+
+          <ChannelAccordion
+            id="facebook" platform="facebook" name="Facebook"
+            badge="Lewat Buffer" badgeTone="info"
+            open={openChannel === 'facebook'} onToggle={() => toggleChannel('facebook')}
+          >
+            <p className="panel-note" role="status">
+              {facebookChannel
+                ? `${facebookChannel.name || 'Page Tahukah Pikiran'}, ${numberOrDash(facebookChannel.postCount)} posting, ${numberOrDash(facebookChannel.scheduledCount)} antrean Buffer.`
+                : 'Data Facebook belum terbaca dari sinkronisasi Buffer.'}
+              {' '}Sinkronisasi terakhir: {formatWib(channelData?.generatedAt)}.
+            </p>
+            <p className="panel-note">
+              Facebook belum terhubung langsung; antrean dan metriknya masuk lewat Buffer
+              dengan sinkronisasi 4 jam karena kuota Buffer Free, dan metrik bisa terlambat
+              sampai sekitar 24 jam.
+            </p>
+          </ChannelAccordion>
+        </div>
+
+        {loggedIn ? (
+          <>
+            <button className="button wide" type="button" onClick={() => logout(false)}>Keluar</button>
+            <button className="button wide" type="button" onClick={() => logout(true)}>Keluar dari semua perangkat</button>
+          </>
+        ) : null}
       </div>
   );
 }
 
-export function DataPanel({ employees, tasks, metrics, channelData, integrations, backendConfig, onSaveBackend }) {
-  const [tab, setTab] = useState('backend');
+export function DataPanel({ channelData, integrations, backendConfig, onSaveBackend }) {
+  const [tab, setTab] = useState('connection');
+  const [live, setLive] = useState(null);
+  const [youtubeQueue, setYoutubeQueue] = useState(null);
+  const loggedIn = backendReady(backendConfig);
+
+  useEffect(() => {
+    if (!loggedIn) { setLive(null); setYoutubeQueue(null); return; }
+    let cancelled = false;
+    fetchLiveChannel(backendConfig)
+      .then((data) => { if (!cancelled) setLive(data); })
+      .catch(() => { if (!cancelled) setLive({ youtube: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' }, tiktok: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' } }); });
+    fetchYouTubeQueue(backendConfig)
+      .then((data) => { if (!cancelled) setYoutubeQueue(data); })
+      .catch(() => { if (!cancelled) setYoutubeQueue({ connected: false, message: 'Status antrean YouTube belum bisa dibaca. Worker mungkin belum diperbarui.' }); });
+    return () => { cancelled = true; };
+  }, [backendConfig, loggedIn]);
+
+  const syncedPlatforms = new Set((channelData?.channels ?? []).map((channel) => channel.platform));
+  const connectedCount = loggedIn
+    ? Number(Boolean(youtubeQueue?.connected || live?.youtube?.status === 'ok'))
+      + Number(Boolean(live?.tiktok?.status === 'ok' || live?.tiktokConnected))
+      + Number(syncedPlatforms.has('facebook'))
+    : ['youtube', 'tiktok', 'facebook'].filter((platform) => syncedPlatforms.has(platform)).length;
+
   const tabs = [
-    { id: 'backend', label: 'Backend realtime', Icon: Server },
-    { id: 'summary', label: 'Ringkasan', Icon: LayoutDashboard },
+    { id: 'connection', label: 'Koneksi', Icon: Cable },
     { id: 'integrations', label: 'Integrasi', Icon: Plug },
   ];
   return (
     <div className="tabs">
+      <dl className="data-status-strip" aria-label="Status data">
+        <div>
+          <dt>Backend</dt>
+          <dd>{loggedIn
+            ? `Sesi aktif sampai ${new Date(backendConfig.expiresAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(':', '.')} WIB`
+            : 'Belum login'}</dd>
+        </div>
+        <div>
+          <dt>Channel terhubung</dt>
+          <dd>{connectedCount} dari 3</dd>
+        </div>
+        <div>
+          <dt>Sinkronisasi terakhir</dt>
+          <dd>{formatWib(channelData?.generatedAt)}</dd>
+        </div>
+      </dl>
       <div className="tab-list" role="tablist" aria-label="Data">
         {tabs.map(({ id, label, Icon }) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`tab-button ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
@@ -257,11 +386,16 @@ export function DataPanel({ employees, tasks, metrics, channelData, integrations
           </button>
         ))}
       </div>
-      {tab === 'backend' ? <div className="tab-panel" role="tabpanel">
-        <BackendSettings config={backendConfig} onSave={onSaveBackend} />
-      </div> : null}
-      {tab === 'summary' ? <div className="tab-panel" role="tabpanel">
-        <Stats employees={employees} tasks={tasks} metrics={metrics} channelData={channelData} />
+      {tab === 'connection' ? <div className="tab-panel" role="tabpanel">
+        <BackendSettings
+          config={backendConfig}
+          onSave={onSaveBackend}
+          channelData={channelData}
+          live={live}
+          setLive={setLive}
+          youtubeQueue={youtubeQueue}
+          setYoutubeQueue={setYoutubeQueue}
+        />
       </div> : null}
       {tab === 'integrations' ? <div className="tab-panel" role="tabpanel">
         <IntegrationPanel integrations={integrations} channelData={channelData} />

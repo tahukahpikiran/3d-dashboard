@@ -257,9 +257,6 @@ export default function App() {
         wide
       >
         <DataPanel
-          employees={employees}
-          tasks={state.tasks}
-          metrics={state.metrics}
           channelData={channelData}
           integrations={integrations}
           backendConfig={backendConfig}
