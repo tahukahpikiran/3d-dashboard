@@ -1,19 +1,22 @@
-// Musik piano generatif lokal via WebAudio, terinspirasi suasana film
-// animasi pedesaan: waltz 3/4, piano, strings lembut, flute, dan music box.
+// Musik piano generatif lokal, terinspirasi suasana film animasi pedesaan.
 // Melodinya orisinal dan dihasilkan kode; tanpa file, jaringan, API key,
 // atau lisensi pihak ketiga. Hanya mulai setelah klik user.
+//
+// Arsitektur stabil untuk HP: satu loop 16 bar dirender sekali secara
+// offline dengan OfflineAudioContext, lalu diputar oleh satu
+// AudioBufferSourceNode loop. Selama pemutaran tidak ada scheduler,
+// interval, oscillator baru, atau convolver live yang bisa tersendat
+// oleh render 3D dan membuat bunyi sret/putus di Android.
 
 const BPM = 72;
 const BEAT = 60 / BPM;
 const BAR = BEAT * 3;
-const MASTER_GAIN = 0.24;
-// Jadwalkan cukup jauh ke depan agar frame 3D yang berat atau tab yang
-// sibuk tidak membuat nada terlambat, terpotong, atau menumpuk.
-const SCHEDULE_INTERVAL_MS = 100;
-const SCHEDULE_LOOKAHEAD = 0.9;
-const MIN_SCHEDULE_LEAD = 0.14;
+const BARS = 16;
+const LOOP_SECONDS = BAR * BARS; // 40 detik
+const MASTER_GAIN = 0.3;
+const NORMALIZED_PEAK = 0.8;
 
-// Akor dalam MIDI: bass, nada akor piano, dan nada pad strings.
+// Akor dalam MIDI: bass, nada akor piano, dan nada pad lembut.
 // Progresi hangat I-vi-IV-V dengan warna add9/maj7 dan variasi frasa.
 const CHORDS = {
   C: { bass: 48, notes: [60, 64, 67, 74], pad: [60, 64, 67] }, // Cadd9
@@ -23,341 +26,394 @@ const CHORDS = {
   Dm: { bass: 50, notes: [62, 65, 69, 72], pad: [62, 65, 69] }, // Dm7
   Em: { bass: 52, notes: [59, 62, 64, 67], pad: [59, 62, 64] }, // Em7
 };
-const SECTIONS = [
-  ['C', 'Am', 'F', 'G', 'C', 'Am', 'Dm', 'G'],
-  ['F', 'Em', 'Dm', 'C', 'F', 'G', 'C', 'Am'],
-  ['Dm', 'G', 'C', 'Am', 'F', 'Em', 'Dm', 'G'],
+const PROGRESSION = [
+  'C', 'Am', 'F', 'G', 'C', 'Am', 'Dm', 'G',
+  'F', 'Em', 'Dm', 'C', 'F', 'G', 'C', 'Am',
 ];
-// Modulasi ringan tiap satu putaran penuh tiga bagian, lalu kembali.
-const KEY_OFFSETS = [0, 0, 2, 0];
-// Tangga pentatonik mayor untuk melodi flute yang melangkah kecil.
-const MELODY_SCALE = [72, 74, 76, 79, 81, 84, 86, 88];
+// Frasa melodi orisinal: [bar mulai, [[ketukan, durasi ketukan, MIDI], ...]].
+// Ada jeda napas antarfrasa agar backsound tidak terasa ramai.
+const MELODY_PHRASES = [
+  [0, [[0, 2, 76], [2, 1, 74]]],
+  [1, [[0, 1, 72], [1, 2, 74]]],
+  [3, [[0, 2, 79], [2, 1, 76]]],
+  [4, [[0, 3, 74]]],
+  [6, [[0, 1, 81], [1, 1, 79], [2, 1, 76]]],
+  [8, [[0, 2, 77], [2, 1, 76]]],
+  [10, [[0, 1, 74], [1, 2, 72]]],
+  [12, [[0, 2, 76], [2, 1, 79]]],
+  [14, [[0, 3, 76]]],
+];
 
 let ctx = null;
-let master = null;
-let timers = [];
-let sources = new Set();
+let masterGain = null;
+let source = null;
+let bufferCache = null;
+let renderPromise = null;
 let desiredOn = false;
 let ducked = false; // jeda sementara saat preview video final diputar
-let barIndex = 0;
-let nextBarTime = 0;
-let melodyDegree = 3;
-let phraseBarsLeft = 0;
-let restBarsLeft = 0;
+let playbackGeneration = 0;
+let duckTimer = null;
+const listeners = new Set();
 
 const freq = (midi) => 440 * 2 ** ((midi - 69) / 12);
-const pick = (items) => items[Math.floor(Math.random() * items.length)];
 
-function track(source) {
-  sources.add(source);
-  source.onended = () => sources.delete(source);
-  return source;
+function notify() {
+  listeners.forEach((listener) => {
+    try { listener(desiredOn); } catch { /* pendengar UI tidak boleh merusak audio */ }
+  });
+}
+
+/** Dengarkan perubahan hidup/mati, termasuk bila context ditutup browser. */
+export function onLofiState(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function setDesiredOn(value) {
+  desiredOn = Boolean(value);
+  notify();
 }
 
 /**
- * Envelope bebas klik: mulai tepat dari nol, attack linear yang cukup
- * panjang, lalu decay eksponensial halus dengan setTargetAtTime.
- * Oscillator baru dihentikan setelah gain praktis nol.
+ * Jadwalkan satu suara beserta ekor wrap-around-nya. Nada yang ekornya
+ * melewati akhir loop juga dijadwalkan satu loop lebih awal, sehingga
+ * sisa bunyinya muncul di awal buffer dan sambungan loop mulus.
  */
+const RENDER_OFFSET = 4;
+
+function scheduleWrapped(start, tailSeconds, createVoice) {
+  createVoice(start + RENDER_OFFSET);
+  if (start + tailSeconds > LOOP_SECONDS) createVoice(start + RENDER_OFFSET - LOOP_SECONDS);
+}
+
 function envelope(gainNode, start, peak, attack, duration) {
-  const safeAttack = Math.max(attack, 0.012);
+  const safeAttack = Math.max(attack, 0.015);
   gainNode.gain.setValueAtTime(0, start);
   gainNode.gain.linearRampToValueAtTime(peak, start + safeAttack);
-  gainNode.gain.setTargetAtTime(0, start + safeAttack, Math.max(duration / 3.6, 0.08));
+  gainNode.gain.setTargetAtTime(0, start + safeAttack, Math.max(duration / 4, 0.09));
 }
 
-/** Piano: fundamental + harmonik, attack cepat, decay panjang. */
-function piano(midi, start, gain = 0.07, duration = 2.4) {
-  if (!ctx || !master) return;
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 2150;
-  filter.Q.value = 0.25;
-  filter.connect(master);
-  [[1, 'triangle', 1], [2, 'sine', 0.22], [3, 'sine', 0.055]].forEach(([ratio, type, level]) => {
-    const osc = track(ctx.createOscillator());
-    const amp = ctx.createGain();
-    osc.type = type;
-    osc.frequency.value = freq(midi) * ratio;
-    envelope(amp, start, gain * level, 0.016, duration);
-    osc.connect(amp).connect(filter);
-    osc.start(start);
-    osc.stop(start + duration + 0.45);
-  });
-}
-
-/** Harpa: petikan sine lembut untuk arpeggio sesekali. */
-function harp(midi, start) {
-  if (!ctx || !master) return;
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 2400;
-  filter.Q.value = 0.25;
-  filter.connect(master);
-  const osc = track(ctx.createOscillator());
-  const amp = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.value = freq(midi);
-  envelope(amp, start, 0.021, 0.014, 1.5);
-  osc.connect(amp).connect(filter);
-  osc.start(start);
-  osc.stop(start + 1.95);
-}
-
-/**
- * Strings pad: triangle detuned sangat tipis lewat lowpass rendah.
- * Triangle menghindari harmonik kasar sawtooth yang terdengar seperti
- * desis "sret", dan ekornya overlap ke bar berikut sebagai crossfade.
- */
-function strings(midiNotes, start) {
-  if (!ctx || !master) return;
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 620;
-  filter.Q.value = 0.3;
-  filter.connect(master);
-  midiNotes.forEach((midi) => {
-    [-3, 3].forEach((cents) => {
-      const osc = track(ctx.createOscillator());
-      const amp = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.value = freq(midi);
-      osc.detune.value = cents;
-      amp.gain.setValueAtTime(0, start);
-      amp.gain.linearRampToValueAtTime(0.011, start + 1.15);
-      amp.gain.setValueAtTime(0.011, start + BAR - 0.15);
-      amp.gain.setTargetAtTime(0, start + BAR - 0.15, 0.34);
-      osc.connect(amp).connect(filter);
-      osc.start(start);
-      osc.stop(start + BAR + 1.25);
+function piano(offline, bus, midi, start, gain, duration, pan = 0) {
+  scheduleWrapped(start, duration + 0.8, (voiceStart) => {
+    const panner = offline.createStereoPanner();
+    panner.pan.value = pan;
+    panner.connect(bus);
+    [[1, 'triangle', 1], [2, 'sine', 0.16]].forEach(([ratio, type, level]) => {
+      const osc = offline.createOscillator();
+      const amp = offline.createGain();
+      osc.type = type;
+      osc.frequency.value = freq(midi) * ratio;
+      envelope(amp, voiceStart, gain * level, 0.018, duration);
+      osc.connect(amp).connect(panner);
+      osc.start(voiceStart);
+      osc.stop(voiceStart + duration + 0.8);
     });
   });
 }
 
-/** Flute bermelodi + music box satu oktaf di atasnya, sangat pelan. */
-function flute(midi, start, beats) {
-  if (!ctx || !master) return;
+function harp(offline, bus, midi, start, pan) {
+  const duration = 1.5;
+  scheduleWrapped(start, duration + 0.6, (voiceStart) => {
+    const panner = offline.createStereoPanner();
+    panner.pan.value = pan;
+    panner.connect(bus);
+    const osc = offline.createOscillator();
+    const amp = offline.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq(midi);
+    envelope(amp, voiceStart, 0.016, 0.02, duration);
+    osc.connect(amp).connect(panner);
+    osc.start(voiceStart);
+    osc.stop(voiceStart + duration + 0.6);
+  });
+}
+
+function pad(offline, bus, midiNotes, start) {
+  const tail = BAR + 1.3;
+  scheduleWrapped(start, tail, (voiceStart) => {
+    midiNotes.forEach((midi, index) => {
+      [-2, 2].forEach((cents) => {
+        const osc = offline.createOscillator();
+        const amp = offline.createGain();
+        const panner = offline.createStereoPanner();
+        osc.type = 'triangle';
+        osc.frequency.value = freq(midi);
+        osc.detune.value = cents;
+        panner.pan.value = [-0.25, 0, 0.25][index % 3];
+        amp.gain.setValueAtTime(0, voiceStart);
+        amp.gain.linearRampToValueAtTime(0.009, voiceStart + 1.05);
+        amp.gain.setValueAtTime(0.009, voiceStart + BAR - 0.2);
+        amp.gain.setTargetAtTime(0, voiceStart + BAR - 0.2, 0.32);
+        osc.connect(amp).connect(panner).connect(bus);
+        osc.start(voiceStart);
+        osc.stop(voiceStart + tail);
+      });
+    });
+  });
+}
+
+function flute(offline, bus, midi, start, beats) {
   const duration = beats * BEAT;
-  const osc = track(ctx.createOscillator());
-  const body = track(ctx.createOscillator());
-  const amp = ctx.createGain();
-  osc.type = 'sine';
-  body.type = 'triangle';
-  osc.frequency.value = freq(midi);
-  body.frequency.value = freq(midi);
-  const bodyAmp = ctx.createGain();
-  bodyAmp.gain.value = 0.22;
-  // Vibrato halus yang masuk setelah nada berjalan.
-  const lfo = track(ctx.createOscillator());
-  const lfoGain = ctx.createGain();
-  lfo.frequency.value = 4.6;
-  lfoGain.gain.setValueAtTime(0, start);
-  lfoGain.gain.setTargetAtTime(3, start + 0.18, 0.22);
-  lfo.connect(lfoGain);
-  lfoGain.connect(osc.detune);
-  lfoGain.connect(body.detune);
-  const releaseStart = start + Math.max(0.16, duration - 0.16);
-  amp.gain.setValueAtTime(0, start);
-  amp.gain.linearRampToValueAtTime(0.078, start + 0.13);
-  amp.gain.setValueAtTime(0.078, releaseStart);
-  amp.gain.setTargetAtTime(0, releaseStart, 0.14);
-  const fluteFilter = ctx.createBiquadFilter();
-  fluteFilter.type = 'lowpass';
-  fluteFilter.frequency.value = 3600;
-  fluteFilter.Q.value = 0.25;
-  fluteFilter.connect(master);
-  osc.connect(amp);
-  body.connect(bodyAmp).connect(amp);
-  amp.connect(fluteFilter);
-  [osc, body, lfo].forEach((source) => { source.start(start); source.stop(start + duration + 0.65); });
-  // Music box: kilau sangat pelan dan gelap, bukan harmonik tajam.
-  const boxFilter = ctx.createBiquadFilter();
-  boxFilter.type = 'lowpass';
-  boxFilter.frequency.value = 2900;
-  boxFilter.Q.value = 0.25;
-  boxFilter.connect(master);
-  const box = track(ctx.createOscillator());
-  const boxAmp = ctx.createGain();
-  box.type = 'sine';
-  box.frequency.value = freq(midi + 12);
-  const boxDuration = Math.min(1.1, duration + 0.4);
-  envelope(boxAmp, start, 0.0075, 0.014, boxDuration);
-  box.connect(boxAmp).connect(boxFilter);
-  box.start(start);
-  box.stop(start + boxDuration + 0.45);
+  const tail = duration + 0.7;
+  scheduleWrapped(start, tail, (voiceStart) => {
+    const amp = offline.createGain();
+    const releaseStart = voiceStart + Math.max(0.2, duration - 0.18);
+    amp.gain.setValueAtTime(0, voiceStart);
+    amp.gain.linearRampToValueAtTime(0.062, voiceStart + 0.13);
+    amp.gain.setValueAtTime(0.062, releaseStart);
+    amp.gain.setTargetAtTime(0, releaseStart, 0.13);
+    amp.connect(bus);
+
+    const osc = offline.createOscillator();
+    const body = offline.createOscillator();
+    const bodyAmp = offline.createGain();
+    osc.type = 'sine';
+    body.type = 'triangle';
+    osc.frequency.value = freq(midi);
+    body.frequency.value = freq(midi);
+    bodyAmp.gain.value = 0.16;
+
+    const lfo = offline.createOscillator();
+    const lfoGain = offline.createGain();
+    lfo.frequency.value = 4.4;
+    lfoGain.gain.setValueAtTime(0, voiceStart);
+    lfoGain.gain.setTargetAtTime(2.4, voiceStart + 0.2, 0.22);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.detune);
+    lfoGain.connect(body.detune);
+
+    osc.connect(amp);
+    body.connect(bodyAmp).connect(amp);
+    [osc, body, lfo].forEach((node) => {
+      node.start(voiceStart);
+      node.stop(voiceStart + tail);
+    });
+
+    // Music box sangat pelan satu oktaf di atas melodi.
+    const box = offline.createOscillator();
+    const boxAmp = offline.createGain();
+    box.type = 'sine';
+    box.frequency.value = freq(midi + 12);
+    envelope(boxAmp, voiceStart, 0.0055, 0.02, Math.min(1.1, duration + 0.35));
+    box.connect(boxAmp).connect(bus);
+    box.start(voiceStart);
+    box.stop(voiceStart + Math.min(1.1, duration + 0.35) + 0.6);
+  });
+}
+
+function normalizeBuffer(buffer) {
+  let peak = 0;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < data.length; i += 1) {
+      const value = Math.abs(data[i]);
+      if (value > peak) peak = value;
+    }
+  }
+  if (!Number.isFinite(peak) || peak <= 0) throw new Error('Render musik kosong');
+  const scale = NORMALIZED_PEAK / peak;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < data.length; i += 1) data[i] *= scale;
+  }
+  return buffer;
 }
 
 /**
- * Frasa melodi orisinal 2-3 bar, lalu istirahat 1-2 bar.
- * Langkah kecil di tangga pentatonik, ritme waltz, jeda napas di akhir frasa.
+ * Render loop lengkap sekali saja. Diekspor agar QA bisa menganalisis
+ * buffer hasil render (peak, RMS, klik di batas loop) di headless browser.
  */
-function scheduleMelodyBar(start, keyOffset) {
-  if (restBarsLeft > 0) {
-    restBarsLeft -= 1;
+export async function renderAmbienceLoop(sampleRate = 44100) {
+  const OfflineCtor = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OfflineCtor) throw new Error('OfflineAudioContext tidak tersedia');
+  // Render dengan offset pemanasan: ekor wrap-around dijadwalkan sebelum
+  // titik loop tanpa memakai waktu negatif (tidak valid di AudioParam),
+  // lalu segmen loop murninya dipotong dari hasil render.
+  const offline = new OfflineCtor(2, Math.ceil((LOOP_SECONDS + RENDER_OFFSET) * sampleRate), sampleRate);
+
+  // Bus bersama: lowpass lembut membuang sisa frekuensi kasar. Tanpa
+  // noise, sawtooth, atau impulse reverb yang bisa berdesis.
+  const busFilter = offline.createBiquadFilter();
+  busFilter.type = 'lowpass';
+  busFilter.frequency.value = 4200;
+  busFilter.Q.value = 0.25;
+  busFilter.connect(offline.destination);
+  const bus = offline.createGain();
+  bus.connect(busFilter);
+
+  // Gema ruang sangat pelan dari feedback delay yang ikut ter-render
+  // offline. Jalur basahnya di-lowpass agar tidak menambah desis.
+  const delay = offline.createDelay(1);
+  delay.delayTime.value = BEAT * 0.75;
+  const feedback = offline.createGain();
+  feedback.gain.value = 0.16;
+  const delayFilter = offline.createBiquadFilter();
+  delayFilter.type = 'lowpass';
+  delayFilter.frequency.value = 1700;
+  delayFilter.Q.value = 0.25;
+  const wet = offline.createGain();
+  wet.gain.value = 0.07;
+  bus.connect(delay);
+  delay.connect(delayFilter).connect(feedback).connect(delay);
+  delayFilter.connect(wet).connect(busFilter);
+
+  PROGRESSION.forEach((name, barIndex) => {
+    const chord = CHORDS[name];
+    const start = barIndex * BAR;
+    // Waltz: bass piano di ketukan 1, akor lembut di ketukan 2 dan 3.
+    piano(offline, bus, chord.bass, start, 0.16, 2.6, -0.08);
+    [1, 2].forEach((beat) => {
+      chord.notes.forEach((midi, i) => {
+        piano(
+          offline,
+          bus,
+          midi,
+          start + beat * BEAT + i * 0.012,
+          beat === 1 ? 0.042 : 0.036,
+          1.9,
+          [-0.22, -0.08, 0.08, 0.22][i % 4],
+        );
+      });
+    });
+    pad(offline, bus, chord.pad, start);
+    if (barIndex % 2 === 1) {
+      chord.notes.forEach((midi, i) => {
+        harp(offline, bus, midi + 12, start + (0.5 + i * 0.5) * BEAT, i % 2 ? 0.28 : -0.28);
+      });
+    }
+  });
+
+  MELODY_PHRASES.forEach(([barIndex, notes]) => {
+    notes.forEach(([beat, beats, midi]) => {
+      flute(offline, bus, midi, barIndex * BAR + beat * BEAT, beats);
+    });
+  });
+
+  const rendered = await offline.startRendering();
+  const loopFrames = Math.round(LOOP_SECONDS * sampleRate);
+  const offsetFrames = Math.round(RENDER_OFFSET * sampleRate);
+  const loop = offline.createBuffer(2, loopFrames, sampleRate);
+  for (let channel = 0; channel < 2; channel += 1) {
+    loop.copyToChannel(
+      rendered.getChannelData(channel).subarray(offsetFrames, offsetFrames + loopFrames),
+      channel,
+    );
+  }
+  return normalizeBuffer(loop);
+}
+
+function handleContextState() {
+  if (!ctx) return;
+  if (ctx.state === 'closed') {
+    ctx = null;
+    masterGain = null;
+    source = null;
+    if (desiredOn) setDesiredOn(false);
     return;
   }
-  if (phraseBarsLeft <= 0) {
-    phraseBarsLeft = pick([2, 3, 3]);
-    melodyDegree = pick([2, 3, 4]);
-  }
-  phraseBarsLeft -= 1;
-  const lastBarOfPhrase = phraseBarsLeft === 0;
-  let beat = 0;
-  while (beat < 3) {
-    const remaining = 3 - beat;
-    const duration = lastBarOfPhrase && beat === 0
-      ? pick([2, 3])
-      : pick([1, 1, 1, 2].filter((value) => value <= remaining));
-    if (Math.random() > 0.14) {
-      flute(MELODY_SCALE[melodyDegree] + keyOffset, start + beat * BEAT, duration);
-    }
-    const step = pick([-2, -1, -1, 0, 1, 1, 2]);
-    melodyDegree = Math.min(MELODY_SCALE.length - 1, Math.max(0, melodyDegree + step));
-    beat += duration;
-  }
-  if (lastBarOfPhrase) restBarsLeft = pick([1, 1, 2]);
-}
-
-function scheduleBar(start) {
-  const section = SECTIONS[Math.floor(barIndex / 8) % SECTIONS.length];
-  const chord = CHORDS[section[barIndex % 8]];
-  const cycle = Math.floor(barIndex / (SECTIONS.length * 8));
-  const keyOffset = KEY_OFFSETS[cycle % KEY_OFFSETS.length];
-  // Waltz: bass piano di ketukan 1, akor lembut di ketukan 2 dan 3.
-  piano(chord.bass + keyOffset, start, 0.17, 2.6);
-  [1, 2].forEach((beat) => {
-    chord.notes.forEach((midi, i) => {
-      piano(midi + keyOffset, start + beat * BEAT + i * 0.012, beat === 1 ? 0.045 : 0.038, 1.9);
-    });
-  });
-  strings(chord.pad.map((midi) => midi + keyOffset), start);
-  // Arpeggio harpa sesekali, menaiki nada akor.
-  if (barIndex % 2 === 1 && Math.random() > 0.3) {
-    chord.notes.forEach((midi, i) => {
-      harp(midi + 12 + keyOffset, start + (0.5 + i * 0.5) * BEAT);
-    });
-  }
-  scheduleMelodyBar(start, keyOffset);
-  barIndex += 1;
-}
-
-function scheduler() {
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  // Bila main thread sempat tertahan lebih lama dari lookahead, lewati
-  // bar yang sudah lewat. Menjadwalkannya di masa lalu membuat browser
-  // memutar sisa envelope sekaligus sebagai klik/putus, dan mengejar
-  // semua bar lama membuat nada bertumpuk.
-  if (nextBarTime < now + MIN_SCHEDULE_LEAD) {
-    const missedBars = Math.max(0, Math.floor((now - nextBarTime) / BAR));
-    barIndex += missedBars;
-    nextBarTime = now + MIN_SCHEDULE_LEAD;
-  }
-  while (nextBarTime < now + SCHEDULE_LOOKAHEAD) {
-    scheduleBar(nextBarTime);
-    nextBarTime += BAR;
+  // Android bisa men-suspend/interrupt context saat aplikasi berganti.
+  // Coba lanjutkan hanya bila user memang sedang menghidupkan musik dan
+  // tidak sedang jeda karena preview video.
+  if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && desiredOn && !ducked && source) {
+    ctx.resume().catch(() => { /* menunggu klik berikutnya */ });
   }
 }
 
-/**
- * Reverb ringan dengan impulse yang sudah digelapkan.
- * White noise mentah pada impulse membuat ekor reverb berdesis;
- * one-pole lowpass di sini membuang sebagian besar energi frekuensi
- * tinggi sebelum impulse dipakai, dan decay-nya dibuat lebih halus.
- */
-function makeReverb() {
-  const length = Math.floor(ctx.sampleRate * 1.55);
-  const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
-  for (let channel = 0; channel < 2; channel += 1) {
-    const data = impulse.getChannelData(channel);
-    let smoothed = 0;
-    for (let i = 0; i < length; i += 1) {
-      const white = Math.random() * 2 - 1;
-      smoothed += 0.16 * (white - smoothed);
-      const fadeIn = Math.min(1, i / (ctx.sampleRate * 0.012));
-      data[i] = smoothed * 1.9 * fadeIn * (1 - i / length) ** 3;
-    }
-  }
-  const convolver = ctx.createConvolver();
-  convolver.buffer = impulse;
-  return convolver;
-}
-
-function startEngine() {
+function ensureContext() {
+  if (ctx && ctx.state !== 'closed') return ctx;
   const AudioCtor = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtor) return false;
+  if (!AudioCtor) throw new Error('AudioContext tidak tersedia');
   ctx = new AudioCtor();
-  // Compressor hanya pengaman puncak, bukan pembentuk volume: threshold
-  // dan ratio lembut agar tidak ada pumping yang terdengar berdenyut.
-  const compressor = ctx.createDynamicsCompressor();
-  compressor.threshold.value = -24;
-  compressor.knee.value = 18;
-  compressor.ratio.value = 2;
-  compressor.attack.value = 0.02;
-  compressor.release.value = 0.35;
-  const gainNode = ctx.createGain();
-  gainNode.gain.setValueAtTime(0, ctx.currentTime);
-  gainNode.gain.linearRampToValueAtTime(MASTER_GAIN, ctx.currentTime + 1.4);
-  compressor.connect(gainNode).connect(ctx.destination);
-  ctx.__ambienceGain = gainNode;
-  // Jalur kering dominan + reverb basah sangat pelan.
-  const dry = ctx.createGain();
-  dry.gain.value = 0.94;
-  dry.connect(compressor);
-  const wet = ctx.createGain();
-  wet.gain.value = 0.09;
-  const reverb = makeReverb();
-  const wetFilter = ctx.createBiquadFilter();
-  wetFilter.type = 'lowpass';
-  wetFilter.frequency.value = 2400;
-  wetFilter.Q.value = 0.25;
-  reverb.connect(wetFilter).connect(wet).connect(compressor);
-  // Lowpass master membuang sisa desis paling tinggi tanpa mendemkan piano.
-  const masterFilter = ctx.createBiquadFilter();
-  masterFilter.type = 'lowpass';
-  masterFilter.frequency.value = 5200;
-  masterFilter.Q.value = 0.25;
-  masterFilter.connect(dry);
-  masterFilter.connect(reverb);
-  master = ctx.createGain();
-  master.connect(masterFilter);
-  barIndex = 0;
-  phraseBarsLeft = 0;
-  restBarsLeft = 0;
-  nextBarTime = ctx.currentTime + 0.18;
-  scheduler();
-  timers.push(setInterval(scheduler, SCHEDULE_INTERVAL_MS));
+  masterGain = ctx.createGain();
+  masterGain.gain.value = 0;
+  masterGain.connect(ctx.destination);
+  ctx.addEventListener?.('statechange', handleContextState);
+  return ctx;
+}
+
+async function ensureBuffer() {
+  if (bufferCache) return bufferCache;
+  if (!renderPromise) {
+    // 32 kHz cukup untuk musik yang di-lowpass 4,2 kHz dan membuat
+    // render offline pertama jauh lebih ringan di HP Android.
+    const sampleRate = Math.min(ensureContext().sampleRate || 44100, 32000);
+    renderPromise = renderAmbienceLoop(sampleRate)
+      .then((buffer) => {
+        bufferCache = buffer;
+        return buffer;
+      })
+      .finally(() => { renderPromise = null; });
+  }
+  return renderPromise;
+}
+
+function fadeMaster(target, timeConstant) {
+  if (!ctx || !masterGain) return;
+  masterGain.gain.setTargetAtTime(target, ctx.currentTime, timeConstant);
+}
+
+function stopSource() {
+  playbackGeneration += 1;
+  if (!source) return;
+  const stopping = source;
+  source = null;
+  try { stopping.stop(ctx ? ctx.currentTime + 0.45 : 0); } catch { /* sudah berhenti */ }
+}
+
+async function startPlayback() {
+  const generation = ++playbackGeneration;
+  const buffer = await ensureBuffer();
+  // User bisa mematikan musik atau membuka preview selama render berjalan.
+  if (generation !== playbackGeneration || !desiredOn || ducked) return false;
+  const context = ensureContext();
+  if (context.state === 'suspended' || context.state === 'interrupted') {
+    await context.resume();
+  }
+  if (generation !== playbackGeneration || !desiredOn || ducked) return false;
+  if (source) return true;
+  const nextSource = context.createBufferSource();
+  nextSource.buffer = buffer;
+  nextSource.loop = true;
+  nextSource.connect(masterGain);
+  nextSource.onended = () => {
+    if (source === nextSource) source = null;
+  };
+  source = nextSource;
+  masterGain.gain.setValueAtTime(0, context.currentTime);
+  nextSource.start();
+  fadeMaster(MASTER_GAIN, 0.35);
   return true;
 }
 
-function stopEngine() {
-  timers.forEach(clearInterval);
-  timers = [];
-  if (!ctx) return;
-  const closing = ctx;
-  const gainNode = closing.__ambienceGain;
+function stopPlayback() {
+  if (duckTimer) {
+    clearTimeout(duckTimer);
+    duckTimer = null;
+  }
+  fadeMaster(0, 0.08);
+  stopSource();
+}
+
+/**
+ * Hidup/matikan musik. Klik pertama merender loop offline (async),
+ * klik berikutnya memakai buffer cache. Mengembalikan keadaan akhir;
+ * kegagalan apa pun mengembalikan tombol ke mati, bukan crash diam-diam.
+ */
+export async function toggleLofi() {
+  if (desiredOn) {
+    setDesiredOn(false);
+    stopPlayback();
+    return false;
+  }
+  setDesiredOn(true);
   try {
-    // setTargetAtTime mengikuti nilai gain saat ini tanpa lompatan,
-    // termasuk bila musik dimatikan di tengah fade-in.
-    if (gainNode) gainNode.gain.setTargetAtTime(0, closing.currentTime, 0.09);
-  } catch { /* abaikan */ }
-  sources.forEach((source) => { try { source.stop(closing.currentTime + 0.6); } catch { /* sudah berhenti */ } });
-  sources = new Set();
-  ctx = null;
-  master = null;
-  setTimeout(() => { closing.close().catch(() => {}); }, 750);
-}
-
-function syncEngine() {
-  const shouldPlay = desiredOn && !ducked;
-  if (shouldPlay && !ctx) startEngine();
-  if (!shouldPlay && ctx) stopEngine();
-}
-
-export function toggleLofi() {
-  desiredOn = !desiredOn;
-  syncEngine();
-  return desiredOn;
+    if (!ducked) await startPlayback();
+    return desiredOn;
+  } catch {
+    setDesiredOn(false);
+    stopPlayback();
+    return false;
+  }
 }
 
 export function lofiOn() {
@@ -366,6 +422,35 @@ export function lofiOn() {
 
 /** Jeda musik saat preview final diputar; lanjut lagi sesudahnya bila tadi hidup. */
 export function duckLofi(duck) {
-  ducked = Boolean(duck);
-  syncEngine();
+  const nextDucked = Boolean(duck);
+  if (nextDucked === ducked) return;
+  ducked = nextDucked;
+  if (!desiredOn) return;
+  if (ducked) {
+    // Fade cepat lalu suspend agar posisi loop tidak hilang.
+    fadeMaster(0, 0.06);
+    if (duckTimer) clearTimeout(duckTimer);
+    duckTimer = setTimeout(() => {
+      duckTimer = null;
+      if (ducked && ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+    }, 280);
+    return;
+  }
+  if (duckTimer) {
+    clearTimeout(duckTimer);
+    duckTimer = null;
+  }
+  (async () => {
+    try {
+      if (source && ctx) {
+        if (ctx.state === 'suspended' || ctx.state === 'interrupted') await ctx.resume();
+        if (desiredOn && !ducked) fadeMaster(MASTER_GAIN, 0.25);
+      } else if (desiredOn && !ducked) {
+        await startPlayback();
+      }
+    } catch {
+      setDesiredOn(false);
+      stopPlayback();
+    }
+  })();
 }

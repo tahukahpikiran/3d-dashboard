@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Clapperboard, Crosshair, Maximize, Minimize, Minus, Move, Music, Plus } from 'lucide-react';
-import { lofiOn, toggleLofi } from '../lofi.js';
+import { lofiOn, onLofiState, toggleLofi } from '../lofi.js';
 import { createOffice } from '../three/officeScene.js';
 import { STATUS } from '../constants.js';
 
@@ -20,6 +20,7 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
   const stageRef = useRef(null);
   const [cinematicOn, setCinematicOn] = useState(false);
   const [musicOn, setMusicOn] = useState(() => lofiOn());
+  const [musicBusy, setMusicBusy] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
@@ -39,6 +40,18 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
+  useEffect(() => onLofiState(setMusicOn), []);
+  const toggleMusic = async () => {
+    if (musicBusy) return;
+    setMusicBusy(true);
+    try {
+      setMusicOn(await toggleLofi());
+    } catch {
+      setMusicOn(false);
+    } finally {
+      setMusicBusy(false);
+    }
+  };
   const toggleFullscreen = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -55,7 +68,7 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
         <button type="button" aria-label="Fit zoom seluruh ruangan" title="Fit zoom" onClick={() => { setCinematicOn(false); officeApiRef.current?.fitView(); }}><Crosshair aria-hidden="true" /></button>
         <button type="button" aria-label="Animasi cinematic ruangan ke ruangan" title="Cinematic" aria-pressed={cinematicOn} className={cinematicOn ? 'active' : ''} onClick={() => setCinematicOn(Boolean(officeApiRef.current?.toggleCinematic()))}><Clapperboard aria-hidden="true" /></button>
         <button type="button" aria-label={fullscreen ? 'Keluar full screen' : 'Full screen'} title="Full screen" onClick={toggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</button>
-        <button type="button" aria-label={musicOn ? 'Matikan musik piano ala Ghibli' : 'Hidupkan musik piano ala Ghibli'} title={musicOn ? 'Musik piano ala Ghibli mati' : 'Musik piano ala Ghibli hidup'} aria-pressed={musicOn} className={musicOn ? 'active' : ''} onClick={() => setMusicOn(toggleLofi())}><Music aria-hidden="true" /></button>
+        <button type="button" aria-label={musicBusy ? 'Menyiapkan musik piano ala Ghibli' : musicOn ? 'Matikan musik piano ala Ghibli' : 'Hidupkan musik piano ala Ghibli'} title={musicBusy ? 'Menyiapkan musik…' : musicOn ? 'Musik piano ala Ghibli mati' : 'Musik piano ala Ghibli hidup'} aria-pressed={musicOn} aria-busy={musicBusy} disabled={musicBusy} className={musicOn ? 'active' : ''} onClick={toggleMusic}><Music aria-hidden="true" /></button>
       </div>
       <p className="office-hint"><Move aria-hidden="true" /><span className="office-hint-full">Geser untuk melihat ruangan. Klik employee untuk memberi tugas.</span><span className="office-hint-short">Geser untuk melihat ruangan</span></p>
       <div className="employee-dock" aria-label="Pilih employee">

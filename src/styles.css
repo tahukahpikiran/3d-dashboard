@@ -669,6 +669,7 @@ button svg, .tab-button svg, .nav-button svg, .metric-label svg,
 .camera-tools button svg { width: 1.45rem; height: 1.45rem; display: block; }
 .camera-tools button:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
 .camera-tools button.active { background: var(--accent); border-color: var(--accent); color: var(--background); }
+.camera-tools button:disabled { background: var(--background); color: var(--body); border-color: var(--line); cursor: wait; transform: none; }
 .office-stage:fullscreen { background: var(--background); }
 @media (max-width: 640px) {
   .camera-tools { left: 0.65rem; gap: 0.42rem; }
