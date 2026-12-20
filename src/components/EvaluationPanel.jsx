@@ -26,55 +26,60 @@ export default function EvaluationPanel({ metrics, onCreateMetric, onDeleteMetri
   }
 
   return (
-    <section className="card evaluation-card">
-      <div className="card-heading">
-        <div><h2>Evaluasi performa</h2></div>
-        <p className="hint">Data manual sampai API platform terhubung melalui backend.</p>
-      </div>
-      <div className="evaluation-grid">
-        <form className="metric-form" onSubmit={submit}>
-          <label>Judul video<input required placeholder="Contoh: H23 Konformitas Asch" value={form.title} onChange={update('title')} /></label>
-          <label>Platform
-            <select value={form.platform} onChange={update('platform')}>
-              <option>YouTube</option><option>TikTok</option><option>Facebook</option>
-            </select>
-          </label>
-          <label>Jenis
-            <select value={form.kind} onChange={update('kind')}>
-              <option>Utama</option><option>Part 2</option><option>Long-form</option>
-            </select>
-          </label>
-          <label>Views<input type="number" min="0" required value={form.views} onChange={update('views')} /></label>
-          <label>Likes<input type="number" min="0" required value={form.likes} onChange={update('likes')} /></label>
-          <label>Komentar<input type="number" min="0" required value={form.comments} onChange={update('comments')} /></label>
-          <label>Share/save<input type="number" min="0" required value={form.shares} onChange={update('shares')} /></label>
-          <button className="button primary" type="submit">Simpan metrik</button>
-        </form>
-        <div>
-          <div className="metric-summary">
-            {metrics.length ? (
-              <>
-                <div><span>Total views</span><strong>{totals.views.toLocaleString('id-ID')}</strong></div>
-                <div><span>Engagement rate</span><strong>{engagement.toFixed(2)}%</strong></div>
-                <div><span>Terbaik saat ini</span><strong>{best.title}</strong><small>{best.platform} · {Number(best.views).toLocaleString('id-ID')} views</small></div>
-              </>
-            ) : <p className="empty-copy">Belum ada metrik. Catatan pertama akan menjadi dasar evaluasi, tanpa angka karangan.</p>}
-          </div>
-          <div className="metric-list">
-            {metrics.slice().reverse().slice(0, 8).map((metric) => (
-              <div className="metric-row" key={metric.id}>
-                <div><strong>{metric.title}</strong><span>{metric.platform} · {metric.kind}</span></div>
-                <div className="metric-numbers">
-                  <span>{Number(metric.views).toLocaleString('id-ID')} views</span>
-                  <span>{Number(metric.likes).toLocaleString('id-ID')} likes</span>
-                  <span>{Number(metric.comments).toLocaleString('id-ID')} komentar</span>
-                </div>
-                <button type="button" className="icon-button" aria-label="Hapus metrik" onClick={() => onDeleteMetric(metric.id)}>×</button>
-              </div>
-            ))}
-          </div>
+    <div className="accordion-stack">
+      <details className="accordion" open>
+        <summary>Ringkasan</summary>
+        <div className="accordion-body">
+          {metrics.length ? (
+            <dl className="metric-summary">
+              <div><dt>Total views</dt><dd>{totals.views.toLocaleString('id-ID')}</dd></div>
+              <div><dt>Engagement rate</dt><dd>{engagement.toFixed(2)}%</dd></div>
+              <div><dt>Views terbanyak</dt><dd>{best.title}<small>{best.platform} · {Number(best.views).toLocaleString('id-ID')} views</small></dd></div>
+            </dl>
+          ) : <p className="empty-copy">Belum ada metrik. Isi catatan pertama dari angka yang kamu lihat di platform.</p>}
         </div>
-      </div>
-    </section>
+      </details>
+
+      <details className="accordion">
+        <summary>Catat metrik</summary>
+        <div className="accordion-body">
+          <form className="metric-form" onSubmit={submit}>
+            <label>Judul video<input required placeholder="Contoh: H23 Konformitas Asch" value={form.title} onChange={update('title')} /></label>
+            <label>Platform
+              <select value={form.platform} onChange={update('platform')}>
+                <option>YouTube</option><option>TikTok</option><option>Facebook</option>
+              </select>
+            </label>
+            <label>Jenis
+              <select value={form.kind} onChange={update('kind')}>
+                <option>Utama</option><option>Part 2</option><option>Long-form</option>
+              </select>
+            </label>
+            <label>Views<input type="number" min="0" required value={form.views} onChange={update('views')} /></label>
+            <label>Likes<input type="number" min="0" required value={form.likes} onChange={update('likes')} /></label>
+            <label>Komentar<input type="number" min="0" required value={form.comments} onChange={update('comments')} /></label>
+            <label>Share/save<input type="number" min="0" required value={form.shares} onChange={update('shares')} /></label>
+            <button className="button primary" type="submit">Simpan metrik</button>
+          </form>
+        </div>
+      </details>
+
+      <details className="accordion">
+        <summary>Riwayat <span>{metrics.length}</span></summary>
+        <div className="accordion-body metric-list">
+          {metrics.length ? metrics.slice().reverse().slice(0, 12).map((metric) => (
+            <div className="metric-row" key={metric.id}>
+              <div><strong>{metric.title}</strong><span>{metric.platform} · {metric.kind}</span></div>
+              <div className="metric-numbers">
+                <span>{Number(metric.views).toLocaleString('id-ID')} views</span>
+                <span>{Number(metric.likes).toLocaleString('id-ID')} likes</span>
+                <span>{Number(metric.comments).toLocaleString('id-ID')} komentar</span>
+              </div>
+              <button type="button" className="icon-button" aria-label={`Hapus metrik ${metric.title}`} onClick={() => onDeleteMetric(metric.id)}>×</button>
+            </div>
+          )) : <p className="empty-copy">Riwayat masih kosong.</p>}
+        </div>
+      </details>
+    </div>
   );
 }

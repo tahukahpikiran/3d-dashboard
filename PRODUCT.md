@@ -20,9 +20,10 @@ serta mencatat metrik untuk evaluasi.
 ## Positioning
 
 Kantor 3D bukan dekorasi generik; ia adalah peta kerja tujuh peran nyata dalam
-alur Tahukah Pikiran, dari riset sampai evaluasi dan long-form. Setiap peran
-mempunyai ruangan divisi sendiri dan terlihat berjalan serta beraktivitas di
-meja, papan divisi, rak arsip, ruang rapat, dan pantry.
+alur Tahukah Pikiran, dari riset sampai evaluasi dan long-form. Tujuh ruangan
+divisi berjajar dalam satu baris dan menghadap ke depan. Employee terlihat
+berjalan serta beraktivitas di meja, papan divisi, rak arsip, meja rapat, dan
+pantry. Kantor mengisi layar. Panel kerja dibuka lewat modal dan accordion.
 
 ## Operating Context
 
@@ -38,8 +39,9 @@ tidak boleh digambarkan sebagai live. API key tidak boleh berada di frontend.
 
 ## Brand Commitments
 
-Nama channel Tahukah Pikiran. Bahasa antarmuka Bahasa Indonesia. Palet channel
-yang sudah dikenal adalah krem, teal, dan amber, tetapi tampilan tidak boleh
+Nama channel Tahukah Pikiran. Bahasa antarmuka Bahasa Indonesia. Palet saat ini
+memakai kertas hangat, tinta cokelat-hitam, rust, ochre, olive, dan biru
+redup. Tipografi memakai Fraunces dan Instrument Sans. Tampilan tidak boleh
 terlihat seperti template SaaS generik.
 
 ## Evidence on Hand

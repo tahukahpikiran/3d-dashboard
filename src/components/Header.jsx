@@ -1,21 +1,23 @@
-export default function Header({ backendConnected, onExport, onImport }) {
+export default function Header({ activeCount, approvalCount, onOpen }) {
   return (
     <header className="topbar">
       <div className="brand">
-        <div className="brand-mark" aria-hidden="true"><span>TP</span></div>
+        <div className="brand-mark" aria-hidden="true">TP</div>
         <div>
-          <h1>Ruang produksi Tahukah Pikiran</h1>
-          <p className="brand-note">Monitoring harian, antrean tugas, dan keputusan persetujuan.</p>
+          <h1>Tahukah Pikiran</h1>
+          <p>Kantor produksi</p>
         </div>
       </div>
-      <div className="topbar-actions">
-        <span className="mode-pill">{backendConnected ? 'Backend terhubung via konfigurasi' : 'Mode lokal • localStorage'}</span>
-        <button className="button ghost" type="button" onClick={onExport}>Export JSON</button>
-        <label className="button ghost file-button">
-          Import JSON
-          <input type="file" accept="application/json" hidden onChange={onImport} />
-        </label>
-      </div>
+      <nav className="topbar-actions" aria-label="Panel dashboard">
+        <button className="nav-button" type="button" onClick={() => onOpen('tasks')}>
+          Tugas <span>{activeCount}</span>
+        </button>
+        <button className="nav-button" type="button" onClick={() => onOpen('schedule')}>Jadwal</button>
+        <button className="nav-button" type="button" onClick={() => onOpen('evaluation')}>Evaluasi</button>
+        <button className="nav-button" type="button" onClick={() => onOpen('data')}>
+          Data {approvalCount ? <span>{approvalCount} perlu keputusan</span> : null}
+        </button>
+      </nav>
     </header>
   );
 }

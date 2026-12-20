@@ -4,8 +4,9 @@ import Stats from './components/Stats.jsx';
 import OfficePanel from './components/OfficePanel.jsx';
 import EmployeePanel from './components/EmployeePanel.jsx';
 import TaskBoard from './components/TaskBoard.jsx';
-import SidePanels from './components/SidePanels.jsx';
+import { IntegrationPanel, SchedulePanel } from './components/SidePanels.jsx';
 import EvaluationPanel from './components/EvaluationPanel.jsx';
+import Modal from './components/Modal.jsx';
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, downloadJson, loadState, saveState } from './store.js';
 import { dispatchTaskToBackend } from './adapters/aiAdapter.js';
@@ -21,6 +22,7 @@ function employeeStatus(tasks, employeeId) {
 export default function App() {
   const [state, setState] = useState(loadState);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(employees[0].id);
+  const [activeModal, setActiveModal] = useState(null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
   const backendConnected = Boolean(import.meta.env.VITE_API_BASE_URL?.trim());
@@ -39,6 +41,8 @@ export default function App() {
     () => Object.fromEntries(employees.map((employee) => [employee.id, employeeStatus(state.tasks, employee.id)])),
     [state.tasks],
   );
+  const activeCount = state.tasks.filter((task) => ['menunggu', 'dikerjakan'].includes(task.status)).length;
+  const approvalCount = state.tasks.filter((task) => task.status === 'persetujuan').length;
 
   const updateTask = useCallback((taskId, changes) => {
     setState((current) => ({
@@ -48,6 +52,11 @@ export default function App() {
         : task),
     }));
   }, []);
+
+  function openEmployee(employeeId) {
+    setSelectedEmployeeId(employeeId);
+    setActiveModal('employee');
+  }
 
   async function createTask({ title, instruction, priority }) {
     const task = {
@@ -95,40 +104,71 @@ export default function App() {
     }
   }
 
+  const closeModal = () => setActiveModal(null);
+
   return (
-    <>
-      <Header backendConnected={backendConnected} onExport={exportData} onImport={importData} />
-      <main className="page">
-        <Stats employees={employees} tasks={state.tasks} metrics={state.metrics} />
-        <section className="workspace-grid">
-          <OfficePanel
-            employees={employees}
-            selectedEmployeeId={selectedEmployeeId}
-            statusByEmployee={statusByEmployee}
-            onSelect={setSelectedEmployeeId}
-          />
-          <EmployeePanel
-            employee={selectedEmployee}
-            status={statusByEmployee[selectedEmployee.id]}
-            taskCount={state.tasks.filter((task) => task.employeeId === selectedEmployee.id).length}
-            onCreateTask={createTask}
-          />
-        </section>
-        <section className="lower-grid">
-          <TaskBoard
-            tasks={state.tasks}
-            employees={employees}
-            onStatusChange={(taskId, status) => updateTask(taskId, { status })}
-            onApprove={(taskId) => { updateTask(taskId, { status: 'selesai', result: 'Disetujui dari dashboard.' }); showToast('Tugas disetujui dan ditandai selesai.'); }}
-            onReject={(taskId) => { updateTask(taskId, { status: 'menunggu', result: 'Revisi diminta dari dashboard.' }); showToast('Tugas dikembalikan untuk revisi.'); }}
-            onDelete={(taskId) => {
-              if (confirm('Hapus tugas ini dari dashboard?')) {
-                setState((current) => ({ ...current, tasks: current.tasks.filter((task) => task.id !== taskId) }));
-              }
-            }}
-          />
-          <SidePanels schedule={schedule} integrations={integrations} />
-        </section>
+    <div className="app-shell">
+      <Header activeCount={activeCount} approvalCount={approvalCount} onOpen={setActiveModal} />
+      <main className="office-page">
+        <OfficePanel
+          employees={employees}
+          selectedEmployeeId={selectedEmployeeId}
+          statusByEmployee={statusByEmployee}
+          onSelect={openEmployee}
+        />
+      </main>
+
+      <Modal
+        open={activeModal === 'employee'}
+        title={selectedEmployee.name}
+        description={`${selectedEmployee.role} · ${selectedEmployee.division}`}
+        onClose={closeModal}
+      >
+        <EmployeePanel
+          employee={selectedEmployee}
+          status={statusByEmployee[selectedEmployee.id]}
+          tasks={state.tasks.filter((task) => task.employeeId === selectedEmployee.id)}
+          onCreateTask={createTask}
+        />
+      </Modal>
+
+      <Modal
+        open={activeModal === 'tasks'}
+        title="Tugas"
+        description="Antrean produksi dan keputusan persetujuan."
+        onClose={closeModal}
+        wide
+      >
+        <TaskBoard
+          tasks={state.tasks}
+          employees={employees}
+          onStatusChange={(taskId, status) => updateTask(taskId, { status })}
+          onApprove={(taskId) => { updateTask(taskId, { status: 'selesai', result: 'Disetujui dari dashboard.' }); showToast('Tugas disetujui dan ditandai selesai.'); }}
+          onReject={(taskId) => { updateTask(taskId, { status: 'menunggu', result: 'Revisi diminta dari dashboard.' }); showToast('Tugas dikembalikan untuk revisi.'); }}
+          onDelete={(taskId) => {
+            if (confirm('Hapus tugas ini dari dashboard?')) {
+              setState((current) => ({ ...current, tasks: current.tasks.filter((task) => task.id !== taskId) }));
+            }
+          }}
+        />
+      </Modal>
+
+      <Modal
+        open={activeModal === 'schedule'}
+        title="Jadwal posting"
+        description="Enam slot tayang Tahukah Pikiran setiap hari."
+        onClose={closeModal}
+      >
+        <SchedulePanel schedule={schedule} />
+      </Modal>
+
+      <Modal
+        open={activeModal === 'evaluation'}
+        title="Evaluasi"
+        description="Catatan manual sampai API platform terhubung melalui backend."
+        onClose={closeModal}
+        wide
+      >
         <EvaluationPanel
           metrics={state.metrics}
           onCreateMetric={(metric) => {
@@ -144,8 +184,38 @@ export default function App() {
             }
           }}
         />
-      </main>
+      </Modal>
+
+      <Modal
+        open={activeModal === 'data'}
+        title="Data"
+        description={backendConnected ? 'Backend terhubung melalui konfigurasi.' : 'Mode lokal. Data tersimpan di browser ini.'}
+        onClose={closeModal}
+        wide
+      >
+        <div className="accordion-stack">
+          <details className="accordion" open>
+            <summary>Ringkasan</summary>
+            <div className="accordion-body">
+              <Stats employees={employees} tasks={state.tasks} metrics={state.metrics} />
+            </div>
+          </details>
+          <details className="accordion">
+            <summary>Export dan import</summary>
+            <div className="accordion-body data-actions">
+              <button className="button" type="button" onClick={exportData}>Export JSON</button>
+              <label className="button file-button">
+                Import JSON
+                <input type="file" accept="application/json" hidden onChange={importData} />
+              </label>
+              <p>Import mengganti tugas dan metrik yang ada di browser ini.</p>
+            </div>
+          </details>
+          <IntegrationPanel integrations={integrations} />
+        </div>
+      </Modal>
+
       <div className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">{toast}</div>
-    </>
+    </div>
   );
 }

@@ -1,5 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { createOffice } from '../three/officeScene.js';
+import { STATUS } from '../constants.js';
+
+const SHORT_ROLE = {
+  'riset-naskah': 'Riset & Naskah',
+  animator: 'Animator',
+  qc: 'QC',
+  scheduler: 'Scheduler',
+  monitor: 'Monitor',
+  analis: 'Analis',
+  'long-form': 'Long-Form',
+};
 
 export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, onSelect }) {
   const officeRef = useRef(null);
@@ -17,25 +28,29 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
   useEffect(() => { officeApiRef.current?.setStatuses(statusByEmployee); }, [statusByEmployee]);
 
   return (
-    <article className="card office-card">
-      <div className="card-heading">
-        <div><h2>Kantor divisi Tahukah Pikiran</h2></div>
-        <p className="hint">Employee berjalan antar-ruang dan beraktivitas sesuai divisinya. Klik employee atau ruangannya untuk memilih.</p>
+    <section className="office-stage" aria-label="Kantor Tahukah Pikiran">
+      <div ref={officeRef} className="office" aria-label="Tujuh ruangan divisi dalam satu baris, menghadap ke depan, dengan employee yang berjalan dan beraktivitas" />
+      <p className="office-hint">Geser untuk melihat ruangan. Klik employee untuk memberi tugas.</p>
+      <div className="employee-dock" aria-label="Pilih employee">
+        {employees.map((employee) => {
+          const status = statusByEmployee[employee.id] ?? 'siap';
+          return (
+            <button
+              type="button"
+              key={employee.id}
+              className={`employee-chip ${employee.id === selectedEmployeeId ? 'active' : ''}`}
+              style={{ '--employee': employee.color, '--accent': employee.accent }}
+              onClick={() => onSelect(employee.id)}
+            >
+              <span className="employee-initial" aria-hidden="true">{employee.name.slice(0, 1)}</span>
+              <span className="employee-chip-text">
+                <strong>{employee.name}</strong>
+                <small>{status === 'siap' ? SHORT_ROLE[employee.id] : STATUS[status]}</small>
+              </span>
+            </button>
+          );
+        })}
       </div>
-      <div ref={officeRef} className="office" aria-label="Kantor 3D dengan ruangan divisi dan employee yang berjalan serta beraktivitas" />
-      <div className="employee-chips">
-        {employees.map((employee) => (
-          <button
-            type="button"
-            key={employee.id}
-            className={`employee-chip ${employee.id === selectedEmployeeId ? 'active' : ''}`}
-            onClick={() => onSelect(employee.id)}
-          >
-            <strong>{employee.name}</strong>
-            <span>{employee.division}</span>
-          </button>
-        ))}
-      </div>
-    </article>
+    </section>
   );
 }

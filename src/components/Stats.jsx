@@ -3,19 +3,17 @@ export default function Stats({ employees, tasks, metrics }) {
   for (const task of tasks) counts[task.status] = (counts[task.status] ?? 0) + 1;
   const totalViews = metrics.reduce((sum, metric) => sum + Number(metric.views || 0), 0);
   const items = [
-    ['Employee aktif', employees.length, '7 peran channel'],
-    ['Tugas berjalan', counts.dikerjakan + counts.menunggu, `${counts.menunggu} menunggu`],
-    ['Butuh persetujuan', counts.persetujuan, 'Keputusanmu diperlukan'],
-    ['Selesai', counts.selesai, `${counts.gagal} gagal`],
-    ['Views tercatat', totalViews.toLocaleString('id-ID'), `${metrics.length} catatan metrik`],
+    ['Employee', employees.length],
+    ['Tugas berjalan', counts.dikerjakan + counts.menunggu],
+    ['Perlu keputusan', counts.persetujuan],
+    ['Selesai', counts.selesai],
+    ['Views tercatat', totalViews.toLocaleString('id-ID')],
   ];
   return (
-    <section className="stats" aria-label="Ringkasan dashboard">
-      {items.map(([label, value, note]) => (
-        <article className="stat-card" key={label}>
-          <span>{label}</span><strong>{value}</strong><small>{note}</small>
-        </article>
+    <dl className="stats" aria-label="Ringkasan dashboard">
+      {items.map(([label, value]) => (
+        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
       ))}
-    </section>
+    </dl>
   );
 }

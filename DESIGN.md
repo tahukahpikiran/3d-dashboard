@@ -2,40 +2,49 @@
 
 ## Direction
 
-Ruang produksi sebagai call sheet editorial: permukaan kertas hangat, tinta
-hijau-studio, aksen amber, garis ledger, dan diorama kantor 3D sebagai peta
-kerja. Kantornya terbagi menjadi ruangan tiap divisi dengan koridor, ruang
-rapat, dan pantry; employee berjalan antar-ruang dan beraktivitas sesuai
-perannya. Bukan dashboard SaaS generik.
+Kantor produksi satu baris. Tujuh ruangan divisi berjajar dan menghadap ke
+depan, dengan koridor, meja rapat, lounge, dan pantry di area depan. Kantor
+mengisi layar sejak halaman dibuka. Tugas, jadwal, evaluasi, dan data dibuka
+lewat modal. Rincian di dalam modal memakai accordion.
 
 ## Typography
 
-- Display: Bricolage Grotesque
-- Body/UI: Public Sans
+- Display: Fraunces
+- Body/UI: Instrument Sans
 - Angka memakai tabular numerals bila tersedia.
 
 ## Color
 
-- Paper: `#f3ecdc`
-- Paper strong: `#fbf7ec`
-- Ink: `#17201d`
-- Studio: `#12332f`
-- Teal: `#0f665e`
-- Amber: `#d98a16`
+- Paper: `#f3ead9`
+- Paper strong: `#fff8ea`
+- Ink: `#211d19`
+- Rust: `#9a3f2c`
+- Ochre: `#d9a441`
+- Olive: `#6f7d3a`
+- Blue: `#365f7d`
 
 Semua warna UI dideklarasikan sebagai token di `src/styles.css`.
 
 ## Rules
 
+- Kantor menjadi tampilan utama, bukan panel di tengah halaman panjang.
+- Satu baris ruangan menghadap ke depan agar employee mudah dipindai.
+- Modal untuk pekerjaan yang butuh fokus. Accordion untuk rincian.
 - Tanpa emoji sebagai ikon.
 - Tanpa eyebrow atau label kapital berjarak lebar di atas heading.
 - Tanpa gradasi dekoratif, glassmorphism, blob background, atau kartu membulat
   di mana-mana.
-- Radius kecil dan konsisten; pemisahan memakai garis, ruang, dan hierarki.
+- Animasi ringan pada header, dock employee, modal, dan accordion.
 - Status dan integrasi yang belum terhubung ditulis apa adanya.
 - Fokus keyboard terlihat dan reduced motion dihormati.
 
 ## Design skills used
 
+- Taste Skill: https://github.com/Leonxlnx/taste-skill
+- Anti-Slop: https://github.com/miqdadbadjuber/anti-slop
 - Impeccable: https://github.com/pbakaus/impeccable
 - Hallmark: https://github.com/nutlope/hallmark
+- Humanizer: https://github.com/blader/humanizer
+- Stop Slop: https://github.com/hardikpandya/stop-slop
+- No AI Slop: https://github.com/petergyang/no-ai-slop
+- Avoid AI Writing: https://github.com/conorbronsdon/avoid-ai-writing

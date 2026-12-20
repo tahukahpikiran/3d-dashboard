@@ -1,9 +1,10 @@
 # Tahukah Pikiran — 3D Employee Dashboard
 
 MVP dashboard kantor 3D untuk monitoring dan evaluasi channel Tahukah Pikiran, dibangun dengan React, Vite, dan Three.js.
-Setiap employee mewakili satu peran kerja, mempunyai ruangan divisi sendiri,
-berjalan di koridor kantor, dan beraktivitas di meja, papan divisi, rak arsip,
-ruang rapat, atau pantry. Employee dapat menerima tugas melalui dashboard.
+Setiap employee mewakili satu peran kerja. Tujuh ruangan divisi berjajar dalam
+satu baris dan menghadap ke depan. Employee berjalan di koridor dan
+beraktivitas di meja, papan divisi, rak arsip, meja rapat, atau pantry.
+Klik employee untuk membuka modal tugas.
 
 ## Employee
 
@@ -42,12 +43,13 @@ npm run preview
 
 ## Fitur MVP
 
-- Kantor 3D dengan Three.js: tujuh ruangan divisi, koridor, ruang rapat,
-  pantry, employee yang berjalan dan beraktivitas, serta kontrol putar, zoom,
-  dan klik employee atau ruangannya.
-- Panel employee, tanggung jawab, template tugas, dan form instruksi.
-- Task board dengan status menunggu, dikerjakan, butuh persetujuan, selesai,
-  dan gagal.
+- Kantor 3D full-screen dengan Three.js: tujuh ruangan divisi dalam satu
+  baris menghadap ke depan, koridor, meja rapat, lounge, pantry, employee yang
+  berjalan dan beraktivitas, serta kontrol geser, putar, zoom, dan klik.
+- Modal employee berisi form tugas, tanggung jawab, dan riwayat tugas dalam
+  accordion.
+- Modal tugas mengelompokkan status menunggu, dikerjakan, butuh persetujuan,
+  selesai, dan gagal dalam accordion.
 - Tombol setujui/minta revisi untuk tugas yang menunggu persetujuan.
 - Jadwal posting harian Tahukah Pikiran dalam WIB.
 - Catatan metrik manual untuk evaluasi performa.
@@ -109,8 +111,9 @@ src/
 
 ## Design quality
 
-Redesign dashboard mengikuti skill Impeccable dan Hallmark. Arah visual,
-aturan anti-slop, dan konteks produk dicatat di `DESIGN.md` dan `PRODUCT.md`.
+Redesign dashboard memakai Taste Skill, Anti-Slop, Impeccable, Hallmark, dan
+skill penulisan anti-slop yang terpasang. Arah visual, aturan anti-slop, dan
+konteks produk dicatat di `DESIGN.md` dan `PRODUCT.md`.
 
 ## Live preview dengan GitHub Pages
 
