@@ -156,10 +156,11 @@ export function ChannelDataSummary({ channelData, loading, liveChannel, backendL
   );
 }
 
-export function UpcomingApiPosts({ channelData, youtubeQueue }) {
-  const bufferPosts = [...(channelData?.posts ?? [])]
-    .filter((post) => ['scheduled', 'draft'].includes(post.status) && post.platform !== 'youtube')
-    .map((post) => ({ ...post, queueLabel: post.status === 'draft' ? 'Draft Buffer' : 'Terjadwal · Buffer' }));
+export function queueByChannel(channelData, youtubeQueue) {
+  const bufferPosts = (platform) => [...(channelData?.posts ?? [])]
+    .filter((post) => ['scheduled', 'draft'].includes(post.status) && post.platform === platform)
+    .map((post) => ({ ...post, queueLabel: post.status === 'draft' ? 'Draft Buffer' : 'Terjadwal · Buffer' }))
+    .sort((a, b) => new Date(a.dueAt || 0) - new Date(b.dueAt || 0));
   const youtubePosts = (youtubeQueue?.scheduled ?? []).map((video) => ({
     id: video.id,
     source: 'youtube-studio',
@@ -169,16 +170,19 @@ export function UpcomingApiPosts({ channelData, youtubeQueue }) {
     url: video.url,
     dueAt: video.publishAt,
     queueLabel: 'Terjadwal · YouTube Studio',
-  }));
-  const posts = [...bufferPosts, ...youtubePosts]
-    .sort((a, b) => new Date(a.dueAt || 0) - new Date(b.dueAt || 0))
-    .slice(0, 30);
-  const drafts = youtubeQueue?.drafts ?? [];
+  })).sort((a, b) => new Date(a.dueAt || 0) - new Date(b.dueAt || 0));
+  return {
+    youtube: youtubePosts,
+    tiktok: bufferPosts('tiktok'),
+    facebook: bufferPosts('facebook'),
+    youtubeDrafts: youtubeQueue?.drafts ?? [],
+  };
+}
 
+export function ChannelQueueList({ platform, posts, drafts = [], emptyCopy }) {
   if (!posts.length && !drafts.length) {
-    return <p className="empty-copy">Belum ada antrean yang terbaca. Jadwal tetap di atas adalah jadwal baku channel.</p>;
+    return <p className="empty-copy">{emptyCopy}</p>;
   }
-
   return (
     <div className="channel-posts">
       {posts.map((post) => (
@@ -205,6 +209,9 @@ export function UpcomingApiPosts({ channelData, youtubeQueue }) {
             </div>
           ))}
         </>
+      ) : null}
+      {platform === 'youtube' && !posts.length && drafts.length ? (
+        <p className="empty-copy">Belum ada video YouTube yang terjadwal. Draft di atas belum dipasang jam tayangnya.</p>
       ) : null}
     </div>
   );

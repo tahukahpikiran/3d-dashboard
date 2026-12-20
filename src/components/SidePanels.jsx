@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Cable, ChevronDown, Plug } from 'lucide-react';
-import { PlatformIcon, UpcomingApiPosts, formatWib, integrationStatus } from './ChannelDataPanel.jsx';
+import { ChannelQueueList, PlatformIcon, formatWib, integrationStatus, queueByChannel } from './ChannelDataPanel.jsx';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
 import { connectTikTok, connectYouTube, fetchLiveChannel, fetchYouTubeQueue } from '../adapters/liveChannel.js';
 
@@ -23,6 +23,7 @@ export function SchedulePanel({ schedule, channelData, backendConfig }) {
   const [youtubeQueue, setYoutubeQueue] = useState(null);
   const [queueMessage, setQueueMessage] = useState('');
   const loggedIn = backendReady(backendConfig);
+  const [queueTab, setQueueTab] = useState(() => (loggedIn ? 'youtube' : 'tiktok'));
   useEffect(() => {
     const timer = setInterval(() => setNextIndex(nextScheduleIndex(schedule)), 60_000);
     return () => clearInterval(timer);
@@ -40,6 +41,22 @@ export function SchedulePanel({ schedule, channelData, backendConfig }) {
     ['Video utama', schedule.slice(0, 3)],
     ['Part 2', schedule.slice(3)],
   ];
+  const queues = queueByChannel(channelData, youtubeQueue);
+  const queueTabs = [
+    { id: 'youtube', label: 'YouTube', count: queues.youtube.length },
+    { id: 'tiktok', label: 'TikTok', count: queues.tiktok.length },
+    { id: 'facebook', label: 'Facebook', count: queues.facebook.length },
+  ];
+  const onQueueTabKeyDown = (event) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const current = queueTabs.findIndex((tab) => tab.id === queueTab);
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? queueTabs.length - 1
+        : (current + (event.key === 'ArrowRight' ? 1 : -1) + queueTabs.length) % queueTabs.length;
+    setQueueTab(queueTabs[next].id);
+    event.currentTarget.parentElement?.children[next]?.focus();
+  };
   return (
     <div className="accordion-stack">
       {groups.map(([label, items], groupIndex) => (
@@ -61,12 +78,67 @@ export function SchedulePanel({ schedule, channelData, backendConfig }) {
       ))}
       <details className="accordion" open>
         <summary>Antrean dari API</summary>
-        <div className="accordion-body">
-          <p className="panel-note">Antrean TikTok dan Facebook dibaca dari Buffer (sinkronisasi 4 jam, metrik bisa terlambat sampai sekitar 24 jam). Antrean YouTube dibaca langsung dari YouTube Studio lewat OAuth dan hanya tampil setelah login; tanpa login, publik tidak melihatnya.</p>
-          {!loggedIn ? <p className="panel-note" role="status">Login di menu Data untuk melihat antrean terjadwal YouTube Studio. Antrean Buffer tetap tampil di bawah.</p> : null}
-          {loggedIn && youtubeQueue && !youtubeQueue.connected ? <p className="panel-note" role="status">{youtubeQueue.message || 'YouTube belum terhubung. Hubungkan lewat menu Data.'}</p> : null}
-          {queueMessage ? <p className="panel-note" role="status">{queueMessage}</p> : null}
-          <UpcomingApiPosts channelData={channelData} youtubeQueue={youtubeQueue} />
+        <div className="accordion-body queue-tabs">
+          <div className="tab-list queue-tab-list" role="tablist" aria-label="Antrean per channel">
+            {queueTabs.map(({ id, label, count }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`queue-tab-${id}`}
+                aria-selected={queueTab === id}
+                aria-controls={`queue-panel-${id}`}
+                tabIndex={queueTab === id ? 0 : -1}
+                className={`tab-button queue-tab-button ${queueTab === id ? 'active' : ''}`}
+                onClick={() => setQueueTab(id)}
+                onKeyDown={onQueueTabKeyDown}
+              >
+                <PlatformIcon platform={id} />
+                <span className="queue-tab-label">{label}</span>
+                <span className="queue-count-badge" aria-label={`${count} antrean`}>{count}</span>
+              </button>
+            ))}
+          </div>
+
+          {queueTab === 'youtube' ? (
+            <div className="tab-panel" role="tabpanel" id="queue-panel-youtube" aria-labelledby="queue-tab-youtube">
+              <p className="panel-note">Dibaca langsung dari YouTube Studio lewat OAuth, hanya tampil setelah login. Publik tidak melihat antrean ini.</p>
+              {!loggedIn ? <p className="panel-note" role="status">Belum login. Login di menu Data untuk melihat antrean terjadwal YouTube Studio.</p> : null}
+              {loggedIn && !youtubeQueue && !queueMessage ? <p className="panel-note" role="status">Memuat antrean YouTube Studio…</p> : null}
+              {loggedIn && youtubeQueue && !youtubeQueue.connected ? <p className="panel-note" role="status">{youtubeQueue.message || 'YouTube belum terhubung. Hubungkan lewat menu Data.'}</p> : null}
+              {queueMessage ? <p className="panel-note" role="status">{queueMessage}</p> : null}
+              {loggedIn && youtubeQueue?.connected ? (
+                <ChannelQueueList
+                  platform="youtube"
+                  posts={queues.youtube}
+                  drafts={queues.youtubeDrafts}
+                  emptyCopy="Belum ada antrean YouTube yang terbaca. Jadwal tetap di atas adalah jadwal baku channel."
+                />
+              ) : null}
+            </div>
+          ) : null}
+
+          {queueTab === 'tiktok' ? (
+            <div className="tab-panel" role="tabpanel" id="queue-panel-tiktok" aria-labelledby="queue-tab-tiktok">
+              <p className="panel-note">Dibaca dari Buffer, sinkronisasi 4 jam sekali. Posting yang baru dijadwalkan bisa belum muncul sampai sinkronisasi berikutnya, dan metrik bisa terlambat sampai sekitar 24 jam.</p>
+              <ChannelQueueList
+                platform="tiktok"
+                posts={queues.tiktok}
+                emptyCopy="Belum ada antrean TikTok yang terbaca dari Buffer. Jadwal tetap di atas adalah jadwal baku channel."
+              />
+            </div>
+          ) : null}
+
+          {queueTab === 'facebook' ? (
+            <div className="tab-panel" role="tabpanel" id="queue-panel-facebook" aria-labelledby="queue-tab-facebook">
+              <p className="panel-note">Dibaca dari Buffer, sinkronisasi 4 jam sekali. Posting yang baru dijadwalkan bisa belum muncul sampai sinkronisasi berikutnya, dan metrik bisa terlambat sampai sekitar 24 jam.</p>
+              <ChannelQueueList
+                platform="facebook"
+                posts={queues.facebook}
+                emptyCopy="Belum ada antrean Facebook yang terbaca dari Buffer. Jadwal tetap di atas adalah jadwal baku channel."
+              />
+            </div>
+          ) : null}
         </div>
       </details>
       <p className="panel-note">Semua jam memakai WIB. Video final tetap perlu persetujuanmu sebelum dijadwalkan.</p>
