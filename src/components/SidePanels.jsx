@@ -72,3 +72,41 @@ export function IntegrationPanel({ integrations, channelData }) {
     </details>
   );
 }
+
+export function BackendSettings({ config, onSave }) {
+  const [url, setUrl] = useState(config?.url || '');
+  const [passphrase, setPassphrase] = useState(config?.passphrase || '');
+  const [message, setMessage] = useState('');
+  async function save(event) {
+    event.preventDefault();
+    const next = { url: url.trim(), passphrase: passphrase.trim() };
+    try {
+      const response = await fetch(`${next.url.replace(/\/$/, '')}/tasks`, {
+        headers: { Authorization: `Bearer ${next.passphrase}` },
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      onSave(next);
+      setMessage('Backend terhubung. Tugas sekarang terkirim langsung ke Kuro.');
+    } catch {
+      setMessage('Belum terhubung. Periksa URL Worker dan kata sandinya.');
+    }
+  }
+  return (
+    <details className="accordion">
+      <summary>Backend realtime (Cloudflare)</summary>
+      <div className="accordion-body">
+        <p className="panel-note">Isi setelah Worker Cloudflare selesai dibuat. Tanpa ini, tugas dikirim lewat GitHub Issue.</p>
+        <form className="task-form" onSubmit={save}>
+          <label>URL Worker
+            <input placeholder="https://tahukah-pikiran-tasks.xxx.workers.dev" value={url} onChange={(e) => setUrl(e.target.value)} />
+          </label>
+          <label>Kata sandi dashboard
+            <input type="password" autoComplete="off" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+          </label>
+          <button className="button primary wide" type="submit">Simpan dan uji</button>
+          {message ? <p className="panel-note" role="status">{message}</p> : null}
+        </form>
+      </div>
+    </details>
+  );
+}

@@ -1,0 +1,7 @@
+name = "tahukah-pikiran-tasks"
+main = "cloudflare-worker.js"
+compatibility_date = "2026-12-20"
+
+[[kv_namespaces]]
+binding = "TASKS_KV"
+id = "GANTI_DENGAN_ID_KV_NAMESPACE"

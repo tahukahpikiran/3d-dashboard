@@ -4,14 +4,14 @@ import Stats from './components/Stats.jsx';
 import OfficePanel from './components/OfficePanel.jsx';
 import EmployeePanel from './components/EmployeePanel.jsx';
 import TaskBoard from './components/TaskBoard.jsx';
-import { IntegrationPanel, SchedulePanel } from './components/SidePanels.jsx';
+import { BackendSettings, IntegrationPanel, SchedulePanel } from './components/SidePanels.jsx';
 import EvaluationPanel from './components/EvaluationPanel.jsx';
 import Modal from './components/Modal.jsx';
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, downloadJson, loadState, saveState } from './store.js';
 import { dispatchTaskToBackend } from './adapters/aiAdapter.js';
 import { fetchChannelData } from './adapters/channelData.js';
-import { buildIssueUrl, fetchRemoteTasks } from './adapters/taskBridge.js';
+import { backendReady, buildIssueUrl, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
 function employeeStatus(tasks, employeeId) {
   const statuses = tasks.filter((task) => task.employeeId === employeeId).map((task) => task.status);
@@ -29,6 +29,7 @@ export default function App() {
   const [channelData, setChannelData] = useState(null);
   const [channelDataLoading, setChannelDataLoading] = useState(true);
   const [remoteTasks, setRemoteTasks] = useState([]);
+  const [backendConfig, setBackendConfig] = useState(loadBackendConfig);
   const [motionEnabled, setMotionEnabled] = useState(() => {
     try { return localStorage.getItem('tahukah-office-motion') !== 'off'; } catch { return true; }
   });
@@ -52,7 +53,20 @@ export default function App() {
   }, []);
 
   useEffect(() => { loadChannelData(); }, [loadChannelData]);
-  useEffect(() => { fetchRemoteTasks().then(setRemoteTasks).catch(() => setRemoteTasks([])); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    async function refresh() {
+      try {
+        const tasks = backendReady(backendConfig)
+          ? await fetchBackendTasks(backendConfig)
+          : await fetchRemoteTasks();
+        if (!cancelled) setRemoteTasks(tasks);
+      } catch { /* backend belum siap, pertahankan data terakhir */ }
+    }
+    refresh();
+    const timer = setInterval(refresh, backendReady(backendConfig) ? 5000 : 60000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [backendConfig]);
   const allTasks = useMemo(() => {
     const remoteIds = new Set(remoteTasks.map((task) => task.id));
     return [...remoteTasks.map((task) => ({ ...task, source: 'kuro' })),
@@ -101,8 +115,18 @@ export default function App() {
       updatedAt: new Date().toISOString(),
     };
     setState((current) => ({ ...current, tasks: [...current.tasks, task] }));
-    window.open(buildIssueUrl(task, selectedEmployee), '_blank', 'noopener');
-    showToast(`Tugas untuk ${selectedEmployee.name} dibuka di GitHub. Tekan Submit agar Kuro menerimanya.`);
+    if (backendReady(backendConfig)) {
+      try {
+        await postBackendTask(backendConfig, task);
+        showToast(`Tugas terkirim ke Kuro untuk ${selectedEmployee.name}.`);
+      } catch {
+        window.open(buildIssueUrl(task, selectedEmployee), '_blank', 'noopener');
+        showToast('Backend tidak terjangkau. Tugas dibuka di GitHub, tekan Submit.');
+      }
+    } else {
+      window.open(buildIssueUrl(task, selectedEmployee), '_blank', 'noopener');
+      showToast(`Tugas untuk ${selectedEmployee.name} dibuka di GitHub. Tekan Submit agar Kuro menerimanya.`);
+    }
 
     try {
       const dispatch = await dispatchTaskToBackend(task);
@@ -248,6 +272,7 @@ export default function App() {
               <p>Import mengganti tugas dan metrik yang ada di browser ini.</p>
             </div>
           </details>
+          <BackendSettings config={backendConfig} onSave={(config) => { saveBackendConfig(config); setBackendConfig(config); }} />
           <IntegrationPanel integrations={integrations} channelData={channelData} />
         </div>
       </Modal>

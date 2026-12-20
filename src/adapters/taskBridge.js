@@ -26,3 +26,29 @@ export function buildIssueUrl(task, employee) {
   const params = new URLSearchParams({ title, body });
   return `https://github.com/${REPO}/issues/new?${params.toString()}`;
 }
+
+const CONFIG_KEY = 'tahukah-task-backend';
+export function loadBackendConfig() {
+  try { return JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}; } catch { return {}; }
+}
+export function saveBackendConfig(config) {
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+}
+export function backendReady(config) {
+  return Boolean(config?.url?.trim() && config?.passphrase?.trim());
+}
+async function backendFetch(config, path, options = {}) {
+  const response = await fetch(`${config.url.replace(/\/$/, '')}${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.passphrase}`, ...(options.headers || {}) },
+  });
+  if (!response.ok) throw new Error(`Backend menolak (${response.status})`);
+  return response.json();
+}
+export async function fetchBackendTasks(config) {
+  const data = await backendFetch(config, '/tasks');
+  return Array.isArray(data.tasks) ? data.tasks : [];
+}
+export async function postBackendTask(config, task) {
+  return backendFetch(config, '/tasks', { method: 'POST', body: JSON.stringify(task) });
+}
