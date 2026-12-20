@@ -55,7 +55,6 @@ npm run preview
 - Data channel API dari `public/channel-data.json` hasil sinkronisasi server.
 - Catatan metrik manual untuk evaluasi performa dan pembanding.
 - Data tersimpan di `localStorage` browser.
-- Export dan import data sebagai JSON.
 - Adapter backend modular di `src/adapters/aiAdapter.js`.
 - Script sinkronisasi Buffer, YouTube, TikTok, dan Facebook di `scripts/fetch-channel-data.mjs`.
 
@@ -158,7 +157,7 @@ src/
     officeScene.js     # Ruangan divisi, karakter, dan animasi aktivitas
   App.jsx              # State dan susunan dashboard
   main.jsx             # Entry React
-  store.js             # localStorage serta export JSON
+  store.js             # localStorage
   styles.css           # Tampilan dashboard
 ```
 

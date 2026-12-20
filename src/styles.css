@@ -317,7 +317,6 @@ p { margin-top: 0; }
 .button.approve { background: var(--approve-bg); border-color: var(--approve-line); color: var(--approve-ink); }
 .button.reject { background: var(--reject-bg); border-color: var(--reject-line); color: var(--reject-ink); }
 .button.wide { width: 100%; }
-.file-button { cursor: pointer; }
 
 .employee-panel { display: grid; gap: 0.7rem; }
 .employee-hero {
@@ -493,8 +492,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--rust); outline: 
 .stats > div:last-child { border-right: 0; }
 .stats dt { color: var(--ink-soft); font-size: 0.82rem; font-weight: 700; }
 .stats dd { margin: 0.18rem 0 0; font-family: var(--font-display); font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.data-actions { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
-.data-actions p { flex-basis: 100%; margin: 0.2rem 0 0; color: var(--ink-soft); font-size: 0.9rem; }
 
 .toast {
   position: fixed;
@@ -662,5 +659,6 @@ button svg, .tab-button svg, .nav-button svg, .metric-label svg,
   .office-hint-short { display: inline; }
 }
 a.button { text-decoration: none; }
-.accordion-body > h3 { margin: 0.6rem 0 0; }
+.accordion-body > h3, .data-panel-body > h3 { margin: 0.6rem 0 0; }
+.data-panel-body { display: grid; gap: 0.7rem; }
 .accordion-body > .button.wide { margin-top: 0.55rem; }

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
-import Stats from './components/Stats.jsx';
 import OfficePanel from './components/OfficePanel.jsx';
 import EmployeePanel from './components/EmployeePanel.jsx';
 import TaskBoard from './components/TaskBoard.jsx';
-import { BackendSettings, IntegrationPanel, SchedulePanel } from './components/SidePanels.jsx';
+import { DataPanel, SchedulePanel } from './components/SidePanels.jsx';
 import EvaluationPanel from './components/EvaluationPanel.jsx';
 import Modal from './components/Modal.jsx';
 import { employees, integrations, schedule } from './data/employees.js';
-import { createId, downloadJson, loadState, saveState } from './store.js';
+import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
 import { fetchLiveChannel, mergeLiveChannelData } from './adapters/liveChannel.js';
 import { backendReady, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
@@ -159,27 +158,6 @@ export default function App() {
     }
   }
 
-  function exportData() {
-    downloadJson('tahukah-pikiran-dashboard-data.json', {
-      exportedAt: new Date().toISOString(),
-      ...state,
-    });
-  }
-
-  async function importData(event) {
-    const [file] = event.target.files;
-    if (!file) return;
-    try {
-      const imported = JSON.parse(await file.text());
-      if (!Array.isArray(imported.tasks) || !Array.isArray(imported.metrics)) throw new Error('Format tidak valid');
-      setState({ tasks: imported.tasks, metrics: imported.metrics });
-      showToast('Data dashboard berhasil diimpor.');
-    } catch {
-      showToast('File JSON tidak valid untuk dashboard ini.');
-    } finally {
-      event.target.value = '';
-    }
-  }
 
   const closeModal = () => setActiveModal(null);
 
@@ -278,27 +256,15 @@ export default function App() {
         onClose={closeModal}
         wide
       >
-        <div className="accordion-stack">
-          <details className="accordion" open>
-            <summary>Ringkasan</summary>
-            <div className="accordion-body">
-              <Stats employees={employees} tasks={state.tasks} metrics={state.metrics} channelData={channelData} />
-            </div>
-          </details>
-          <details className="accordion">
-            <summary>Export dan import</summary>
-            <div className="accordion-body data-actions">
-              <button className="button" type="button" onClick={exportData}>Export JSON</button>
-              <label className="button file-button">
-                Import JSON
-                <input type="file" accept="application/json" hidden onChange={importData} />
-              </label>
-              <p>Import mengganti tugas dan metrik yang ada di browser ini.</p>
-            </div>
-          </details>
-          <BackendSettings config={backendConfig} onSave={(config) => { saveBackendConfig(config); setBackendConfig(config); }} />
-          <IntegrationPanel integrations={integrations} channelData={channelData} />
-        </div>
+        <DataPanel
+          employees={employees}
+          tasks={state.tasks}
+          metrics={state.metrics}
+          channelData={channelData}
+          integrations={integrations}
+          backendConfig={backendConfig}
+          onSaveBackend={(config) => { saveBackendConfig(config); setBackendConfig(config); }}
+        />
       </Modal>
 
       <div className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">{toast}</div>

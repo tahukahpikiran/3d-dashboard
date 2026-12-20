@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { LayoutDashboard, Plug, Server } from 'lucide-react';
+import Stats from './Stats.jsx';
 import { UpcomingApiPosts, integrationStatus } from './ChannelDataPanel.jsx';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
 import { connectTikTok, fetchLiveChannel } from '../adapters/liveChannel.js';
@@ -59,11 +61,9 @@ export function SchedulePanel({ schedule, channelData }) {
   );
 }
 
-export function IntegrationPanel({ integrations, channelData }) {
+function IntegrationPanel({ integrations, channelData }) {
   return (
-    <details className="accordion">
-      <summary>Sumber data dan integrasi</summary>
-      <div className="accordion-body integration-list">
+      <div className="integration-list">
         {integrations.map((item) => (
           <div className="integration" key={item.id}>
             <div><strong>{item.name}</strong><p>{item.note}</p></div>
@@ -71,11 +71,10 @@ export function IntegrationPanel({ integrations, channelData }) {
           </div>
         ))}
       </div>
-    </details>
   );
 }
 
-export function BackendSettings({ config, onSave }) {
+function BackendSettings({ config, onSave }) {
   const [url, setUrl] = useState(config?.url || '');
   const [passphrase, setPassphrase] = useState('');
   const [message, setMessage] = useState('');
@@ -128,9 +127,7 @@ export function BackendSettings({ config, onSave }) {
     setMessage(all ? 'Keluar dari semua perangkat. Login lagi untuk memakai backend.' : 'Sudah keluar. Login lagi untuk memakai backend.');
   }
   return (
-    <details className="accordion">
-      <summary>Backend realtime (Cloudflare)</summary>
-      <div className="accordion-body">
+      <div className="data-panel-body">
         {loggedIn ? (
           <>
             <p className="panel-note" role="status">
@@ -179,6 +176,34 @@ export function BackendSettings({ config, onSave }) {
         )}
         {message ? <p className="panel-note" role="status">{message}</p> : null}
       </div>
-    </details>
+  );
+}
+
+export function DataPanel({ employees, tasks, metrics, channelData, integrations, backendConfig, onSaveBackend }) {
+  const [tab, setTab] = useState('backend');
+  const tabs = [
+    { id: 'backend', label: 'Backend realtime', Icon: Server },
+    { id: 'summary', label: 'Ringkasan', Icon: LayoutDashboard },
+    { id: 'integrations', label: 'Integrasi', Icon: Plug },
+  ];
+  return (
+    <div className="tabs">
+      <div className="tab-list" role="tablist" aria-label="Data">
+        {tabs.map(({ id, label, Icon }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`tab-button ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
+            <Icon aria-hidden="true" />{label}
+          </button>
+        ))}
+      </div>
+      {tab === 'backend' ? <div className="tab-panel" role="tabpanel">
+        <BackendSettings config={backendConfig} onSave={onSaveBackend} />
+      </div> : null}
+      {tab === 'summary' ? <div className="tab-panel" role="tabpanel">
+        <Stats employees={employees} tasks={tasks} metrics={metrics} channelData={channelData} />
+      </div> : null}
+      {tab === 'integrations' ? <div className="tab-panel" role="tabpanel">
+        <IntegrationPanel integrations={integrations} channelData={channelData} />
+      </div> : null}
+    </div>
   );
 }
