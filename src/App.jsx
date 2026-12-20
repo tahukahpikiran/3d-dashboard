@@ -111,7 +111,6 @@ export default function App() {
   async function createTask({ title, instruction, priority }) {
     if (!backendReady(backendConfig)) {
       showToast('Login dulu di menu Data untuk memberi tugas.');
-      setActiveModal('data');
       return;
     }
     const task = {
