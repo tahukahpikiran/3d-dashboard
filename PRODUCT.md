@@ -1,0 +1,59 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Pemilik channel Tahukah Pikiran yang memantau produksi konten psikologi
+faceless dan memberi tugas tanpa membuka chat untuk pekerjaan rutin.
+
+## Product Purpose
+
+Dashboard menjadi ruang kontrol produksi: memilih employee berdasarkan peran,
+mengirim instruksi, memantau antrean dan persetujuan, melihat jadwal posting,
+serta mencatat metrik untuk evaluasi.
+
+## Positioning
+
+Kantor 3D bukan dekorasi generik; ia adalah peta kerja tujuh peran nyata dalam
+alur Tahukah Pikiran, dari riset sampai evaluasi dan long-form.
+
+## Operating Context
+
+Video utama dan Part 2 diterbitkan setiap hari di YouTube, TikTok, dan
+Facebook. Jadwal WIB: utama 12.30, 14.00, 15.00; Part 2 18.30, 19.30, 20.30.
+Video final harus disetujui sebelum dijadwalkan.
+
+## Capabilities and Constraints
+
+MVP menyimpan tugas dan metrik di localStorage, mendukung export/import JSON,
+dan menyediakan adapter backend. Integrasi API eksternal belum terhubung dan
+tidak boleh digambarkan sebagai live. API key tidak boleh berada di frontend.
+
+## Brand Commitments
+
+Nama channel Tahukah Pikiran. Bahasa antarmuka Bahasa Indonesia. Palet channel
+yang sudah dikenal adalah krem, teal, dan amber, tetapi tampilan tidak boleh
+terlihat seperti template SaaS generik.
+
+## Evidence on Hand
+
+Jadwal posting dan pembagian peran berasal dari alur produksi channel yang
+sudah berjalan. Tidak ada metrik live, testimoni, atau angka performa yang
+boleh dikarang.
+
+## Product Principles
+
+- Tugas dan keputusan persetujuan lebih penting daripada dekorasi.
+- Status harus jujur: lokal, menunggu, gagal, dan belum terhubung dibedakan.
+- Employee mewakili tanggung jawab nyata, bukan persona kosong.
+- Evaluasi hanya memakai data yang dicatat atau terhubung secara sah.
+
+## Accessibility & Inclusion
+
+Kontrol harus dapat dipakai dengan keyboard, fokus terlihat, teks terbaca,
+dan gerakan menghormati preferensi reduced motion.
