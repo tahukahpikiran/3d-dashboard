@@ -4,7 +4,9 @@
 
 Ruang produksi sebagai call sheet editorial: permukaan kertas hangat, tinta
 hijau-studio, aksen amber, garis ledger, dan diorama kantor 3D sebagai peta
-kerja. Bukan dashboard SaaS generik.
+kerja. Kantornya terbagi menjadi ruangan tiap divisi dengan koridor, ruang
+rapat, dan pantry; employee berjalan antar-ruang dan beraktivitas sesuai
+perannya. Bukan dashboard SaaS generik.
 
 ## Typography
 

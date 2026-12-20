@@ -21,7 +21,7 @@ export default function EmployeePanel({ employee, status, taskCount, onCreateTas
       <div className="employee-hero" style={{ '--employee': employee.color, '--accent': employee.accent }}>
         <div className="avatar" aria-hidden="true">{employee.name.slice(0, 1)}</div>
         <div>
-          <p className="employee-role">{employee.role}</p>
+          <p className="employee-role">{employee.division}</p>
           <h2>{employee.name}</h2>
           <span className={`status status-${status}`}>{status === 'siap' ? 'Siap menerima tugas' : STATUS[status]}</span>
         </div>

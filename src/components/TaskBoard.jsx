@@ -24,12 +24,12 @@ export default function TaskBoard({ tasks, employees, onStatusChange, onApprove,
           return (
             <article className={`task status-border-${task.status}`} key={task.id}>
               <div className="task-main">
+                <h3>{task.title}</h3>
                 <div className="task-meta">
                   <span className="employee-tag" style={{ '--employee': employee.color }}>{employee.name} · {employee.role}</span>
                   <span>Prioritas {PRIORITY[task.priority] ?? task.priority}</span>
                   <time>{new Date(task.createdAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
-                <h3>{task.title}</h3>
                 {task.instruction ? <p>{task.instruction}</p> : null}
                 {task.result ? <div className="task-result"><strong>Hasil/catatan:</strong> {task.result}</div> : null}
               </div>

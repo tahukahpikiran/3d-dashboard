@@ -61,6 +61,7 @@ body {
 }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
+button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacity: 0.58; }
 :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 h1, h2, h3 { font-family: var(--font-display); line-height: 1.05; overflow-wrap: break-word; text-wrap: balance; }
 h1 { margin: 0; font-size: clamp(1.55rem, 3vw, 2.35rem); font-weight: 800; letter-spacing: -0.035em; }
@@ -154,7 +155,7 @@ p { margin-top: 0; }
 .office-card { padding: 0; overflow: hidden; background: var(--studio-deep); border-color: var(--studio-deep); color: var(--paper-strong); }
 .office-card .card-heading { margin: 0; padding: 1rem 1.1rem; color: var(--paper-strong); }
 .office-card .hint { color: var(--office-hint); }
-.office { height: clamp(460px, 58vh, 660px); background: var(--studio-deep); }
+.office { height: clamp(500px, 60vh, 680px); background: var(--studio-deep); }
 .office canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .employee-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--roster-line); }
 .employee-chip {
@@ -172,7 +173,9 @@ p { margin-top: 0; }
 .employee-chip:last-child { border-right: 0; }
 .employee-chip:hover { background: var(--roster-hover); }
 .employee-chip.active { background: var(--amber); color: var(--ink); }
-.employee-chip .dot { display: none; }
+.employee-chip strong, .employee-chip span { display: block; }
+.employee-chip strong { font-size: 0.92rem; }
+.employee-chip span { margin-top: 0.16rem; opacity: 0.82; }
 
 .employee-panel { box-shadow: var(--shadow); }
 .employee-hero {
@@ -270,7 +273,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); outline: 
   .topbar-actions { flex-wrap: wrap; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-card { border-bottom: 1px solid var(--line); }
-  .office { height: 480px; }
+  .office { height: 460px; }
   .hint { display: none; }
   .employee-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .task { grid-template-columns: 1fr; }

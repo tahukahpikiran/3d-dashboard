@@ -19,10 +19,10 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
   return (
     <article className="card office-card">
       <div className="card-heading">
-        <div><h2>Meja kerja tim</h2></div>
-        <p className="hint">Seret untuk memutar. Scroll untuk zoom. Klik meja untuk memilih penanggung jawab.</p>
+        <div><h2>Kantor divisi Tahukah Pikiran</h2></div>
+        <p className="hint">Employee berjalan antar-ruang dan beraktivitas sesuai divisinya. Klik employee atau ruangannya untuk memilih.</p>
       </div>
-      <div ref={officeRef} className="office" aria-label="Kantor 3D employee Tahukah Pikiran" />
+      <div ref={officeRef} className="office" aria-label="Kantor 3D dengan ruangan divisi dan employee yang berjalan serta beraktivitas" />
       <div className="employee-chips">
         {employees.map((employee) => (
           <button
@@ -31,8 +31,8 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
             className={`employee-chip ${employee.id === selectedEmployeeId ? 'active' : ''}`}
             onClick={() => onSelect(employee.id)}
           >
-            <span className="dot" style={{ background: employee.color }} />
-            {employee.name} · {employee.role}
+            <strong>{employee.name}</strong>
+            <span>{employee.division}</span>
           </button>
         ))}
       </div>

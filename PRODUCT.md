@@ -20,7 +20,9 @@ serta mencatat metrik untuk evaluasi.
 ## Positioning
 
 Kantor 3D bukan dekorasi generik; ia adalah peta kerja tujuh peran nyata dalam
-alur Tahukah Pikiran, dari riset sampai evaluasi dan long-form.
+alur Tahukah Pikiran, dari riset sampai evaluasi dan long-form. Setiap peran
+mempunyai ruangan divisi sendiri dan terlihat berjalan serta beraktivitas di
+meja, papan divisi, rak arsip, ruang rapat, dan pantry.
 
 ## Operating Context
 

@@ -1,18 +1,19 @@
 # Tahukah Pikiran — 3D Employee Dashboard
 
 MVP dashboard kantor 3D untuk monitoring dan evaluasi channel Tahukah Pikiran, dibangun dengan React, Vite, dan Three.js.
-Setiap employee mewakili satu peran kerja dan dapat menerima tugas melalui
-dashboard.
+Setiap employee mewakili satu peran kerja, mempunyai ruangan divisi sendiri,
+berjalan di koridor kantor, dan beraktivitas di meja, papan divisi, rak arsip,
+ruang rapat, atau pantry. Employee dapat menerima tugas melalui dashboard.
 
 ## Employee
 
-- Rara — Riset & Naskah
-- Nino — Animator
-- Qila — QC Visual & Audio
-- Saka — Scheduler
-- Mona — Monitor Tayang
-- Arka — Analis Evaluasi
-- Laras — Producer Long-Form
+- Rara — Ruang Riset & Naskah
+- Nino — Studio Animasi
+- Qila — Ruang QC
+- Saka — Ruang Distribusi
+- Mona — Ruang Monitoring
+- Arka — Ruang Evaluasi
+- Laras — Studio Long-Form
 
 ## Stack
 
@@ -41,7 +42,9 @@ npm run preview
 
 ## Fitur MVP
 
-- Kantor 3D dengan Three.js: putar, zoom, dan klik employee.
+- Kantor 3D dengan Three.js: tujuh ruangan divisi, koridor, ruang rapat,
+  pantry, employee yang berjalan dan beraktivitas, serta kontrol putar, zoom,
+  dan klik employee atau ruangannya.
 - Panel employee, tanggung jawab, template tugas, dan form instruksi.
 - Task board dengan status menunggu, dikerjakan, butuh persetujuan, selesai,
   dan gagal.
@@ -80,9 +83,11 @@ src/
     aiAdapter.js       # Kontrak pengiriman tugas ke backend
   data/
     employees.js       # Employee, jadwal, dan daftar integrasi
+  components/          # Panel React dashboard
   three/
-    officeScene.js     # Kantor dan karakter 3D
-  main.js              # UI dashboard dan interaksi
+    officeScene.js     # Ruangan divisi, karakter, dan animasi aktivitas
+  App.jsx              # State dan susunan dashboard
+  main.jsx             # Entry React
   store.js             # localStorage serta export JSON
   styles.css           # Tampilan dashboard
 ```
