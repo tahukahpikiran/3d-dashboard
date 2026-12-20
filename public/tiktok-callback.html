@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Otorisasi TikTok — Tahukah Pikiran Dashboard</title>
+<style>
+  body { margin: 0; background: #f3ead9; color: #211d19; font-family: Georgia, serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; line-height: 1.65; }
+  h1 { font-size: 2rem; line-height: 1.15; }
+  code { display: block; padding: 1rem; background: #fff8ea; border: 1px solid #c9b896; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Otorisasi TikTok selesai</h1>
+  <p id="status">Membaca kode otorisasi…</p>
+  <code id="code" hidden></code>
+  <p>Salin kode di atas dan simpan di tempat aman. Jangan bagikan kode ini ke siapa pun.</p>
+</main>
+<script>
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code');
+  const error = params.get('error_description') || params.get('error');
+  const status = document.getElementById('status');
+  const box = document.getElementById('code');
+  if (code) {
+    status.textContent = 'Kode otorisasi diterima:';
+    box.textContent = code;
+    box.hidden = false;
+  } else {
+    status.textContent = error ? 'Otorisasi gagal: ' + error : 'Tidak ada kode otorisasi di alamat ini.';
+  }
+</script>
+</body>
+</html>
