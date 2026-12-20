@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Header from './components/Header.jsx';
+import Stats from './components/Stats.jsx';
+import OfficePanel from './components/OfficePanel.jsx';
+import EmployeePanel from './components/EmployeePanel.jsx';
+import TaskBoard from './components/TaskBoard.jsx';
+import SidePanels from './components/SidePanels.jsx';
+import EvaluationPanel from './components/EvaluationPanel.jsx';
+import { employees, integrations, schedule } from './data/employees.js';
+import { createId, downloadJson, loadState, saveState } from './store.js';
+import { dispatchTaskToBackend } from './adapters/aiAdapter.js';
+
+function employeeStatus(tasks, employeeId) {
+  const statuses = tasks.filter((task) => task.employeeId === employeeId).map((task) => task.status);
+  for (const status of ['gagal', 'persetujuan', 'dikerjakan', 'menunggu']) {
+    if (statuses.includes(status)) return status;
+  }
+  return 'siap';
+}
+
+export default function App() {
+  const [state, setState] = useState(loadState);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(employees[0].id);
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef(null);
+  const backendConnected = Boolean(import.meta.env.VITE_API_BASE_URL?.trim());
+
+  useEffect(() => { saveState(state); }, [state]);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const showToast = useCallback((message) => {
+    setToast(message);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(''), 3200);
+  }, []);
+
+  const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId) ?? employees[0];
+  const statusByEmployee = useMemo(
+    () => Object.fromEntries(employees.map((employee) => [employee.id, employeeStatus(state.tasks, employee.id)])),
+    [state.tasks],
+  );
+
+  const updateTask = useCallback((taskId, changes) => {
+    setState((current) => ({
+      ...current,
+      tasks: current.tasks.map((task) => task.id === taskId
+        ? { ...task, ...changes, updatedAt: new Date().toISOString() }
+        : task),
+    }));
+  }, []);
+
+  async function createTask({ title, instruction, priority }) {
+    const task = {
+      id: createId('task'),
+      employeeId: selectedEmployee.id,
+      title,
+      instruction,
+      priority,
+      status: 'menunggu',
+      result: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setState((current) => ({ ...current, tasks: [...current.tasks, task] }));
+    showToast(`Tugas masuk antrean ${selectedEmployee.name}.`);
+
+    try {
+      const dispatch = await dispatchTaskToBackend(task);
+      if (dispatch?.message) showToast(dispatch.message);
+    } catch (error) {
+      updateTask(task.id, { status: 'gagal', result: error.message });
+      showToast('Backend belum bisa menerima tugas. Tugas tetap tersimpan lokal.');
+    }
+  }
+
+  function exportData() {
+    downloadJson('tahukah-pikiran-dashboard-data.json', {
+      exportedAt: new Date().toISOString(),
+      ...state,
+    });
+  }
+
+  async function importData(event) {
+    const [file] = event.target.files;
+    if (!file) return;
+    try {
+      const imported = JSON.parse(await file.text());
+      if (!Array.isArray(imported.tasks) || !Array.isArray(imported.metrics)) throw new Error('Format tidak valid');
+      setState({ tasks: imported.tasks, metrics: imported.metrics });
+      showToast('Data dashboard berhasil diimpor.');
+    } catch {
+      showToast('File JSON tidak valid untuk dashboard ini.');
+    } finally {
+      event.target.value = '';
+    }
+  }
+
+  return (
+    <>
+      <Header backendConnected={backendConnected} onExport={exportData} onImport={importData} />
+      <main className="page">
+        <Stats employees={employees} tasks={state.tasks} metrics={state.metrics} />
+        <section className="workspace-grid">
+          <OfficePanel
+            employees={employees}
+            selectedEmployeeId={selectedEmployeeId}
+            statusByEmployee={statusByEmployee}
+            onSelect={setSelectedEmployeeId}
+          />
+          <EmployeePanel
+            employee={selectedEmployee}
+            status={statusByEmployee[selectedEmployee.id]}
+            taskCount={state.tasks.filter((task) => task.employeeId === selectedEmployee.id).length}
+            onCreateTask={createTask}
+          />
+        </section>
+        <section className="lower-grid">
+          <TaskBoard
+            tasks={state.tasks}
+            employees={employees}
+            onStatusChange={(taskId, status) => updateTask(taskId, { status })}
+            onApprove={(taskId) => { updateTask(taskId, { status: 'selesai', result: 'Disetujui dari dashboard.' }); showToast('Tugas disetujui dan ditandai selesai.'); }}
+            onReject={(taskId) => { updateTask(taskId, { status: 'menunggu', result: 'Revisi diminta dari dashboard.' }); showToast('Tugas dikembalikan untuk revisi.'); }}
+            onDelete={(taskId) => {
+              if (confirm('Hapus tugas ini dari dashboard?')) {
+                setState((current) => ({ ...current, tasks: current.tasks.filter((task) => task.id !== taskId) }));
+              }
+            }}
+          />
+          <SidePanels schedule={schedule} integrations={integrations} />
+        </section>
+        <EvaluationPanel
+          metrics={state.metrics}
+          onCreateMetric={(metric) => {
+            setState((current) => ({
+              ...current,
+              metrics: [...current.metrics, { ...metric, id: createId('metric'), createdAt: new Date().toISOString() }],
+            }));
+            showToast('Metrik tersimpan.');
+          }}
+          onDeleteMetric={(metricId) => {
+            if (confirm('Hapus catatan metrik ini?')) {
+              setState((current) => ({ ...current, metrics: current.metrics.filter((metric) => metric.id !== metricId) }));
+            }
+          }}
+        />
+      </main>
+      <div className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">{toast}</div>
+    </>
+  );
+}

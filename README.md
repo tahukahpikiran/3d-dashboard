@@ -1,6 +1,6 @@
 # Tahukah Pikiran — 3D Employee Dashboard
 
-MVP dashboard kantor 3D untuk monitoring dan evaluasi channel Tahukah Pikiran.
+MVP dashboard kantor 3D untuk monitoring dan evaluasi channel Tahukah Pikiran, dibangun dengan React, Vite, dan Three.js.
 Setiap employee mewakili satu peran kerja dan dapat menerima tugas melalui
 dashboard.
 
@@ -13,6 +13,13 @@ dashboard.
 - Mona — Monitor Tayang
 - Arka — Analis Evaluasi
 - Laras — Producer Long-Form
+
+## Stack
+
+- React untuk komponen dan state UI
+- Vite untuk development server dan build
+- Three.js untuk kantor 3D
+- localStorage untuk data MVP lokal
 
 ## Menjalankan lokal
 
