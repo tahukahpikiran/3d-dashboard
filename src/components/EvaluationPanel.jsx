@@ -1,4 +1,4 @@
-import { Eye, Heart, MessageCircle, Save, Trash2, TrendingUp, Trophy } from 'lucide-react';
+import { BarChart3, Eye, Heart, History, MessageCircle, NotebookPen, Save, Trash2, TrendingUp, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ChannelDataSummary, PlatformIcon } from './ChannelDataPanel.jsx';
 
@@ -6,6 +6,7 @@ const initialForm = { title: '', platform: 'YouTube', kind: 'Utama', views: 0, l
 
 export default function EvaluationPanel({ channelData, channelDataLoading, onRefreshChannelData, metrics, onCreateMetric, onDeleteMetric }) {
   const [form, setForm] = useState(initialForm);
+  const [tab, setTab] = useState('api');
   const totals = useMemo(() => metrics.reduce((acc, metric) => {
     acc.views += Number(metric.views || 0);
     acc.likes += Number(metric.likes || 0);
@@ -27,18 +28,25 @@ export default function EvaluationPanel({ channelData, channelDataLoading, onRef
     setForm(initialForm);
   }
 
+  const tabs = [
+    { id: 'api', label: 'Data channel API', Icon: BarChart3 },
+    { id: 'summary', label: 'Ringkasan manual', Icon: TrendingUp },
+    { id: 'record', label: 'Catat metrik', Icon: NotebookPen },
+    { id: 'history', label: `Riwayat (${metrics.length})`, Icon: History },
+  ];
   return (
-    <div className="accordion-stack">
-      <details className="accordion" open>
-        <summary>Data channel API</summary>
-        <div className="accordion-body">
+    <div className="tabs">
+      <div className="tab-list" role="tablist" aria-label="Evaluasi">
+        {tabs.map(({ id, label, Icon }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`tab-button ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
+            <Icon aria-hidden="true" />{label}
+          </button>
+        ))}
+      </div>
+      {tab === 'api' ? <div className="tab-panel" role="tabpanel">
           <ChannelDataSummary channelData={channelData} loading={channelDataLoading} onRefresh={onRefreshChannelData} />
-        </div>
-      </details>
-
-      <details className="accordion">
-        <summary>Ringkasan catatan manual</summary>
-        <div className="accordion-body">
+      </div> : null}
+      {tab === 'summary' ? <div className="tab-panel" role="tabpanel">
           {metrics.length ? (
             <dl className="metric-summary">
               <div><dt className="metric-label"><Eye aria-hidden="true" />Total views</dt><dd>{totals.views.toLocaleString('id-ID')}</dd></div>
@@ -46,12 +54,8 @@ export default function EvaluationPanel({ channelData, channelDataLoading, onRef
               <div><dt className="metric-label"><Trophy aria-hidden="true" />Views terbanyak</dt><dd>{best.title}<small>{best.platform} · {Number(best.views).toLocaleString('id-ID')} views</small></dd></div>
             </dl>
           ) : <p className="empty-copy">Belum ada metrik. Isi catatan pertama dari angka yang kamu lihat di platform.</p>}
-        </div>
-      </details>
-
-      <details className="accordion">
-        <summary>Catat metrik</summary>
-        <div className="accordion-body">
+      </div> : null}
+      {tab === 'record' ? <div className="tab-panel" role="tabpanel">
           <form className="metric-form" onSubmit={submit}>
             <label>Judul video<input required placeholder="Contoh: H23 Konformitas Asch" value={form.title} onChange={update('title')} /></label>
             <label>Platform
@@ -70,12 +74,8 @@ export default function EvaluationPanel({ channelData, channelDataLoading, onRef
             <label>Share/save<input type="number" min="0" required value={form.shares} onChange={update('shares')} /></label>
             <button className="button primary" type="submit"><Save aria-hidden="true" />Simpan metrik</button>
           </form>
-        </div>
-      </details>
-
-      <details className="accordion">
-        <summary>Riwayat <span>{metrics.length}</span></summary>
-        <div className="accordion-body metric-list">
+      </div> : null}
+      {tab === 'history' ? <div className="tab-panel metric-list" role="tabpanel">
           {metrics.length ? metrics.slice().reverse().slice(0, 12).map((metric) => (
             <div className="metric-row" key={metric.id}>
               <div><strong>{metric.title}</strong><span className="channel-post-meta"><PlatformIcon platform={metric.platform} />{metric.platform} · {metric.kind}</span></div>
@@ -87,8 +87,7 @@ export default function EvaluationPanel({ channelData, channelDataLoading, onRef
               <button type="button" className="icon-button" aria-label={`Hapus metrik ${metric.title}`} onClick={() => onDeleteMetric(metric.id)}><Trash2 aria-hidden="true" /></button>
             </div>
           )) : <p className="empty-copy">Riwayat masih kosong.</p>}
-        </div>
-      </details>
+      </div> : null}
     </div>
   );
 }

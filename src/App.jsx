@@ -137,6 +137,7 @@ export default function App() {
           selectedEmployeeId={selectedEmployeeId}
           statusByEmployee={statusByEmployee}
           motionEnabled={motionEnabled}
+          focusedEmployeeId={activeModal === 'employee' ? selectedEmployeeId : null}
           onSelect={openEmployee}
         />
       </main>
@@ -146,6 +147,7 @@ export default function App() {
         title={selectedEmployee.name}
         description={`${selectedEmployee.role} · ${selectedEmployee.division}`}
         onClose={closeModal}
+        side="right"
       >
         <EmployeePanel
           employee={selectedEmployee}

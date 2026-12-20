@@ -1,6 +1,7 @@
 export const employees = [
   {
     id: 'riset-naskah',
+    avatarPosition: '0% 0%',
     name: 'Rara',
     role: 'Riset & Naskah',
     division: 'Ruang Riset & Naskah',
@@ -18,6 +19,7 @@ export const employees = [
   },
   {
     id: 'animator',
+    avatarPosition: '33.333% 0%',
     name: 'Nino',
     role: 'Animator',
     division: 'Studio Animasi',
@@ -35,6 +37,7 @@ export const employees = [
   },
   {
     id: 'qc',
+    avatarPosition: '66.666% 0%',
     name: 'Qila',
     role: 'QC Visual & Audio',
     division: 'Ruang QC',
@@ -52,6 +55,7 @@ export const employees = [
   },
   {
     id: 'scheduler',
+    avatarPosition: '100% 0%',
     name: 'Saka',
     role: 'Scheduler',
     division: 'Ruang Distribusi',
@@ -69,6 +73,7 @@ export const employees = [
   },
   {
     id: 'monitor',
+    avatarPosition: '0% 100%',
     name: 'Mona',
     role: 'Monitor Tayang',
     division: 'Ruang Monitoring',
@@ -86,6 +91,7 @@ export const employees = [
   },
   {
     id: 'analis',
+    avatarPosition: '33.333% 100%',
     name: 'Arka',
     role: 'Analis Evaluasi',
     division: 'Ruang Evaluasi',
@@ -103,6 +109,7 @@ export const employees = [
   },
   {
     id: 'long-form',
+    avatarPosition: '66.666% 100%',
     name: 'Laras',
     role: 'Producer Long-Form',
     division: 'Studio Long-Form',

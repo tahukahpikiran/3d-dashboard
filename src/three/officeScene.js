@@ -1063,15 +1063,15 @@ function setLeg(leg, hipX, kneeX) {
 
 function posePerson(view, elapsed, delta) {
   const { person } = view;
-  const walking = view.walking;
+  const walking = view.walking && !view.focused;
   const activity = view.activity;
   const t = elapsed + view.phase;
-  const targetPose = !walking && activity === 'desk' ? 1 : 0;
+  const targetPose = !view.focused && !walking && activity === 'desk' ? 1 : 0;
   view.poseBlend += (targetPose - view.poseBlend) * Math.min(1, delta * 5.5);
   const seated = view.poseBlend;
 
-  person.tablet.visible = !walking && ['board', 'meeting', 'shelf'].includes(activity);
-  person.cup.visible = !walking && activity === 'pantry';
+  person.tablet.visible = !view.focused && !walking && ['board', 'meeting', 'shelf'].includes(activity);
+  person.cup.visible = !view.focused && !walking && activity === 'pantry';
 
   let bob = Math.sin(t * 1.7) * 0.012;
   let lean = 0.015 + seated * 0.06;
@@ -1083,7 +1083,12 @@ function posePerson(view, elapsed, delta) {
   setLeg(person.legs[0], -1.32 * seated, 1.32 * seated);
   setLeg(person.legs[1], -1.32 * seated, 1.32 * seated);
 
-  if (walking) {
+  if (view.focused) {
+    headX = 0;
+    headY = 0;
+    setArm(person.arms[0], -0.08, -0.16, -0.18);
+    setArm(person.arms[1], -2.55 + Math.sin(t * 5) * 0.18, 0.42, -0.35);
+  } else if (walking) {
     const swing = Math.sin(view.walkPhase);
     const opposite = Math.sin(view.walkPhase + Math.PI);
     bob = Math.abs(Math.cos(view.walkPhase)) * 0.055;
@@ -1359,6 +1364,10 @@ export function createOffice(container, employees, onSelect) {
   let frameId = 0;
 
   function updateAgent(view, delta) {
+    if (view.focused) {
+      view.person.root.rotation.y = turnToward(view.person.root.rotation.y, 0, delta * 6);
+      return;
+    }
     if (!motionEnabled) return;
     if (view.walking) {
       const target = view.route[0];
@@ -1418,6 +1427,11 @@ export function createOffice(container, employees, onSelect) {
       selectionRing.scale.setScalar(1 + Math.sin(elapsed * 3.2) * 0.04);
     }
 
+    const focusedView = [...employeeViews.values()].find((view) => view.focused);
+    if (focusedView) {
+      controls.target.x += ((focusedView.person.root.position.x + 2.6) - controls.target.x) * Math.min(1, delta * 2.4);
+      controls.target.z += (focusedView.person.root.position.z - controls.target.z) * Math.min(1, delta * 2.4);
+    }
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -12.2, 12.2);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0, 3.2);
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, -4.2, 5.8);
@@ -1429,6 +1443,15 @@ export function createOffice(container, employees, onSelect) {
   return {
     select(employeeId) {
       if (employeeViews.has(employeeId)) selectedEmployeeId = employeeId;
+    },
+    setFocused(employeeId) {
+      for (const view of employeeViews.values()) {
+        const focused = view.employee.id === employeeId;
+        if (focused && !view.focused) { view.walking = false; view.route = []; }
+        if (!focused && view.focused) view.activityRemaining = Math.min(view.activityRemaining, 1.2);
+        view.focused = focused;
+      }
+      if (employeeId && employeeViews.has(employeeId)) selectedEmployeeId = employeeId;
     },
     setMotionEnabled(enabled) {
       motionEnabled = Boolean(enabled);

@@ -19,7 +19,7 @@ export default function EmployeePanel({ employee, status, tasks, onCreateTask })
   return (
     <div className="employee-panel">
       <div className="employee-hero" style={{ '--employee': employee.color, '--accent': employee.accent }}>
-        <div className="avatar" aria-hidden="true">{employee.name.slice(0, 1)}</div>
+        <div className="avatar" aria-hidden="true" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}avatars.svg)`, backgroundPosition: employee.avatarPosition }} />
         <div>
           <p>{tasks.length} tugas tercatat</p>
           <span className={`status status-${status}`}>{status === 'siap' ? 'Siap menerima tugas' : STATUS[status]}</span>

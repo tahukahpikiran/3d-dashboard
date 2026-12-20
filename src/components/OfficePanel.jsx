@@ -12,7 +12,7 @@ const SHORT_ROLE = {
   'long-form': 'Long-Form',
 };
 
-export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, motionEnabled, onSelect }) {
+export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, motionEnabled, focusedEmployeeId, onSelect }) {
   const officeRef = useRef(null);
   const officeApiRef = useRef(null);
   const selectRef = useRef(onSelect);
@@ -27,6 +27,7 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
   useEffect(() => { officeApiRef.current?.select(selectedEmployeeId); }, [selectedEmployeeId]);
   useEffect(() => { officeApiRef.current?.setStatuses(statusByEmployee); }, [statusByEmployee]);
   useEffect(() => { officeApiRef.current?.setMotionEnabled(motionEnabled); }, [motionEnabled]);
+  useEffect(() => { officeApiRef.current?.setFocused(focusedEmployeeId); }, [focusedEmployeeId]);
 
   return (
     <section className="office-stage" aria-label="Kantor Tahukah Pikiran">
@@ -43,7 +44,7 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
               style={{ '--employee': employee.color, '--accent': employee.accent }}
               onClick={() => onSelect(employee.id)}
             >
-              <span className="employee-initial" aria-hidden="true">{employee.name.slice(0, 1)}</span>
+              <span className="employee-avatar" aria-hidden="true" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}avatars.svg)`, backgroundPosition: employee.avatarPosition }} />
               <span className="employee-chip-text">
                 <strong>{employee.name}</strong>
                 <small>{status === 'siap' ? SHORT_ROLE[employee.id] : STATUS[status]}</small>

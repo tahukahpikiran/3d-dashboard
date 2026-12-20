@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
-export default function Modal({ open, title, description, onClose, children, wide = false }) {
+export default function Modal({ open, title, description, onClose, children, wide = false, side = null }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
 
@@ -20,7 +20,7 @@ export default function Modal({ open, title, description, onClose, children, wid
   return (
     <dialog
       ref={dialogRef}
-      className={`modal ${wide ? 'modal-wide' : ''}`}
+      className={`modal ${wide ? 'modal-wide' : ''} ${side ? `modal-side modal-side-${side}` : ''}`}
       aria-labelledby="modal-title"
       onCancel={(event) => {
         event.preventDefault();
