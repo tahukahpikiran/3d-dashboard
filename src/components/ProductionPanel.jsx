@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Play, RotateCcw } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
 import { decideBatchVideo, fetchPreviewObjectUrl } from '../adapters/production.js';
+import { resolveSelectedBatchId, windowBatches } from '../batchSelection.js';
 
 const STATUS_LABEL = {
   menunggu: 'Menunggu',
@@ -35,7 +36,7 @@ function employeeName(employees, employeeId) {
   return employee ? employee.name : employeeId || '';
 }
 
-export { STATUS_LABEL, formatDate, formatUpdated };
+export { STATUS_LABEL, employeeName, formatDate, formatUpdated };
 
 function VideoPreview({ backendConfig, video }) {
   const [objectUrl, setObjectUrl] = useState('');
@@ -144,8 +145,14 @@ function VideoRow({ batch, video, backendConfig, employees, onBatchChange, showT
  * dan daftar video. Pekerjaan rutin tiap tahap tampil di tab Tugas employee
  * penanggung jawabnya, bukan di menu tersendiri.
  */
-export function BatchSummary({ batches, loading, message, employees, loggedIn }) {
-  const [pickedBatchId, setPickedBatchId] = useState(null);
+export function BatchSummary({ batches, loading, message, employees, loggedIn, pickedBatchId, onPickBatch }) {
+  // Nilai ulang tiap menit supaya sub-tab mengikuti pergantian hari/proses
+  // walau data batch tidak berubah; polling batch juga memicu render ulang.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
   if (!loggedIn) {
     return (
       <p className="panel-note" role="status">
@@ -162,22 +169,31 @@ export function BatchSummary({ batches, loading, message, employees, loggedIn })
       </p>
     );
   }
-  const shown = batches.filter((batch) => batch.id === (pickedBatchId ?? batches[0]?.id));
+  // Jendela bergeser dua batch: periode ini + periode berikutnya.
+  // Batch lama hilang dari tab begitu periodenya lewat. Di dalam
+  // jendela, yang terpilih otomatis mengikuti waktu/proses; pilihan
+  // manual user menang selama modal Tugas terbuka dan batchnya masih
+  // di dalam jendela (state-nya di TaskBoard, reset saat modal ditutup).
+  const windowed = windowBatches(batches, now);
+  const currentBatchId = windowed[0]?.id;
+  const selectedBatchId = resolveSelectedBatchId(windowed, pickedBatchId, now);
+  const shown = windowed.filter((batch) => batch.id === selectedBatchId);
   return (
     <div className="batch-summary">
       {message ? <p className="panel-note">{message}</p> : null}
-      {batches.length > 1 ? (
+      {windowed.length > 1 ? (
         <div className="tab-list batch-subtab-list" role="tablist" aria-label="Pilih batch">
-          {batches.map((batch) => (
+          {windowed.map((batch) => (
             <button
               key={batch.id}
               type="button"
               role="tab"
-              aria-selected={(pickedBatchId ?? batches[0]?.id) === batch.id}
-              className={`tab-button queue-tab-button ${(pickedBatchId ?? batches[0]?.id) === batch.id ? 'active' : ''}`}
-              onClick={() => setPickedBatchId(batch.id)}
+              aria-selected={selectedBatchId === batch.id}
+              className={`tab-button queue-tab-button ${selectedBatchId === batch.id ? 'active' : ''}`}
+              onClick={() => onPickBatch(batch.id)}
             >
               <span className="queue-tab-label">{batch.label}</span>
+              {batch.id === currentBatchId ? <span className="batch-now-label">Sekarang</span> : null}
               {batch.notify ? <span className="queue-count-badge" aria-label="final siap ditinjau">!</span> : null}
             </button>
           ))}

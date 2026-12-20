@@ -11,6 +11,7 @@ import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
 import { fetchLiveChannel, fetchWorkSchedules, mergeLiveChannelData } from './adapters/liveChannel.js';
 import { fetchBatches, pendingConfirmationCount } from './adapters/production.js';
+import { windowBatches, windowSchedules } from './batchSelection.js';
 import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
 function employeeStatus(tasks, employeeId, routineStatuses = []) {
@@ -139,7 +140,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [loadRoutine]);
   useEffect(() => {
-    if (activeModal === 'tasks' || activeModal === 'employee') loadRoutine();
+    if (activeModal === 'tasks' || activeModal === 'employee' || activeModal === 'evaluation') loadRoutine();
   }, [activeModal, loadRoutine]);
   const allTasks = useMemo(() => {
     const remoteIds = new Set(remoteTasks.map((task) => task.id));
@@ -155,9 +156,15 @@ export default function App() {
   }, []);
 
   const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId) ?? employees[0];
+  // Tahap batch dan jadwal kerja di tab Tugas employee dibatasi
+  // jendela dua batch yang sama dengan sub-tab Batch (periode ini +
+  // berikutnya) agar batch lama tidak menumpuk; jadwal bermasalah
+  // periode lama tetap tampil. Badge dock dan status 3D mengikuti
+  // hasil saringan ini. Konfirmasi final tidak disaring jendela ini.
   const routineByEmployee = useMemo(() => Object.fromEntries(employees.map((employee) => [employee.id, {
-    schedules: workSchedules.filter((item) => item.employeeId === employee.id),
-    stages: batches.flatMap((batch) => (batch.stages || [])
+    schedules: windowSchedules(workSchedules, batches)
+      .filter((item) => item.employeeId === employee.id),
+    stages: windowBatches(batches).flatMap((batch) => (batch.stages || [])
       .filter((stage) => stage.employeeId === employee.id)
       .map((stage) => ({ ...stage, batchId: batch.id, batchLabel: batch.label }))),
     loggedIn: backendReady(backendConfig),
@@ -328,6 +335,11 @@ export default function App() {
           liveChannel={liveChannel}
           backendLoggedIn={backendReady(backendConfig)}
           onRefreshChannelData={() => { loadChannelData(); loadLiveChannel(true); }}
+          batches={batches}
+          workSchedules={workSchedules}
+          employees={employees}
+          routineLoading={routineLoading}
+          routineMessage={routineMessage}
           metrics={state.metrics}
           onCreateMetric={(metric) => {
             setState((current) => ({

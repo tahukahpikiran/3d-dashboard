@@ -756,6 +756,17 @@ a.button { text-decoration: none; }
 .task-board { display: grid; gap: 1.1rem; }
 .task-tab-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .batch-subtab-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); border-bottom: 0; padding-bottom: 0; }
+.batch-now-label {
+  flex: 0 0 auto;
+  padding: 0.08rem 0.42rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.queue-tab-button.active .batch-now-label { border-color: var(--background); color: var(--background); }
 .task-group { display: grid; gap: 0.6rem; }
 .task-group-heading { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.98rem; }
 .batch-summary { display: grid; gap: 1rem; }
@@ -963,4 +974,56 @@ a.button { text-decoration: none; }
 @keyframes menu-in {
   from { opacity: 0; transform: translateY(-0.4rem); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Riwayat proses di menu Evaluasi: semua batch, tanpa saringan jendela */
+.history-subtab-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1rem; }
+.process-history { display: grid; gap: 1rem; }
+.history-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; }
+.history-search {
+  display: flex; align-items: center; gap: 0.5rem; flex: 1 1 16rem; min-width: 0;
+  padding: 0.55rem 0.7rem; border: 1px solid var(--line-dark); border-radius: var(--radius);
+  background: var(--paper);
+}
+.history-search svg { width: 1.05rem; height: 1.05rem; flex: 0 0 auto; color: var(--accent); }
+.history-search input {
+  width: 100%; min-width: 0; border: 0; outline: 0; background: transparent;
+  color: var(--heading); font: inherit;
+}
+.history-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
+.history-filter { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--body); font-weight: 700; cursor: pointer; }
+.history-filter input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
+.history-layout { display: grid; grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.history-batch-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.history-batch-button {
+  display: grid; gap: 0.3rem; width: 100%; padding: 0.75rem; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--paper); color: var(--body); font: inherit; cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.history-batch-button:hover { border-color: var(--accent); }
+.history-batch-button.active { border-color: var(--accent); background: var(--paper-hover); }
+.history-batch-button strong { color: var(--heading); overflow-wrap: anywhere; }
+.history-batch-button small { color: var(--ink-soft); line-height: 1.4; }
+.history-batch-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.history-batch-meta .status { margin-top: 0; font-size: 0.72rem; }
+.history-detail { border: 1px solid var(--line); padding: 0.9rem; background: var(--paper); min-width: 0; }
+.history-heading { margin: 1rem 0 0.4rem; color: var(--heading); font-size: 0.95rem; }
+.history-stepper { margin-top: 0; }
+.history-videos, .history-checks { display: grid; margin: 0; padding: 0; list-style: none; }
+.history-videos li, .history-checks li {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+  padding: 0.55rem 0; border-bottom: 1px solid var(--line);
+}
+.history-videos li:last-child, .history-checks li:last-child { border-bottom: 0; }
+.history-videos strong, .history-videos span, .history-videos small,
+.history-checks strong, .history-checks small { display: block; }
+.history-videos li > div, .history-checks li > div { min-width: 0; }
+.history-videos li > div > span { color: var(--heading); overflow-wrap: anywhere; }
+.history-videos small, .history-checks small { color: var(--ink-soft); font-size: 0.8rem; line-height: 1.45; overflow-wrap: anywhere; }
+.history-videos .status, .history-checks .status { margin-top: 0; white-space: nowrap; }
+@media (max-width: 760px) {
+  .history-layout { grid-template-columns: 1fr; }
+  .history-batch-list { grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); }
+  .history-videos li, .history-checks li { flex-direction: column; gap: 0.4rem; }
 }

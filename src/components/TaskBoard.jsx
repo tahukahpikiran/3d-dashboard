@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BadgeCheck, Layers, ListTodo, Trash2 } from 'lucide-react';
 import { PRIORITY, STATUS } from '../constants.js';
 import { pendingConfirmationCount } from '../adapters/production.js';
 import { BatchSummary, ConfirmationQueue } from './ProductionPanel.jsx';
+import { windowBatches } from '../batchSelection.js';
 
 const ORDER = ['persetujuan', 'dikerjakan', 'menunggu', 'gagal', 'selesai'];
 
@@ -14,6 +15,18 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
   // Begitu user memilih tab sendiri, pilihannya dipertahankan.
   const [pickedTab, setPickedTab] = useState(null);
   const tab = pickedTab ?? (pendingCount > 0 ? 'konfirmasi' : 'batch');
+  // Pilihan manual sub-tab batch: bertahan selama modal Tugas terbuka
+  // (termasuk pindah tab), reset otomatis saat modal ditutup karena
+  // komponen ini unmount. Sub-tab hanya menampilkan jendela dua batch
+  // (periode ini + berikutnya); bila jendela bergeser dan pilihan
+  // manual keluar jendela, pilihan itu gugur ke otomatis.
+  const [pickedBatchId, setPickedBatchId] = useState(null);
+  useEffect(() => {
+    if (pickedBatchId && batches.length
+      && !windowBatches(batches).some((batch) => batch.id === pickedBatchId)) {
+      setPickedBatchId(null);
+    }
+  }, [batches, pickedBatchId]);
 
   const tabs = [
     { id: 'batch', label: 'Batch', Icon: Layers, badge: 0 },
@@ -48,6 +61,8 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
             message={batchesMessage}
             employees={employees}
             loggedIn={loggedIn}
+            pickedBatchId={pickedBatchId}
+            onPickBatch={setPickedBatchId}
           />
         </div>
       ) : null}
