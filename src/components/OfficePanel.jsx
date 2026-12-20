@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Clapperboard, Crosshair, Maximize, Minimize, Minus, Plus } from 'lucide-react';
 import { createOffice } from '../three/officeScene.js';
 import { STATUS } from '../constants.js';
 
@@ -15,6 +16,9 @@ const SHORT_ROLE = {
 export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, motionEnabled, focusedEmployeeId, onSelect }) {
   const officeRef = useRef(null);
   const officeApiRef = useRef(null);
+  const stageRef = useRef(null);
+  const [cinematicOn, setCinematicOn] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
 
@@ -27,11 +31,29 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
   useEffect(() => { officeApiRef.current?.select(selectedEmployeeId); }, [selectedEmployeeId]);
   useEffect(() => { officeApiRef.current?.setStatuses(statusByEmployee); }, [statusByEmployee]);
   useEffect(() => { officeApiRef.current?.setMotionEnabled(motionEnabled); }, [motionEnabled]);
-  useEffect(() => { officeApiRef.current?.setFocused(focusedEmployeeId); }, [focusedEmployeeId]);
+  useEffect(() => { officeApiRef.current?.setFocused(focusedEmployeeId); if (focusedEmployeeId) setCinematicOn(false); }, [focusedEmployeeId]);
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await stageRef.current?.requestFullscreen();
+    } catch { /* browser menolak */ }
+  };
 
   return (
-    <section className="office-stage" aria-label="Kantor Tahukah Pikiran">
+    <section ref={stageRef} className="office-stage" aria-label="Kantor Tahukah Pikiran">
       <div ref={officeRef} className="office" aria-label="Tujuh ruangan divisi dalam satu baris, menghadap ke depan, dengan employee yang berjalan dan beraktivitas" />
+      <div className="camera-tools" aria-label="Kontrol kamera">
+        <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => officeApiRef.current?.zoomBy(0.72)}><Plus aria-hidden="true" /></button>
+        <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => officeApiRef.current?.zoomBy(1.38)}><Minus aria-hidden="true" /></button>
+        <button type="button" aria-label="Fit zoom seluruh ruangan" title="Fit zoom" onClick={() => { setCinematicOn(false); officeApiRef.current?.fitView(); }}><Crosshair aria-hidden="true" /></button>
+        <button type="button" aria-label="Animasi cinematic ruangan ke ruangan" title="Cinematic" aria-pressed={cinematicOn} className={cinematicOn ? 'active' : ''} onClick={() => setCinematicOn(Boolean(officeApiRef.current?.toggleCinematic()))}><Clapperboard aria-hidden="true" /></button>
+        <button type="button" aria-label={fullscreen ? 'Keluar full screen' : 'Full screen'} title="Full screen" onClick={toggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</button>
+      </div>
       <p className="office-hint">Geser untuk melihat ruangan. Klik employee untuk memberi tugas.</p>
       <div className="employee-dock" aria-label="Pilih employee">
         {employees.map((employee) => {

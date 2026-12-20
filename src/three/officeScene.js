@@ -1173,8 +1173,10 @@ export function createOffice(container, employees, onSelect) {
   let userMovedCamera = false;
   let savedCamera = null;
   let cameraGoal = null;
+  let cinematic = null;
   controls.addEventListener('start', () => {
     userMovedCamera = true;
+    cinematic = null;
   });
 
   scene.add(new THREE.HemisphereLight('#fff1d6', '#4a3a2c', 2.2));
@@ -1339,19 +1341,24 @@ export function createOffice(container, employees, onSelect) {
   renderer.domElement.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
 
+  function fitViewPose(aspect = camera.aspect || 1.6) {
+    const height = aspect < 1 ? 34 : 25;
+    return {
+      position: new THREE.Vector3(0, height, aspect < 1 ? 13 : 9.5),
+      target: new THREE.Vector3(0, 0, 0.7),
+    };
+  }
+
   function resize() {
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 420);
     const aspect = width / height;
     camera.aspect = aspect;
     camera.fov = aspect < 1 ? 54 : 42;
-    if (!userMovedCamera) {
-      const fitDistance = 12.25 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * aspect);
-      const distance = THREE.MathUtils.clamp(fitDistance, 19.5, 22);
-      const direction = aspect < 1
-        ? new THREE.Vector3(0, 0.36, 0.93).normalize()
-        : cameraDirection;
-      camera.position.copy(cameraTarget).addScaledVector(direction, distance);
+    if (!userMovedCamera && !cameraGoal && !cinematic) {
+      const fit = fitViewPose(aspect);
+      camera.position.copy(fit.position);
+      controls.target.copy(fit.target);
     }
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
@@ -1429,6 +1436,19 @@ export function createOffice(container, employees, onSelect) {
       selectionRing.scale.setScalar(1 + Math.sin(elapsed * 3.2) * 0.04);
     }
 
+    if (cinematic) {
+      cinematic.timer -= delta;
+      if (cinematic.timer <= 0) {
+        cinematic.index = (cinematic.index + 1) % ROOM_CENTERS.length;
+        cinematic.timer = 3.4;
+        const cx = ROOM_CENTERS[cinematic.index];
+        cameraGoal = {
+          position: new THREE.Vector3(cx, 6.4, 7.6),
+          target: new THREE.Vector3(cx, 0.7, -2.2),
+          hold: true,
+        };
+      }
+    }
     if (cameraGoal) {
       const blend = 1 - Math.exp(-delta * 3.2);
       camera.position.lerp(cameraGoal.position, blend);
@@ -1451,6 +1471,7 @@ export function createOffice(container, employees, onSelect) {
       if (employeeViews.has(employeeId)) selectedEmployeeId = employeeId;
     },
     setFocused(employeeId) {
+      cinematic = null;
       if (employeeId && !savedCamera) {
         savedCamera = { position: camera.position.clone(), target: controls.target.clone() };
       }
@@ -1500,6 +1521,42 @@ export function createOffice(container, employees, onSelect) {
         view.status = status;
         view.person.statusRing.material.color.set(STATUS_COLORS[status] ?? STATUS_COLORS.siap);
       }
+    },
+    zoomBy(factor) {
+      cinematic = null;
+      const offset = camera.position.clone().sub(controls.target);
+      const distance = THREE.MathUtils.clamp(offset.length() * factor, 4, 46);
+      cameraGoal = {
+        position: controls.target.clone().add(offset.normalize().multiplyScalar(distance)),
+        target: controls.target.clone(),
+        hold: false,
+      };
+      controls.enabled = false;
+      userMovedCamera = true;
+    },
+    fitView() {
+      cinematic = null;
+      const fit = fitViewPose();
+      cameraGoal = { position: fit.position, target: fit.target, hold: false };
+      controls.enabled = false;
+      userMovedCamera = true;
+    },
+    toggleCinematic() {
+      if (cinematic) {
+        cinematic = null;
+        cameraGoal = null;
+        controls.enabled = true;
+        return false;
+      }
+      cinematic = { index: -1, timer: 0 };
+      controls.enabled = false;
+      userMovedCamera = true;
+      return true;
+    },
+    stopCinematic() {
+      cinematic = null;
+      if (cameraGoal?.hold) cameraGoal = null;
+      controls.enabled = true;
     },
     destroy() {
       cancelAnimationFrame(frameId);
