@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Clapperboard, Play, RotateCcw } from 'lucide-react';
+import { Check, Play, RotateCcw } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
 import { decideBatchVideo, fetchPreviewObjectUrl } from '../adapters/production.js';
 
@@ -32,8 +32,10 @@ function formatUpdated(value) {
 function employeeName(employees, employeeId) {
   if (employeeId === 'user') return 'Kamu';
   const employee = employees.find((item) => item.id === employeeId);
-  return employee ? `${employee.name} · ${employee.role}` : employeeId || '';
+  return employee ? employee.name : employeeId || '';
 }
+
+export { STATUS_LABEL, formatDate, formatUpdated };
 
 function VideoPreview({ backendConfig, video }) {
   const [objectUrl, setObjectUrl] = useState('');
@@ -137,32 +139,36 @@ function VideoRow({ batch, video, backendConfig, employees, onBatchChange, showT
   );
 }
 
-export default function ProductionPanel({ batches, loading, message, backendConfig, employees, onBatchChange, showToast }) {
-  if (!backendReady(backendConfig)) {
+/**
+ * Ringkasan batch ringkas di atas modal Tugas: progres 7 tahap tiap batch
+ * dan daftar video. Pekerjaan rutin tiap tahap tampil di tab Tugas employee
+ * penanggung jawabnya, bukan di menu tersendiri.
+ */
+export function BatchSummary({ batches, loading, message, employees, loggedIn }) {
+  if (!loggedIn) {
     return (
-      <div className="empty-state">
-        <strong>Login dulu untuk melihat proses produksi</strong>
-        <p>Papan batch, preview video final, dan konfirmasi akhir hanya tampil setelah login di menu Data.</p>
-      </div>
+      <p className="panel-note" role="status">
+        Login di menu Data untuk melihat ringkasan batch, pekerjaan rutin employee,
+        dan konfirmasi video final.
+      </p>
     );
   }
-  if (loading && !batches.length) return <p className="empty-copy">Memuat papan produksi.</p>;
+  if (loading && !batches.length) return <p className="empty-copy">Memuat ringkasan batch.</p>;
   if (!batches.length) {
     return (
-      <div className="empty-state">
-        <strong>Belum ada batch produksi</strong>
-        <p>{message || 'Batch pertama akan tampil di sini begitu Kuro menyinkronkannya.'}</p>
-      </div>
+      <p className="panel-note" role="status">
+        {message || 'Belum ada batch produksi yang disinkronkan Kuro.'}
+      </p>
     );
   }
   return (
-    <div className="production-batches">
+    <div className="batch-summary">
       {message ? <p className="panel-note">{message}</p> : null}
       {batches.map((batch) => (
-        <section className="production-batch" key={batch.id} aria-label={`Batch ${batch.label}`}>
-          <header className="production-batch-head">
+        <section className="batch-summary-item" key={batch.id} aria-label={`Batch ${batch.label}`}>
+          <header className="batch-summary-head">
             <div>
-              <h3><Clapperboard aria-hidden="true" /> {batch.label}</h3>
+              <h3>{batch.label}</h3>
               <p>
                 {batch.airStart ? `Tayang ${formatDate(batch.airStart)} sampai ${formatDate(batch.airEnd)}` : ''}
                 {batch.updatedAt ? ` · Diperbarui ${formatUpdated(batch.updatedAt)} WIB` : ''}
@@ -170,32 +176,64 @@ export default function ProductionPanel({ batches, loading, message, backendConf
             </div>
             {batch.notify ? <span className="status status-menunggu_konfirmasi">Final siap ditinjau</span> : null}
           </header>
-          <ol className="production-stages">
+          <ol className="batch-stepper">
             {(batch.stages || []).map((stage) => (
               <li key={stage.key} className={batch.stage === stage.key ? 'current' : ''}>
-                <span className={`status status-${stage.status}`}>{STATUS_LABEL[stage.status] || stage.status}</span>
                 <strong>{stage.label}</strong>
                 <small>{employeeName(employees, stage.employeeId)}</small>
-                {stage.note ? <p>{stage.note}</p> : null}
-                {stage.updatedAt ? <small>{formatUpdated(stage.updatedAt)} WIB</small> : null}
+                <span className={`status status-${stage.status}`}>{STATUS_LABEL[stage.status] || stage.status}</span>
+                {batch.stage === stage.key && stage.note ? <p>{stage.note}</p> : null}
               </li>
             ))}
           </ol>
-          <ul className="production-videos">
-            {(batch.videos || []).map((video) => (
-              <VideoRow
-                key={video.id}
-                batch={batch}
-                video={video}
-                backendConfig={backendConfig}
-                employees={employees}
-                onBatchChange={onBatchChange}
-                showToast={showToast}
-              />
-            ))}
-          </ul>
+          <details className="batch-videos">
+            <summary>Video batch ini ({(batch.videos || []).length})</summary>
+            <ul>
+              {(batch.videos || []).map((video) => (
+                <li key={video.id}>
+                  <div>
+                    <strong>{video.code}{video.part === 2 ? ' Part 2' : ''}</strong>
+                    <span>{video.title || video.topic || 'Judul menyusul dari naskah'}</span>
+                    {video.airDate ? <small>Tayang {formatDate(video.airDate)}</small> : null}
+                  </div>
+                  <span className={`status status-${video.status}`}>{STATUS_LABEL[video.status] || video.status}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
         </section>
       ))}
     </div>
+  );
+}
+
+/** Video final yang menunggu keputusan user; preview KV dan Setujui/Minta revisi. */
+export function ConfirmationQueue({ batches, backendConfig, employees, onBatchChange, showToast }) {
+  const waiting = (batches || []).flatMap((batch) =>
+    (batch.videos || [])
+      .filter((video) => video.status === 'menunggu_konfirmasi')
+      .map((video) => ({ batch, video })));
+  if (!waiting.length || !backendReady(backendConfig)) return null;
+  return (
+    <section className="confirmation-queue" aria-label="Menunggu konfirmasimu">
+      <h3>Menunggu konfirmasimu</h3>
+      <p className="panel-note">
+        {waiting.length} final siap ditinjau. Tonton preview finalnya, lalu Setujui atau Minta revisi per video.
+        Penjadwalan jalan otomatis setelah semua video batch itu disetujui.
+      </p>
+      <ul className="production-videos">
+        {waiting.map(({ batch, video }) => (
+          <VideoRow
+            key={`${batch.id}-${video.id}`}
+            batch={batch}
+            video={video}
+            backendConfig={backendConfig}
+            employees={employees}
+            onBatchChange={onBatchChange}
+            showToast={showToast}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }

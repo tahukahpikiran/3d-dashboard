@@ -132,8 +132,9 @@ video: izinnya hanya membaca.
 
 ## Jadwal kerja Kuro
 
-Menu Jadwal menampilkan **Jadwal kerja Kuro**: pekerjaan terjadwal yang
-disiapkan Kuro, misalnya cek pra-tayang dan pasca-tayang. Daftarnya
+Jadwal kerja tampil di tab **Tugas** employee penanggung jawabnya
+(misalnya cek pra-tayang dan pasca-tayang di tab Mona), bukan di menu
+Jadwal yang khusus antrean posting channel. Daftarnya
 disimpan backend di KV `work-schedules` dan hanya terbaca sesi login
 dashboard lewat `GET /schedules`; publik tidak melihatnya.
 
@@ -160,9 +161,14 @@ perlu lewat chat kecuali urgent.
 
 ## Papan produksi dan preview video final
 
-Menu **Produksi** menampilkan papan proses batch 5 hari (naskah, produksi,
-QC, konfirmasi akhir, penjadwalan, tayang, evaluasi) dari KV
-`production-batches` lewat `GET /batches`, hanya sesi login. Kuro menulis
+Pekerjaan rutin tampil di tab **Tugas** employee penanggung jawabnya:
+jadwal kerja dari `GET /schedules` (misalnya cek pra/pasca-tayang milik
+Mona) dan tahap batch 5 hari (naskah Rara, produksi Nino, QC Qila,
+penjadwalan Saka, tayang Mona, evaluasi Arka) dari KV
+`production-batches` lewat `GET /batches`, hanya sesi login. Modal
+**Tugas** menampilkan ringkasan batch ringkas (progres 7 tahap dan daftar
+video) serta bagian Menunggu konfirmasimu untuk video final; tidak ada
+menu Produksi tersendiri. Menu Jadwal khusus antrean posting channel. Kuro menulis
 batch lewat `PUT /batches` dan memperbarui tahap/video lewat
 `PATCH /batches/:id` dengan token khusus Kuro.
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BarChart3, CalendarDays, Clapperboard, Database, ListTodo, Menu, Pause, Play, X } from 'lucide-react';
+import { BarChart3, CalendarDays, Database, ListTodo, Menu, Pause, Play, X } from 'lucide-react';
 
 export default function Header({ activeCount, approvalCount, productionCount, motionEnabled, onToggleMotion, onOpen }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -56,10 +56,7 @@ export default function Header({ activeCount, approvalCount, productionCount, mo
         <button className="nav-button nav-tasks" type="button" onClick={() => openPanel('tasks')}>
           <ListTodo aria-hidden="true" />
           Tugas <span>{activeCount}</span>
-        </button>
-        <button className="nav-button nav-production" type="button" onClick={() => openPanel('production')}>
-          <Clapperboard aria-hidden="true" />
-          Produksi {productionCount ? <span>{productionCount} final siap ditinjau</span> : null}
+          {productionCount ? <span className="nav-final-badge">{productionCount} final siap ditinjau</span> : null}
         </button>
         <button className="nav-button nav-schedule" type="button" onClick={() => openPanel('schedule')}>
           <CalendarDays aria-hidden="true" />

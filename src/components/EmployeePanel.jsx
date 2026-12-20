@@ -1,8 +1,78 @@
 import { useEffect, useRef, useState } from 'react';
 import { PRIORITY, STATUS } from '../constants.js';
 import { ClipboardList, ListTodo, Send } from 'lucide-react';
+import { STATUS_LABEL, formatUpdated } from './ProductionPanel.jsx';
 
-export default function EmployeePanel({ employee, status, tasks, onCreateTask }) {
+const ROUTINE_ORDER = { bermasalah: 0, revisi: 0, dikerjakan: 1, menunggu_konfirmasi: 2, menunggu: 3, terjadwal: 4, tayang: 5, selesai: 6 };
+
+function routineStatusClass(status) {
+  return status === 'bermasalah' ? 'gagal' : status;
+}
+
+function RoutineWork({ employee, routine }) {
+  const { schedules, stages, loggedIn, loading, message } = routine;
+  if (!loggedIn) {
+    return (
+      <p className="panel-note" role="status">
+        Login di menu Data untuk melihat pekerjaan rutin {employee.name},
+        seperti jadwal cek dan tahap batch yang menjadi tanggung jawabnya.
+      </p>
+    );
+  }
+  if (loading && !schedules.length && !stages.length) {
+    return <p className="empty-copy">Memuat pekerjaan rutin {employee.name}.</p>;
+  }
+  const items = [
+    ...schedules.map((item) => ({
+      key: `schedule-${item.id}`,
+      kind: 'Jadwal kerja',
+      title: item.title,
+      meta: `${formatUpdated(item.runAt)} WIB`,
+      note: item.result || '',
+      status: item.status,
+      sortTime: new Date(item.runAt).getTime() || 0,
+    })),
+    ...stages.map((item) => ({
+      key: `stage-${item.batchId}-${item.key}`,
+      kind: 'Tahap batch',
+      title: `${item.label} · ${item.batchLabel}`,
+      meta: item.updatedAt ? `Diperbarui ${formatUpdated(item.updatedAt)} WIB` : '',
+      note: item.note || '',
+      status: item.status,
+      sortTime: new Date(item.updatedAt || 0).getTime() || 0,
+    })),
+  ].sort((a, b) =>
+    (ROUTINE_ORDER[a.status] ?? 9) - (ROUTINE_ORDER[b.status] ?? 9) || a.sortTime - b.sortTime);
+
+  return (
+    <>
+      {message ? <p className="panel-note" role="status">{message}</p> : null}
+      {items.length ? (
+        <ul className="employee-tasks routine-tasks">
+          {items.map((item) => (
+            <li key={item.key}>
+              <div>
+                <strong>{item.title}</strong>
+                <small>{item.kind}{item.meta ? ` · ${item.meta}` : ''}</small>
+                {item.note ? <small>{item.note}</small> : null}
+              </div>
+              <span className={`status status-${routineStatusClass(item.status)}`}>
+                {STATUS_LABEL[item.status] || STATUS[item.status] || item.status}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="empty-copy">
+          Belum ada pekerjaan rutin terjadwal untuk {employee.name}.
+          Tahap batch dan jadwal cek akan tampil di sini begitu Kuro menyinkronkannya.
+        </p>
+      )}
+    </>
+  );
+}
+
+export default function EmployeePanel({ employee, status, tasks, routine, onCreateTask }) {
   const [title, setTitle] = useState('');
   const [instruction, setInstruction] = useState('');
   const [priority, setPriority] = useState('normal');
@@ -18,12 +88,15 @@ export default function EmployeePanel({ employee, status, tasks, onCreateTask })
     setTitle(''); setInstruction(''); setPriority('normal');
   }
 
+  const routineCount = routine.loggedIn ? routine.schedules.length + routine.stages.length : 0;
+  const totalCount = tasks.length + routineCount;
+
   return (
     <div className="employee-panel">
       <div className="employee-hero" style={{ '--employee': employee.color, '--accent': employee.accent }}>
         <div className="avatar" aria-hidden="true" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}avatars.svg)`, backgroundPosition: employee.avatarPosition }} />
         <div>
-          <p>{tasks.length} tugas tercatat</p>
+          <p>{totalCount} tugas tercatat{routineCount ? `, ${routineCount} pekerjaan rutin` : ''}</p>
           <span className={`status status-${status}`}>{status === 'siap' ? 'Siap menerima tugas' : STATUS[status]}</span>
         </div>
       </div>
@@ -32,7 +105,7 @@ export default function EmployeePanel({ employee, status, tasks, onCreateTask })
         <div className="tab-list" role="tablist" aria-label={`Menu ${employee.name}`}>
           <button type="button" role="tab" aria-selected={tab === 'task'} className={`tab-button ${tab === 'task' ? 'active' : ''}`} onClick={() => setTab('task')}><Send aria-hidden="true" />Beri tugas</button>
           <button type="button" role="tab" aria-selected={tab === 'role'} className={`tab-button ${tab === 'role' ? 'active' : ''}`} onClick={() => setTab('role')}><ClipboardList aria-hidden="true" />Tanggung jawab</button>
-          <button type="button" role="tab" aria-selected={tab === 'tasks'} className={`tab-button ${tab === 'tasks' ? 'active' : ''}`} onClick={() => setTab('tasks')}><ListTodo aria-hidden="true" />Tugas ({tasks.length})</button>
+          <button type="button" role="tab" aria-selected={tab === 'tasks'} className={`tab-button ${tab === 'tasks' ? 'active' : ''}`} onClick={() => setTab('tasks')}><ListTodo aria-hidden="true" />Tugas ({totalCount})</button>
         </div>
       {tab === 'task' ? <div className="tab-panel" role="tabpanel">
           <div className="templates">
@@ -65,16 +138,19 @@ export default function EmployeePanel({ employee, status, tasks, onCreateTask })
           </ul>
       </div> : null}
       {tab === 'tasks' ? <div className="tab-panel" role="tabpanel">
+          <h3 className="employee-task-heading">Pekerjaan rutin</h3>
+          <RoutineWork employee={employee} routine={routine} />
+          <h3 className="employee-task-heading">Tugas dari kamu</h3>
           {tasks.length ? (
             <ul className="employee-tasks">
               {tasks.slice().reverse().map((task) => (
                 <li key={task.id}>
-                  <div><strong>{task.title}</strong><small>Prioritas {PRIORITY[task.priority] ?? task.priority}</small></div>
+                  <div><strong>{task.title}</strong><small>Prioritas {PRIORITY[task.priority] ?? task.priority}</small>{task.result ? <small>{task.result}</small> : null}</div>
                   <span className={`status status-${task.status}`}>{STATUS[task.status]}</span>
                 </li>
               ))}
             </ul>
-          ) : <p className="empty-copy">Belum ada tugas untuk {employee.name}.</p>}
+          ) : <p className="empty-copy">Belum ada tugas manual untuk {employee.name}.</p>}
       </div> : null}
       </div>
     </div>

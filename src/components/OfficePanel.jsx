@@ -13,7 +13,7 @@ const SHORT_ROLE = {
   'long-form': 'Long-Form',
 };
 
-export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, motionEnabled, focusedEmployeeId, onSelect }) {
+export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, routineCountByEmployee = {}, motionEnabled, focusedEmployeeId, onSelect }) {
   const officeRef = useRef(null);
   const officeApiRef = useRef(null);
   const stageRef = useRef(null);
@@ -71,6 +71,11 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
                 <strong>{employee.name}</strong>
                 <small>{status === 'siap' ? SHORT_ROLE[employee.id] : STATUS[status]}</small>
               </span>
+              {routineCountByEmployee[employee.id] ? (
+                <span className="dock-routine-badge" aria-label={`${routineCountByEmployee[employee.id]} pekerjaan rutin aktif`}>
+                  {routineCountByEmployee[employee.id]}
+                </span>
+              ) : null}
             </button>
           );
         })}

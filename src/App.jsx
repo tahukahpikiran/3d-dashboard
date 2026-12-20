@@ -5,21 +5,33 @@ import EmployeePanel from './components/EmployeePanel.jsx';
 import TaskBoard from './components/TaskBoard.jsx';
 import { DataPanel, SchedulePanel } from './components/SidePanels.jsx';
 import EvaluationPanel from './components/EvaluationPanel.jsx';
-import ProductionPanel from './components/ProductionPanel.jsx';
 import Modal from './components/Modal.jsx';
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
-import { fetchLiveChannel, mergeLiveChannelData } from './adapters/liveChannel.js';
+import { fetchLiveChannel, fetchWorkSchedules, mergeLiveChannelData } from './adapters/liveChannel.js';
 import { fetchBatches, pendingConfirmationCount } from './adapters/production.js';
 import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
-function employeeStatus(tasks, employeeId) {
-  const statuses = tasks.filter((task) => task.employeeId === employeeId).map((task) => task.status);
+function employeeStatus(tasks, employeeId, routineStatuses = []) {
+  const statuses = [
+    ...tasks.filter((task) => task.employeeId === employeeId).map((task) => task.status),
+    ...routineStatuses,
+  ];
   for (const status of ['gagal', 'persetujuan', 'dikerjakan', 'menunggu']) {
     if (statuses.includes(status)) return status;
   }
   return 'siap';
+}
+
+/** Status pekerjaan rutin yang ikut memengaruhi perilaku 3D employee. */
+function routineBehaviorStatuses(routine) {
+  const statuses = [];
+  for (const item of [...routine.schedules, ...routine.stages]) {
+    if (item.status === 'bermasalah' || item.status === 'revisi') statuses.push('gagal');
+    else if (item.status === 'dikerjakan') statuses.push('dikerjakan');
+  }
+  return statuses;
 }
 
 export default function App() {
@@ -34,8 +46,9 @@ export default function App() {
   const [liveLoading, setLiveLoading] = useState(false);
   const [backendConfig, setBackendConfig] = useState(loadBackendConfig);
   const [batches, setBatches] = useState([]);
-  const [batchesLoading, setBatchesLoading] = useState(false);
-  const [batchesMessage, setBatchesMessage] = useState('');
+  const [workSchedules, setWorkSchedules] = useState([]);
+  const [routineLoading, setRoutineLoading] = useState(false);
+  const [routineMessage, setRoutineMessage] = useState('');
   const [motionEnabled, setMotionEnabled] = useState(() => {
     try { return localStorage.getItem('tahukah-office-motion') !== 'off'; } catch { return true; }
   });
@@ -102,27 +115,32 @@ export default function App() {
     document.addEventListener('visibilitychange', schedule);
     return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', schedule); };
   }, [backendConfig]);
-  const loadBatches = useCallback(async () => {
-    if (!backendReady(backendConfig)) { setBatches([]); return; }
-    setBatchesLoading(true);
-    try {
-      const data = await fetchBatches(backendConfig);
-      setBatches(Array.isArray(data?.batches) ? data.batches : []);
-      setBatchesMessage('');
-    } catch {
-      setBatchesMessage('Papan produksi belum bisa dibaca. Worker mungkin belum diperbarui.');
-    } finally {
-      setBatchesLoading(false);
+  const loadRoutine = useCallback(async () => {
+    if (!backendReady(backendConfig)) { setBatches([]); setWorkSchedules([]); return; }
+    setRoutineLoading(true);
+    const [batchResult, scheduleResult] = await Promise.allSettled([
+      fetchBatches(backendConfig),
+      fetchWorkSchedules(backendConfig),
+    ]);
+    if (batchResult.status === 'fulfilled') {
+      setBatches(Array.isArray(batchResult.value?.batches) ? batchResult.value.batches : []);
     }
+    if (scheduleResult.status === 'fulfilled') {
+      setWorkSchedules(Array.isArray(scheduleResult.value?.schedules) ? scheduleResult.value.schedules : []);
+    }
+    setRoutineMessage(batchResult.status === 'rejected' || scheduleResult.status === 'rejected'
+      ? 'Pekerjaan rutin belum bisa dibaca. Worker mungkin belum diperbarui.'
+      : '');
+    setRoutineLoading(false);
   }, [backendConfig]);
   useEffect(() => {
-    loadBatches();
-    const timer = setInterval(loadBatches, 30000);
+    loadRoutine();
+    const timer = setInterval(loadRoutine, 30000);
     return () => clearInterval(timer);
-  }, [loadBatches]);
+  }, [loadRoutine]);
   useEffect(() => {
-    if (activeModal === 'production') loadBatches();
-  }, [activeModal, loadBatches]);
+    if (activeModal === 'tasks' || activeModal === 'employee') loadRoutine();
+  }, [activeModal, loadRoutine]);
   const allTasks = useMemo(() => {
     const remoteIds = new Set(remoteTasks.map((task) => task.id));
     return [...remoteTasks.map((task) => ({ ...task, source: 'kuro' })),
@@ -137,9 +155,27 @@ export default function App() {
   }, []);
 
   const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId) ?? employees[0];
+  const routineByEmployee = useMemo(() => Object.fromEntries(employees.map((employee) => [employee.id, {
+    schedules: workSchedules.filter((item) => item.employeeId === employee.id),
+    stages: batches.flatMap((batch) => (batch.stages || [])
+      .filter((stage) => stage.employeeId === employee.id)
+      .map((stage) => ({ ...stage, batchId: batch.id, batchLabel: batch.label }))),
+    loggedIn: backendReady(backendConfig),
+    loading: routineLoading,
+    message: routineMessage,
+  }])), [workSchedules, batches, backendConfig, routineLoading, routineMessage]);
+  const routineCountByEmployee = useMemo(() => Object.fromEntries(employees.map((employee) => {
+    const routine = routineByEmployee[employee.id];
+    const active = [...routine.schedules, ...routine.stages]
+      .filter((item) => !['selesai', 'terjadwal', 'tayang'].includes(item.status)).length;
+    return [employee.id, active];
+  })), [routineByEmployee]);
   const statusByEmployee = useMemo(
-    () => Object.fromEntries(employees.map((employee) => [employee.id, employeeStatus(allTasks, employee.id)])),
-    [allTasks],
+    () => Object.fromEntries(employees.map((employee) => [
+      employee.id,
+      employeeStatus(allTasks, employee.id, routineBehaviorStatuses(routineByEmployee[employee.id])),
+    ])),
+    [allTasks, routineByEmployee],
   );
   const activeCount = allTasks.filter((task) => ['menunggu', 'dikerjakan'].includes(task.status)).length;
   const approvalCount = allTasks.filter((task) => task.status === 'persetujuan').length;
@@ -218,6 +254,7 @@ export default function App() {
           employees={employees}
           selectedEmployeeId={selectedEmployeeId}
           statusByEmployee={statusByEmployee}
+          routineCountByEmployee={routineCountByEmployee}
           motionEnabled={motionEnabled}
           focusedEmployeeId={activeModal === 'employee' ? selectedEmployeeId : null}
           onSelect={openEmployee}
@@ -235,6 +272,7 @@ export default function App() {
           employee={selectedEmployee}
           status={statusByEmployee[selectedEmployee.id]}
           tasks={allTasks.filter((task) => task.employeeId === selectedEmployee.id)}
+          routine={routineByEmployee[selectedEmployee.id]}
           onCreateTask={createTask}
         />
       </Modal>
@@ -242,13 +280,20 @@ export default function App() {
       <Modal
         open={activeModal === 'tasks'}
         title="Tugas"
-        description="Antrean produksi dan keputusan persetujuan."
+        description="Ringkasan batch, konfirmasi video final, dan antrean tugas."
         onClose={closeModal}
         wide
       >
         <TaskBoard
           tasks={allTasks}
           employees={employees}
+          batches={batches}
+          batchesLoading={routineLoading}
+          batchesMessage={routineMessage}
+          backendConfig={backendConfig}
+          loggedIn={backendReady(backendConfig)}
+          onBatchChange={(batch) => setBatches((current) => current.map((item) => (item.id === batch.id ? batch : item)))}
+          showToast={showToast}
           onStatusChange={(taskId, status) => updateTask(taskId, { status })}
           onApprove={(task) => decideTask(task, 'approve')}
           onReject={(task) => decideTask(task, 'reject')}
@@ -262,30 +307,12 @@ export default function App() {
 
 
       <Modal
-        open={activeModal === 'production'}
-        title="Produksi"
-        description="Papan proses batch 5 hari, dari naskah sampai evaluasi. Konfirmasi akhir video final di sini."
-        onClose={closeModal}
-        wide
-      >
-        <ProductionPanel
-          batches={batches}
-          loading={batchesLoading}
-          message={batchesMessage}
-          backendConfig={backendConfig}
-          employees={employees}
-          onBatchChange={(batch) => setBatches((current) => current.map((item) => (item.id === batch.id ? batch : item)))}
-          showToast={showToast}
-        />
-      </Modal>
-
-      <Modal
         open={activeModal === 'schedule'}
         title="Jadwal posting"
         description="Enam slot tayang Tahukah Pikiran setiap hari."
         onClose={closeModal}
       >
-        <SchedulePanel schedule={schedule} channelData={channelData} backendConfig={backendConfig} employees={employees} />
+        <SchedulePanel schedule={schedule} channelData={channelData} backendConfig={backendConfig} />
       </Modal>
 
       <Modal

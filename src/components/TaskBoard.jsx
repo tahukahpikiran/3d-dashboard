@@ -1,20 +1,33 @@
 import { Trash2 } from 'lucide-react';
 import { PRIORITY, STATUS } from '../constants.js';
+import { BatchSummary, ConfirmationQueue } from './ProductionPanel.jsx';
 
 const ORDER = ['persetujuan', 'dikerjakan', 'menunggu', 'gagal', 'selesai'];
 
-export default function TaskBoard({ tasks, employees, onStatusChange, onApprove, onReject, onDelete }) {
+export default function TaskBoard({ tasks, employees, batches, batchesLoading, batchesMessage, backendConfig, loggedIn, onBatchChange, showToast, onStatusChange, onApprove, onReject, onDelete }) {
   const employeeById = (id) => employees.find((employee) => employee.id === id) ?? employees[0];
-  if (!tasks.length) {
-    return (
-      <div className="empty-state">
-        <strong>Antrean masih kosong.</strong>
-        <p>Tutup panel ini, klik employee di kantor, lalu kirim tugas pertamamu.</p>
-      </div>
-    );
-  }
-
   return (
+    <div className="task-board">
+      <BatchSummary
+        batches={batches}
+        loading={batchesLoading}
+        message={batchesMessage}
+        employees={employees}
+        loggedIn={loggedIn}
+      />
+      <ConfirmationQueue
+        batches={batches}
+        backendConfig={backendConfig}
+        employees={employees}
+        onBatchChange={onBatchChange}
+        showToast={showToast}
+      />
+      {!tasks.length ? (
+        <div className="empty-state">
+          <strong>Antrean tugas manual masih kosong.</strong>
+          <p>Tutup panel ini, klik employee di kantor, lalu kirim tugas pertamamu. Pekerjaan rutin tiap employee ada di tab Tugas panelnya masing-masing.</p>
+        </div>
+      ) : null}
     <div className="accordion-stack">
       {ORDER.map((status) => {
         const group = tasks
@@ -61,6 +74,7 @@ export default function TaskBoard({ tasks, employees, onStatusChange, onApprove,
           </details>
         );
       })}
+    </div>
     </div>
   );
 }

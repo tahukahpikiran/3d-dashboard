@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Cable, ChevronDown, Plug } from 'lucide-react';
 import { ChannelQueueList, PlatformIcon, formatWib, integrationStatus, queueByChannel } from './ChannelDataPanel.jsx';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
-import { connectTikTok, connectYouTube, fetchLiveChannel, fetchWorkSchedules, fetchYouTubeQueue } from '../adapters/liveChannel.js';
+import { connectTikTok, connectYouTube, fetchLiveChannel, fetchYouTubeQueue } from '../adapters/liveChannel.js';
 
 function nextScheduleIndex(schedule) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -18,12 +18,10 @@ function nextScheduleIndex(schedule) {
   return index === -1 ? 0 : index;
 }
 
-export function SchedulePanel({ schedule, channelData, backendConfig, employees = [] }) {
+export function SchedulePanel({ schedule, channelData, backendConfig }) {
   const [nextIndex, setNextIndex] = useState(() => nextScheduleIndex(schedule));
   const [youtubeQueue, setYoutubeQueue] = useState(null);
   const [queueMessage, setQueueMessage] = useState('');
-  const [workSchedules, setWorkSchedules] = useState(null);
-  const [workMessage, setWorkMessage] = useState('');
   const loggedIn = backendReady(backendConfig);
   const [queueTab, setQueueTab] = useState(() => (loggedIn ? 'youtube' : 'tiktok'));
   useEffect(() => {
@@ -39,14 +37,6 @@ export function SchedulePanel({ schedule, channelData, backendConfig, employees 
     return () => { cancelled = true; };
   }, [backendConfig, loggedIn]);
 
-  useEffect(() => {
-    if (!loggedIn) return;
-    let cancelled = false;
-    fetchWorkSchedules(backendConfig)
-      .then((data) => { if (!cancelled) setWorkSchedules(data?.schedules || []); })
-      .catch(() => { if (!cancelled) setWorkMessage('Jadwal kerja belum bisa dibaca. Worker mungkin belum diperbarui.'); });
-    return () => { cancelled = true; };
-  }, [backendConfig, loggedIn]);
 
   const groups = [
     ['Video utama', schedule.slice(0, 3)],
@@ -153,58 +143,7 @@ export function SchedulePanel({ schedule, channelData, backendConfig, employees 
         </div>
       </details>
 
-      <details className="accordion" open>
-        <summary>Jadwal kerja Kuro</summary>
-        <div className="accordion-body">
-          <p className="panel-note">Pekerjaan terjadwal yang disiapkan Kuro, misalnya cek pra-tayang dan pasca-tayang. Hanya tampil setelah login.</p>
-          {!loggedIn ? <p className="panel-note" role="status">Belum login. Login di menu Data untuk melihat jadwal kerja Kuro.</p> : null}
-          {loggedIn && !workSchedules && !workMessage ? <p className="panel-note" role="status">Memuat jadwal kerja…</p> : null}
-          {workMessage ? <p className="panel-note" role="status">{workMessage}</p> : null}
-          {loggedIn && workSchedules && workSchedules.length === 0 ? (
-            <p className="panel-note" role="status">Belum ada jadwal kerja yang disinkronkan.</p>
-          ) : null}
-          {loggedIn && workSchedules && workSchedules.length > 0 ? (
-            <WorkScheduleList schedules={workSchedules} employees={employees} />
-          ) : null}
-        </div>
-      </details>
       <p className="panel-note">Semua jam memakai WIB. Video final tetap perlu persetujuanmu sebelum dijadwalkan.</p>
-    </div>
-  );
-}
-
-const WORK_STATUS = {
-  menunggu: 'Menunggu',
-  dikerjakan: 'Dikerjakan',
-  selesai: 'Selesai',
-  bermasalah: 'Bermasalah',
-};
-
-function WorkScheduleList({ schedules, employees }) {
-  const nameOf = (id) => {
-    const employee = employees.find((item) => item.id === id);
-    return employee ? `${employee.name} · ${employee.role}` : id;
-  };
-  const upcoming = schedules.filter((item) => item.status !== 'selesai');
-  const done = schedules.filter((item) => item.status === 'selesai').slice(-5).reverse();
-  const renderItem = (item) => (
-    <div className="work-schedule-item" key={item.id}>
-      <div>
-        <strong>{item.title}</strong>
-        <span>{nameOf(item.employeeId)} · {formatWib(item.runAt)} WIB</span>
-        {item.result ? <span>{item.result}</span> : null}
-      </div>
-      <span className={`status status-${item.status === 'bermasalah' ? 'gagal' : item.status}`}>
-        {WORK_STATUS[item.status] || item.status}
-      </span>
-    </div>
-  );
-  return (
-    <div className="work-schedule-list">
-      {upcoming.length ? <h4 className="work-schedule-heading">Mendatang</h4> : null}
-      {upcoming.map(renderItem)}
-      {done.length ? <h4 className="work-schedule-heading">Selesai terakhir</h4> : null}
-      {done.map(renderItem)}
     </div>
   );
 }
