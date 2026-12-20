@@ -830,3 +830,118 @@ a.button { text-decoration: none; }
   .production-video-head { flex-direction: column; gap: 0.4rem; }
   .production-preview video { width: min(260px, 100%); }
 }
+
+/* HP: hamburger topbar + toolbar kamera horizontal di atas dock */
+.hamburger-button { display: none; }
+@media (max-width: 760px) {
+  .topbar {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.75rem;
+  }
+  .brand { gap: 0.6rem; min-width: 0; }
+  .brand-logo { width: 2.9rem; height: 2.9rem; }
+  .brand-copy h1 { font-size: 1.18rem; }
+  .brand-copy p { display: none; }
+  .hamburger-button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 3.7rem;
+    height: 3.7rem;
+    flex: 0 0 auto;
+    margin-left: auto;
+    border: 1px solid var(--header-line);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--heading);
+    line-height: 0;
+    transition: background-color 160ms ease, border-color 160ms ease;
+  }
+  .hamburger-button svg { width: 1.6rem; height: 1.6rem; display: block; }
+  .hamburger-button:hover, .hamburger-button[aria-expanded="true"] { background: var(--nav-hover); border-color: var(--accent); }
+  .hamburger-badge {
+    position: absolute;
+    top: -0.35rem;
+    right: -0.35rem;
+    display: grid;
+    place-items: center;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding: 0 0.3rem;
+    border: 2px solid var(--surface);
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--background);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .topbar-actions {
+    position: absolute;
+    top: calc(100% + 2px);
+    right: 0.75rem;
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    width: min(19rem, calc(100% - 1.5rem));
+    margin-left: 0;
+    padding: 0.55rem;
+    overflow: visible;
+    border: 1px solid var(--line-dark);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .topbar-actions.open { display: flex; animation: menu-in 180ms ease both; }
+  .topbar-actions .nav-button {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 3.7rem;
+    padding: 0.65rem 0.8rem;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .topbar-actions .nav-button span { margin-left: auto; }
+  .topbar-actions .nav-motion { order: 1; }
+  .topbar-actions .nav-tasks { order: 2; }
+  .topbar-actions .nav-schedule { order: 3; }
+  .topbar-actions .nav-production { order: 4; }
+  .topbar-actions .nav-evaluation { order: 5; }
+  .topbar-actions .nav-data { order: 6; }
+  .office-hint {
+    top: 0.75rem;
+    left: 0.75rem;
+    max-width: calc(100% - 1.5rem);
+  }
+  .camera-tools {
+    left: 50%;
+    right: auto;
+    top: auto;
+    bottom: calc(6.55rem + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: row;
+    gap: 0.5rem;
+    padding: 0.45rem;
+    border: 1px solid var(--dock-line);
+    border-radius: 1rem;
+    background: var(--dock-bg);
+    transform: translateX(-50%);
+  }
+  .camera-tools button {
+    width: 3.6rem;
+    height: 3.6rem;
+    flex: 0 0 auto;
+  }
+  .employee-dock { bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(11.2rem + env(safe-area-inset-bottom, 0px)); }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-0.4rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
