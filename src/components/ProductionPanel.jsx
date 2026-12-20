@@ -3,6 +3,7 @@ import { Check, Play, RotateCcw } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
 import { decideBatchVideo, fetchPreviewObjectUrl } from '../adapters/production.js';
 import { resolveSelectedBatchId, windowBatches } from '../batchSelection.js';
+import { duckLofi } from '../lofi.js';
 
 const STATUS_LABEL = {
   menunggu: 'Menunggu',
@@ -46,6 +47,7 @@ function VideoPreview({ backendConfig, video }) {
 
   useEffect(() => () => {
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    duckLofi(false);
   }, []);
 
   if (!video.previewKey) return null;
@@ -68,7 +70,7 @@ function VideoPreview({ backendConfig, video }) {
   return (
     <div className="production-preview">
       {objectUrl ? (
-        <video controls playsInline preload="metadata" src={objectUrl} aria-label={`Preview ${video.code}`} />
+        <video controls playsInline preload="metadata" src={objectUrl} aria-label={`Preview ${video.code}`} onPlay={() => duckLofi(true)} onPause={() => duckLofi(false)} onEnded={() => duckLofi(false)} />
       ) : (
         <button className="button" type="button" onClick={loadPreview} disabled={loading}>
           <Play aria-hidden="true" /> {loading ? 'Memuat preview' : 'Tonton preview final'}

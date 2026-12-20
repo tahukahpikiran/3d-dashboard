@@ -9,7 +9,7 @@ import Modal from './components/Modal.jsx';
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
-import { fetchLiveChannel, fetchWorkSchedules, mergeLiveChannelData } from './adapters/liveChannel.js';
+import { fetchLiveChannel, fetchWorkSchedules, fetchYouTubeQueue, mergeLiveChannelData } from './adapters/liveChannel.js';
 import { fetchBatches, pendingConfirmationCount } from './adapters/production.js';
 import { windowBatches, windowSchedules } from './batchSelection.js';
 import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
@@ -44,6 +44,8 @@ export default function App() {
   const [channelDataLoading, setChannelDataLoading] = useState(true);
   const [remoteTasks, setRemoteTasks] = useState([]);
   const [liveChannel, setLiveChannel] = useState(null);
+  const [youtubeQueue, setYoutubeQueue] = useState(null);
+  const [queueMessage, setQueueMessage] = useState('');
   const [liveLoading, setLiveLoading] = useState(false);
   const [backendConfig, setBackendConfig] = useState(loadBackendConfig);
   const [batches, setBatches] = useState([]);
@@ -91,6 +93,20 @@ export default function App() {
   useEffect(() => {
     if (activeModal === 'evaluation') loadLiveChannel(false);
   }, [activeModal, loadLiveChannel]);
+  // Antrean YouTube Studio satu sumber untuk Jadwal, Evaluasi, dan Data.
+  const loadYouTubeQueue = useCallback(async (force = false) => {
+    if (!backendReady(backendConfig)) { setYoutubeQueue(null); setQueueMessage(''); return; }
+    try {
+      setYoutubeQueue(await fetchYouTubeQueue(backendConfig, { force }));
+      setQueueMessage('');
+    } catch {
+      setQueueMessage('Antrean YouTube belum bisa dibaca. Worker mungkin belum diperbarui.');
+    }
+  }, [backendConfig]);
+  useEffect(() => {
+    if (!backendReady(backendConfig)) { setYoutubeQueue(null); setQueueMessage(''); return; }
+    if (['schedule', 'evaluation', 'data'].includes(activeModal)) loadYouTubeQueue(false);
+  }, [activeModal, backendConfig, loadYouTubeQueue]);
   const mergedChannelData = useMemo(
     () => mergeLiveChannelData(channelData, liveChannel),
     [channelData, liveChannel],
@@ -319,7 +335,7 @@ export default function App() {
         description="Enam slot tayang Tahukah Pikiran setiap hari."
         onClose={closeModal}
       >
-        <SchedulePanel schedule={schedule} channelData={channelData} backendConfig={backendConfig} />
+        <SchedulePanel schedule={schedule} channelData={channelData} backendConfig={backendConfig} youtubeQueue={youtubeQueue} queueMessage={queueMessage} />
       </Modal>
 
       <Modal
@@ -334,7 +350,9 @@ export default function App() {
           channelDataLoading={channelDataLoading || liveLoading}
           liveChannel={liveChannel}
           backendLoggedIn={backendReady(backendConfig)}
-          onRefreshChannelData={() => { loadChannelData(); loadLiveChannel(true); }}
+          onRefreshChannelData={() => { loadChannelData(); loadLiveChannel(true); loadYouTubeQueue(true); }}
+          youtubeQueue={youtubeQueue}
+          queueMessage={queueMessage}
           batches={batches}
           workSchedules={workSchedules}
           employees={employees}
@@ -367,6 +385,8 @@ export default function App() {
           channelData={channelData}
           integrations={integrations}
           backendConfig={backendConfig}
+          youtubeQueue={youtubeQueue}
+          setYoutubeQueue={setYoutubeQueue}
           onSaveBackend={(config) => { saveBackendConfig(config); setBackendConfig(config); }}
         />
       </Modal>

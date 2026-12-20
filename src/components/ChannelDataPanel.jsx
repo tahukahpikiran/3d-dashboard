@@ -69,7 +69,33 @@ function tiktokAuthorizeUrl() {
   return `https://www.tiktok.com/v2/auth/authorize/?${params.toString()}`;
 }
 
-export function ChannelDataSummary({ channelData, loading, liveChannel, backendLoggedIn, onRefresh }) {
+/**
+ * Angka antrean kartu channel. YouTube dijadwalkan lewat Studio, bukan
+ * Buffer, jadi scheduledCount sinkronisasi selalu 0 dan menyesatkan.
+ * Sumber yang benar sama dengan menu Jadwal: antrean OAuth backend.
+ * Belum login/gagal: strip, bukan 0.
+ */
+export function queueDisplay(channel, youtubeQueue, backendLoggedIn, queueMessage = '') {
+  if (channel.platform !== 'youtube') {
+    return { value: channel.scheduledCount == null ? '—' : number(channel.scheduledCount), note: '' };
+  }
+  if (!backendLoggedIn) {
+    return { value: '—', note: 'Login di menu Data untuk antrean YouTube Studio.' };
+  }
+  if (queueMessage) return { value: '—', note: queueMessage };
+  if (!youtubeQueue) return { value: '—', note: 'Memuat antrean YouTube Studio…' };
+  if (!youtubeQueue.connected) {
+    return { value: '—', note: youtubeQueue.message || 'YouTube belum terhubung. Hubungkan lewat menu Data.' };
+  }
+  const scheduled = youtubeQueue.scheduled?.length ?? 0;
+  const drafts = youtubeQueue.drafts?.length ?? 0;
+  return {
+    value: number(scheduled),
+    note: drafts ? `Terjadwal di Studio, plus ${number(drafts)} draft belum terjadwal.` : 'Terjadwal di YouTube Studio.',
+  };
+}
+
+export function ChannelDataSummary({ channelData, loading, liveChannel, backendLoggedIn, onRefresh, youtubeQueue, queueMessage }) {
   const channels = channelData?.channels ?? [];
   const posts = [...(channelData?.posts ?? [])]
     .filter((post) => post.status === 'sent' || post.status === 'published')
@@ -109,7 +135,9 @@ export function ChannelDataSummary({ channelData, loading, liveChannel, backendL
 
       {channels.length ? (
         <div className="channel-grid">
-          {channels.map((channel) => (
+          {channels.map((channel) => {
+            const queue = queueDisplay(channel, youtubeQueue, backendLoggedIn, queueMessage);
+            return (
             <article className="channel-card" key={`${channel.source}-${channel.id}`}>
               <header>
                 <strong className="channel-title"><PlatformIcon platform={channel.platform} />{PLATFORM_LABEL[channel.platform] ?? channel.platform}</strong>
@@ -120,11 +148,13 @@ export function ChannelDataSummary({ channelData, loading, liveChannel, backendL
                 <div><dt className="channel-metric-label"><Users aria-hidden="true" />{channel.platform === 'youtube' ? 'Subscriber' : 'Follower'}</dt><dd>{channel.followers == null ? '—' : number(channel.followers)}</dd></div>
                 <div><dt className="channel-metric-label"><Clapperboard aria-hidden="true" />Video/posting</dt><dd>{channel.postCount == null ? '—' : number(channel.postCount)}</dd></div>
                 <div><dt className="channel-metric-label"><Eye aria-hidden="true" />Views 30 hari</dt><dd>{channel.metrics30d?.views == null ? '—' : number(channel.metrics30d.views)}</dd></div>
-                <div><dt className="channel-metric-label"><ListOrdered aria-hidden="true" />Antrean</dt><dd>{number(channel.scheduledCount)}</dd></div>
+                <div><dt className="channel-metric-label"><ListOrdered aria-hidden="true" />Antrean</dt><dd>{queue.value}</dd></div>
               </dl>
+              {queue.note ? <p className="channel-queue-note">{queue.note}</p> : null}
               {channel.error ? <p className="channel-error">{channel.error}</p> : null}
             </article>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <p className="empty-copy">

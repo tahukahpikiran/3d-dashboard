@@ -18,24 +18,14 @@ function nextScheduleIndex(schedule) {
   return index === -1 ? 0 : index;
 }
 
-export function SchedulePanel({ schedule, channelData, backendConfig }) {
+export function SchedulePanel({ schedule, channelData, backendConfig, youtubeQueue, queueMessage }) {
   const [nextIndex, setNextIndex] = useState(() => nextScheduleIndex(schedule));
-  const [youtubeQueue, setYoutubeQueue] = useState(null);
-  const [queueMessage, setQueueMessage] = useState('');
   const loggedIn = backendReady(backendConfig);
   const [queueTab, setQueueTab] = useState(() => (loggedIn ? 'youtube' : 'tiktok'));
   useEffect(() => {
     const timer = setInterval(() => setNextIndex(nextScheduleIndex(schedule)), 60_000);
     return () => clearInterval(timer);
   }, [schedule]);
-  useEffect(() => {
-    if (!loggedIn) return;
-    let cancelled = false;
-    fetchYouTubeQueue(backendConfig)
-      .then((data) => { if (!cancelled) setYoutubeQueue(data); })
-      .catch(() => { if (!cancelled) setQueueMessage('Antrean YouTube belum bisa dibaca. Worker mungkin belum diperbarui.'); });
-    return () => { cancelled = true; };
-  }, [backendConfig, loggedIn]);
 
 
   const groups = [
@@ -406,21 +396,17 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
   );
 }
 
-export function DataPanel({ channelData, integrations, backendConfig, onSaveBackend }) {
+export function DataPanel({ channelData, integrations, backendConfig, onSaveBackend, youtubeQueue, setYoutubeQueue }) {
   const [tab, setTab] = useState('connection');
   const [live, setLive] = useState(null);
-  const [youtubeQueue, setYoutubeQueue] = useState(null);
   const loggedIn = backendReady(backendConfig);
 
   useEffect(() => {
-    if (!loggedIn) { setLive(null); setYoutubeQueue(null); return; }
+    if (!loggedIn) { setLive(null); return; }
     let cancelled = false;
     fetchLiveChannel(backendConfig)
       .then((data) => { if (!cancelled) setLive(data); })
       .catch(() => { if (!cancelled) setLive({ youtube: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' }, tiktok: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' } }); });
-    fetchYouTubeQueue(backendConfig)
-      .then((data) => { if (!cancelled) setYoutubeQueue(data); })
-      .catch(() => { if (!cancelled) setYoutubeQueue({ connected: false, message: 'Status antrean YouTube belum bisa dibaca. Worker mungkin belum diperbarui.' }); });
     return () => { cancelled = true; };
   }, [backendConfig, loggedIn]);
 

@@ -5,7 +5,7 @@ import ProcessHistory from './ProcessHistory.jsx';
 
 const initialForm = { title: '', platform: 'YouTube', kind: 'Utama', views: 0, likes: 0, comments: 0, shares: 0 };
 
-export default function EvaluationPanel({ channelData, channelDataLoading, liveChannel, backendLoggedIn, onRefreshChannelData, metrics, onCreateMetric, onDeleteMetric, batches, workSchedules, employees, routineLoading, routineMessage }) {
+export default function EvaluationPanel({ channelData, channelDataLoading, liveChannel, backendLoggedIn, onRefreshChannelData, youtubeQueue, queueMessage, metrics, onCreateMetric, onDeleteMetric, batches, workSchedules, employees, routineLoading, routineMessage }) {
   const [form, setForm] = useState(initialForm);
   const [tab, setTab] = useState('api');
   const [historyTab, setHistoryTab] = useState('batch');
@@ -46,7 +46,7 @@ export default function EvaluationPanel({ channelData, channelDataLoading, liveC
         ))}
       </div>
       {tab === 'api' ? <div className="tab-panel" role="tabpanel">
-          <ChannelDataSummary channelData={channelData} loading={channelDataLoading} liveChannel={liveChannel} backendLoggedIn={backendLoggedIn} onRefresh={onRefreshChannelData} />
+          <ChannelDataSummary channelData={channelData} loading={channelDataLoading} liveChannel={liveChannel} backendLoggedIn={backendLoggedIn} onRefresh={onRefreshChannelData} youtubeQueue={youtubeQueue} queueMessage={queueMessage} />
       </div> : null}
       {tab === 'summary' ? <div className="tab-panel" role="tabpanel">
           {metrics.length ? (
