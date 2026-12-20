@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
   "status": "partial",
-  "generatedAt": "2026-12-20T17:19:17.536Z",
+  "generatedAt": "2026-12-20T21:11:22.143Z",
   "sources": {
     "buffer": {
       "status": "connected",
-      "fetchedAt": "2026-12-20T17:19:17.536Z",
+      "fetchedAt": "2026-12-20T21:11:22.143Z",
       "organization": "My organization"
     },
     "youtube": {
       "status": "connected",
-      "fetchedAt": "2026-12-20T17:19:17.536Z"
+      "fetchedAt": "2026-12-20T21:11:22.143Z"
     },
     "tiktok": {
-      "status": "connected",
-      "fetchedAt": "2026-12-20T17:19:17.536Z"
+      "status": "not_configured",
+      "fetchedAt": null
     },
     "facebook": {
       "status": "not_configured",
@@ -54,29 +54,34 @@
       "error": null
     },
     {
-      "id": "-0006Pv5iz9T5pHi0Q_tBbKloGkiG_PLqb6O",
+      "id": "6b0a91c28541f09ecbd07679",
       "platform": "tiktok",
-      "name": "Tahukah Pikiran?",
-      "source": "buffer+tiktok",
-      "url": "https://vm.tiktok.com/ZSGs96J4J/",
-      "followers": 19,
-      "postCount": 44,
+      "name": "tahukahpikiran",
+      "source": "buffer",
+      "url": "https://tiktok.com/@tahukahpikiran",
+      "followers": null,
+      "postCount": 43,
       "scheduledCount": 10,
       "metrics30d": {
-        "views": 8179,
-        "likes": 437,
-        "reactions": 437,
+        "views": 10620,
+        "likes": 564,
+        "reactions": 564,
         "comments": 6,
-        "shares": 5,
+        "shares": 10,
         "saves": 0,
         "raw": {
-          "views": 8179,
-          "likes": 437,
+          "postCount": 43,
+          "reactions": 564,
           "comments": 6,
-          "shares": 5
+          "engagementRate": 5.46,
+          "views": 10620,
+          "shares": 10,
+          "reach": 8610,
+          "totalTimeWatched": 1260.42,
+          "averageTimeWatched": 4.46
         },
-        "postCount": 20,
-        "updatedAt": "2026-12-20T17:19:17.536Z"
+        "postCount": 43,
+        "updatedAt": "2026-12-20T09:56:36.898Z"
       },
       "error": null
     },
@@ -90,19 +95,19 @@
       "postCount": 44,
       "scheduledCount": 0,
       "metrics30d": {
-        "views": 26442,
+        "views": 26705,
         "likes": 371,
         "reactions": 371,
         "comments": 4,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 26442,
+          "views": 26705,
           "likes": 371,
           "comments": 4
         },
         "postCount": 44,
-        "updatedAt": "2026-12-20T17:19:17.536Z"
+        "updatedAt": "2026-12-20T21:11:22.143Z"
       },
       "error": null
     }
@@ -728,29 +733,33 @@
       "error": null
     },
     {
-      "id": "7721362942268034324",
+      "id": "6b214c15c19ffdcf252a082c",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Yang kamu rindukan mungkin versi editannya. Uji dulu sebelum chat. #psikologi #faktapsikologi #perilakumanusia #emosirelasi #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-20T12:31:47.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7721362942268034324?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-20T12:30:00.000Z",
+      "publishedAt": "2026-12-20T12:32:42.591Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7721362942268034324",
       "metrics": {
-        "views": 98,
-        "likes": 5,
-        "reactions": 5,
+        "views": 0,
+        "likes": 0,
+        "reactions": 0,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 98,
-          "likes": 5,
+          "reactions": 0,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 0,
+          "views": 0,
+          "shares": 0,
+          "reach": 0,
+          "totalTimeWatched": 0,
+          "averageTimeWatched": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-15T14:17:57.056Z",
       "error": null
     },
     {
@@ -763,20 +772,20 @@
       "publishedAt": "2026-12-20T12:07:20.000Z",
       "url": "https://www.youtube.com/shorts/q3B8hBrGntU",
       "metrics": {
-        "views": 0,
-        "likes": 0,
-        "reactions": 0,
+        "views": 1091,
+        "likes": 4,
+        "reactions": 4,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "reactions": 0,
+          "reactions": 4,
           "comments": 0,
           "engagementRate": 0,
-          "views": 0
+          "views": 1091
         }
       },
-      "metricsUpdatedAt": "2026-12-20T12:08:25.554Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.113Z",
       "error": null
     },
     {
@@ -789,19 +798,19 @@
       "publishedAt": "2026-12-20T12:07:20Z",
       "url": "https://www.youtube.com/watch?v=q3B8hBrGntU",
       "metrics": {
-        "views": 791,
+        "views": 1054,
         "likes": 4,
         "reactions": 4,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 791,
+          "views": 1054,
           "likes": 4,
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -834,29 +843,33 @@
       "error": null
     },
     {
-      "id": "7721277895221529864",
+      "id": "6b214bc4d2b75fc0c1d32041",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Setelah putus, otakmu mengedit ingatannya. Ini buktinya. #psikologi #faktapsikologi #perilakumanusia #emosirelasi",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-20T07:01:43.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7721277895221529864?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-20T07:00:00.000Z",
+      "publishedAt": "2026-12-20T07:02:30.854Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7721277895221529864",
       "metrics": {
-        "views": 584,
-        "likes": 38,
-        "reactions": 38,
+        "views": 476,
+        "likes": 33,
+        "reactions": 33,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 584,
-          "likes": 38,
+          "reactions": 33,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 6.93,
+          "views": 476,
+          "shares": 0,
+          "reach": 0,
+          "totalTimeWatched": 70.22,
+          "averageTimeWatched": 7.77
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
       "error": null
     },
     {
@@ -869,7 +882,7 @@
       "publishedAt": "2026-12-20T05:30:28.000Z",
       "url": "https://www.youtube.com/shorts/yzoAd2HFU3k",
       "metrics": {
-        "views": 693,
+        "views": 1304,
         "likes": 15,
         "reactions": 15,
         "comments": 0,
@@ -879,10 +892,10 @@
           "reactions": 15,
           "comments": 0,
           "engagementRate": 0,
-          "views": 693
+          "views": 1304
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.361Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.137Z",
       "error": null
     },
     {
@@ -907,7 +920,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -940,29 +953,33 @@
       "error": null
     },
     {
-      "id": "7720991799954672897",
+      "id": "6b214b7a1eee635bfc69f9ea",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Kamu tidak bisa mematikan musik toko. Tapi kamu bisa menyadarinya. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-19T12:31:28.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7720991799954672897?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-19T12:30:00.000Z",
+      "publishedAt": "2026-12-19T12:33:11.277Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720991799954672897",
       "metrics": {
-        "views": 512,
+        "views": 486,
         "likes": 21,
         "reactions": 21,
         "comments": 0,
         "shares": 2,
         "saves": 0,
         "raw": {
-          "views": 512,
-          "likes": 21,
+          "reactions": 21,
           "comments": 0,
-          "shares": 2
+          "engagementRate": 4.73,
+          "views": 486,
+          "shares": 2,
+          "reach": 0,
+          "totalTimeWatched": 62.52,
+          "averageTimeWatched": 5.65
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
       "error": null
     },
     {
@@ -987,7 +1004,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -1000,7 +1017,7 @@
       "publishedAt": "2026-12-19T12:16:16.369Z",
       "url": "https://www.youtube.com/shorts/U5rqQjr39tE",
       "metrics": {
-        "views": 623,
+        "views": 645,
         "likes": 1,
         "reactions": 1,
         "comments": 0,
@@ -1010,10 +1027,10 @@
           "reactions": 1,
           "comments": 0,
           "engagementRate": 0,
-          "views": 623
+          "views": 645
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.324Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.144Z",
       "error": null
     },
     {
@@ -1046,14 +1063,14 @@
       "error": null
     },
     {
-      "id": "7720906874832293172",
+      "id": "6b214b30faba2bc7192e7f75",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Toko mengatur langkahmu lewat lagu yang kamu abaikan. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-19T07:02:05.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7720906874832293172?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-19T07:00:00.000Z",
+      "publishedAt": "2026-12-19T07:03:48.447Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720906874832293172",
       "metrics": {
         "views": 468,
         "likes": 18,
@@ -1062,13 +1079,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 468,
-          "likes": 18,
+          "reactions": 18,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 3.85,
+          "views": 468,
+          "shares": 0,
+          "reach": 0,
+          "totalTimeWatched": 64.35,
+          "averageTimeWatched": 5.9
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
       "error": null
     },
     {
@@ -1081,7 +1102,7 @@
       "publishedAt": "2026-12-19T05:30:01.000Z",
       "url": "https://www.youtube.com/shorts/jRg_7FsK_7g",
       "metrics": {
-        "views": 443,
+        "views": 466,
         "likes": 3,
         "reactions": 3,
         "comments": 0,
@@ -1091,10 +1112,10 @@
           "reactions": 3,
           "comments": 0,
           "engagementRate": 0,
-          "views": 443
+          "views": 466
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.327Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.140Z",
       "error": null
     },
     {
@@ -1119,7 +1140,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -1152,14 +1173,14 @@
       "error": null
     },
     {
-      "id": "7720621006770949397",
+      "id": "6b214adfa22daae071f476cb",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Satu pengetahuan kecil sebelum presentasi bisa mengubah penampilanmu. #psikologi #faktapsikologi #perilakumanusia #bacaorang #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-18T12:32:40.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7720621006770949397?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-18T12:30:00.000Z",
+      "publishedAt": "2026-12-18T12:34:26.565Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720621006770949397",
       "metrics": {
         "views": 503,
         "likes": 20,
@@ -1168,13 +1189,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 503,
-          "likes": 20,
+          "reactions": 20,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 3.98,
+          "views": 503,
+          "shares": 0,
+          "reach": 91,
+          "totalTimeWatched": 57.07,
+          "averageTimeWatched": 4.98
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
       "error": null
     },
     {
@@ -1187,7 +1212,7 @@
       "publishedAt": "2026-12-18T11:32:51.000Z",
       "url": "https://www.youtube.com/shorts/0OVdiSQB69A",
       "metrics": {
-        "views": 461,
+        "views": 483,
         "likes": 6,
         "reactions": 6,
         "comments": 0,
@@ -1197,10 +1222,10 @@
           "reactions": 6,
           "comments": 0,
           "engagementRate": 0,
-          "views": 461
+          "views": 483
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.485Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.167Z",
       "error": null
     },
     {
@@ -1225,7 +1250,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -1258,29 +1283,33 @@
       "error": null
     },
     {
-      "id": "7720535748771859730",
+      "id": "6b214a9590cdb413ddf5d6dc",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Kamu merasa semua orang mendengar gugupmu. Mereka tidak. #psikologi #faktapsikologi #perilakumanusia #bacaorang",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-18T07:01:46.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7720535748771859730?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-18T07:00:00.000Z",
+      "publishedAt": "2026-12-18T07:02:39.472Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720535748771859730",
       "metrics": {
-        "views": 482,
+        "views": 481,
         "likes": 23,
         "reactions": 23,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 482,
-          "likes": 23,
+          "reactions": 23,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 4.78,
+          "views": 481,
+          "shares": 0,
+          "reach": 332,
+          "totalTimeWatched": 48.28,
+          "averageTimeWatched": 4.21
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.897Z",
       "error": null
     },
     {
@@ -1293,7 +1322,7 @@
       "publishedAt": "2026-12-18T05:30:20.000Z",
       "url": "https://www.youtube.com/shorts/zlh4hRuZx1g",
       "metrics": {
-        "views": 304,
+        "views": 306,
         "likes": 2,
         "reactions": 2,
         "comments": 0,
@@ -1303,10 +1332,10 @@
           "reactions": 2,
           "comments": 0,
           "engagementRate": 0,
-          "views": 304
+          "views": 306
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.345Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.083Z",
       "error": null
     },
     {
@@ -1331,7 +1360,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -1364,14 +1393,14 @@
       "error": null
     },
     {
-      "id": "7720251418862423317",
+      "id": "6b214a142a665c3f0297539c",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Kamu tidak bisa mengendalikan seluruh hari. Tapi kamu bisa mengendalikan akhirnya. #psikologi #faktapsikologi #perilakumanusia #biasotak #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-17T12:32:12.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7720251418862423317?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-17T12:30:00.000Z",
+      "publishedAt": "2026-12-17T12:42:01.492Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720251418862423317",
       "metrics": {
         "views": 486,
         "likes": 41,
@@ -1380,13 +1409,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 486,
-          "likes": 41,
+          "reactions": 41,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 8.44,
+          "views": 486,
+          "shares": 0,
+          "reach": 483,
+          "totalTimeWatched": 73.55,
+          "averageTimeWatched": 6.45
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -1411,7 +1444,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -1437,7 +1470,7 @@
           "views": 458
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.325Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.098Z",
       "error": null
     },
     {
@@ -1470,14 +1503,14 @@
       "error": null
     },
     {
-      "id": "7720164987934657810",
+      "id": "6b2149b70891c6105778815d",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Liburan lima hari dinilai otakmu dari satu jam terakhir saja. #psikologi #faktapsikologi #perilakumanusia #biasotak",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-17T07:01:55.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7720164987934657810?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-17T07:00:00.000Z",
+      "publishedAt": "2026-12-17T07:05:38.841Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7720164987934657810",
       "metrics": {
         "views": 499,
         "likes": 28,
@@ -1486,13 +1519,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 499,
-          "likes": 28,
+          "reactions": 28,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 5.61,
+          "views": 499,
+          "shares": 0,
+          "reach": 497,
+          "totalTimeWatched": 69.22,
+          "averageTimeWatched": 5.86
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -1518,7 +1555,7 @@
           "views": 476
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.320Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.189Z",
       "error": null
     },
     {
@@ -1543,7 +1580,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -1576,29 +1613,33 @@
       "error": null
     },
     {
-      "id": "7719878987308190996",
+      "id": "6b214937e9ae4714264e42c8",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Aku salah soal ini. Bukan, aku orang yang selalu salah. #psikologi #faktapsikologi #perilakumanusia #emosirelasi #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-16T12:31:33.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719878987308190996?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-16T12:30:00.000Z",
+      "publishedAt": "2026-12-16T12:35:16.243Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719878987308190996?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
-        "views": 492,
+        "views": 491,
         "likes": 43,
         "reactions": 43,
         "comments": 2,
         "shares": 1,
         "saves": 0,
         "raw": {
-          "views": 492,
-          "likes": 43,
+          "reactions": 43,
           "comments": 2,
-          "shares": 1
+          "engagementRate": 9.37,
+          "views": 491,
+          "shares": 1,
+          "reach": 486,
+          "totalTimeWatched": 70.3,
+          "averageTimeWatched": 6
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -1624,7 +1665,7 @@
           "views": 433
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.378Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.109Z",
       "error": null
     },
     {
@@ -1649,7 +1690,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -1704,7 +1745,7 @@
           "views": 273
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.511Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.180Z",
       "error": null
     },
     {
@@ -1729,18 +1770,18 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
-      "id": "7719793436404043029",
+      "id": "6b214899cf25407a1e919ff6",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Mengakui salah terasa seperti serangan. Ini yang terjadi di otak. #psikologi #faktapsikologi #perilakumanusia #emosirelasi",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-16T07:01:21.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719793436404043029?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-16T07:00:00.000Z",
+      "publishedAt": "2026-12-16T07:03:04.672Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719793436404043029?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 444,
         "likes": 43,
@@ -1749,13 +1790,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 444,
-          "likes": 43,
+          "reactions": 43,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 9.68,
+          "views": 444,
+          "shares": 0,
+          "reach": 443,
+          "totalTimeWatched": 38.72,
+          "averageTimeWatched": 3.59
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -1781,7 +1826,7 @@
           "views": 7
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.322Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.095Z",
       "error": null
     },
     {
@@ -1806,7 +1851,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -1839,14 +1884,14 @@
       "error": null
     },
     {
-      "id": "7719507913856879924",
+      "id": "6b1abbc1ca55e5ced7eb9137",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Feed tidak akan memberimu garis finish. Jadi kamu yang membuatnya. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-15T12:32:38.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719507913856879924?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-15T12:30:00.000Z",
+      "publishedAt": "2026-12-15T12:34:21.162Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719507913856879924?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 145,
         "likes": 2,
@@ -1855,13 +1900,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 145,
-          "likes": 2,
+          "reactions": 2,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 1.38,
+          "views": 145,
+          "shares": 0,
+          "reach": 144,
+          "totalTimeWatched": 13.17,
+          "averageTimeWatched": 3.87
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -1886,7 +1935,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -1912,7 +1961,7 @@
           "views": 215
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.333Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.076Z",
       "error": null
     },
     {
@@ -1945,14 +1994,14 @@
       "error": null
     },
     {
-      "id": "7719422658873658645",
+      "id": "6b1abaa33001c2b90261a6f1",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Feed-mu memang dirancang tanpa garis finish. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-15T07:02:27.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719422658873658645?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-15T07:00:00.000Z",
+      "publishedAt": "2026-12-15T07:04:11.105Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719422658873658645?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 411,
         "likes": 16,
@@ -1961,13 +2010,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 411,
-          "likes": 16,
+          "reactions": 16,
           "comments": 1,
-          "shares": 0
+          "engagementRate": 4.14,
+          "views": 411,
+          "shares": 0,
+          "reach": 410,
+          "totalTimeWatched": 59.3,
+          "averageTimeWatched": 6.45
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -2000,14 +2053,14 @@
       "error": null
     },
     {
-      "id": "7719137055833476372",
+      "id": "6b1ab992ee0e2badb8012c9a",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Baseline itu bukan teori. Kamu bisa melihatnya dalam dua menit. #psikologi #faktapsikologi #perilakumanusia #bacaorang #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-14T12:32:04.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719137055833476372?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-14T12:30:00.000Z",
+      "publishedAt": "2026-12-14T12:35:55.080Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719137055833476372?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 208,
         "likes": 6,
@@ -2016,13 +2069,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 208,
-          "likes": 6,
+          "reactions": 6,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 2.88,
+          "views": 208,
+          "shares": 0,
+          "reach": 207,
+          "totalTimeWatched": 29.62,
+          "averageTimeWatched": 6.05
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -2047,7 +2104,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2060,7 +2117,7 @@
       "publishedAt": "2026-12-14T11:55:06.739Z",
       "url": "https://www.youtube.com/shorts/W0QEYJ3FxOM",
       "metrics": {
-        "views": 4,
+        "views": 5,
         "likes": 1,
         "reactions": 1,
         "comments": 0,
@@ -2070,10 +2127,10 @@
           "reactions": 1,
           "comments": 0,
           "engagementRate": 0,
-          "views": 4
+          "views": 5
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.383Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.157Z",
       "error": null
     },
     {
@@ -2106,14 +2163,14 @@
       "error": null
     },
     {
-      "id": "7719065943426485505",
+      "id": "6b230fc02ff626c7f922f2a7",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Mitos bahasa tubuh paling terkenal ini ternyata salah. #psikologi #faktapsikologi #perilakumanusia #bacaorang",
-      "status": "published",
-      "dueAt": null,
+      "status": "sent",
+      "dueAt": "2026-12-14T07:58:24.000Z",
       "publishedAt": "2026-12-14T07:58:24.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719065943426485505?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7719065943426485505?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 492,
         "likes": 15,
@@ -2122,13 +2179,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 492,
-          "likes": 15,
+          "reactions": 15,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 3.05,
+          "views": 492,
+          "shares": 0,
+          "reach": 490,
+          "totalTimeWatched": 80.37,
+          "averageTimeWatched": 7.43
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -2153,7 +2214,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2179,7 +2240,7 @@
           "views": 223
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.365Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.120Z",
       "error": null
     },
     {
@@ -2212,14 +2273,14 @@
       "error": null
     },
     {
-      "id": "7718765221354999060",
+      "id": "6b1ab76729ea9e23c913c8f6",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Yang kamu pertahankan mungkin bukan proyeknya. Tapi usahamu. #psikologi #faktapsikologi #perilakumanusia #biasotak #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-13T12:31:19.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7718765221354999060?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "status": "sent",
+      "dueAt": "2026-12-13T12:30:00.000Z",
+      "publishedAt": "2026-12-13T12:32:32.499Z",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7718765221354999060?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 368,
         "likes": 13,
@@ -2228,13 +2289,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 368,
-          "likes": 13,
+          "reactions": 13,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 3.53,
+          "views": 368,
+          "shares": 0,
+          "reach": 368,
+          "totalTimeWatched": 34.02,
+          "averageTimeWatched": 4.99
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -2259,7 +2324,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2285,7 +2350,7 @@
           "views": 236
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.337Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.177Z",
       "error": null
     },
     {
@@ -2318,14 +2383,14 @@
       "error": null
     },
     {
-      "id": "7718685968642936072",
+      "id": "6b230fc02ff626c7f922f2a8",
       "platform": "tiktok",
-      "source": "tiktok",
+      "source": "buffer",
       "title": "Lemarimu miring. Tapi kamu membelanya mati-matian. #psikologi #faktapsikologi #perilakumanusia #biasotak",
-      "status": "published",
-      "dueAt": null,
+      "status": "sent",
+      "dueAt": "2026-12-13T07:24:01.000Z",
       "publishedAt": "2026-12-13T07:24:01.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7718685968642936072?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7718685968642936072?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 429,
         "likes": 14,
@@ -2334,13 +2399,17 @@
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 429,
-          "likes": 14,
+          "reactions": 14,
           "comments": 0,
-          "shares": 0
+          "engagementRate": 3.26,
+          "views": 429,
+          "shares": 0,
+          "reach": 429,
+          "totalTimeWatched": 36.43,
+          "averageTimeWatched": 6.09
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T09:56:36.898Z",
       "error": null
     },
     {
@@ -2365,7 +2434,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2391,33 +2460,7 @@
           "views": 479
         }
       },
-      "metricsUpdatedAt": "2026-12-20T09:47:37.354Z",
-      "error": null
-    },
-    {
-      "id": "7718395146030566664",
-      "platform": "tiktok",
-      "source": "tiktok",
-      "title": "Ingatanmu bisa salah. Catatanmu tidak. #psikologi #faktapsikologi #perilakumanusia #emosirelasi #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-12T12:35:16.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7718395146030566664?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
-      "metrics": {
-        "views": 479,
-        "likes": 33,
-        "reactions": 33,
-        "comments": 3,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "views": 479,
-          "likes": 33,
-          "comments": 3,
-          "shares": 0
-        }
-      },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T18:55:12.086Z",
       "error": null
     },
     {
@@ -2442,33 +2485,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
-      "error": null
-    },
-    {
-      "id": "7718309561517608200",
-      "platform": "tiktok",
-      "source": "tiktok",
-      "title": "Kalimat ini membuatmu meragukan ingatanmu sendiri. #psikologi #faktapsikologi #perilakumanusia #emosirelasi",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-12T07:03:13.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7718309561517608200?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
-      "metrics": {
-        "views": 422,
-        "likes": 37,
-        "reactions": 37,
-        "comments": 0,
-        "shares": 1,
-        "saves": 0,
-        "raw": {
-          "views": 422,
-          "likes": 37,
-          "comments": 0,
-          "shares": 1
-        }
-      },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2493,33 +2510,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
-      "error": null
-    },
-    {
-      "id": "7718060071342640385",
-      "platform": "tiktok",
-      "source": "tiktok",
-      "title": "Mejamu tidak perlu rapi semua. Satu sudut cukup. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh #part2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-11T14:55:00.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7718060071342640385?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
-      "metrics": {
-        "views": 243,
-        "likes": 7,
-        "reactions": 7,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "views": 243,
-          "likes": 7,
-          "comments": 0,
-          "shares": 0
-        }
-      },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2544,33 +2535,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
-      "error": null
-    },
-    {
-      "id": "7717938409448230152",
-      "platform": "tiktok",
-      "source": "tiktok",
-      "title": "Mejamu berantakan. Otakmu membayar pajaknya tiap menit. #psikologi #faktapsikologi #perilakumanusia #kebiasaananeh",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-11T07:02:59.000Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7717938409448230152?utm_campaign=tt4d_open_api&utm_source=sbaw7h4ebe91wqmv9u",
-      "metrics": {
-        "views": 414,
-        "likes": 14,
-        "reactions": 14,
-        "comments": 0,
-        "shares": 1,
-        "saves": 0,
-        "raw": {
-          "views": 414,
-          "likes": 14,
-          "comments": 0,
-          "shares": 1
-        }
-      },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2595,7 +2560,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2620,7 +2585,7 @@
           "comments": 2
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2645,7 +2610,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2670,7 +2635,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2695,7 +2660,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2720,7 +2685,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2745,7 +2710,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2770,7 +2735,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2795,7 +2760,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2820,7 +2785,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2845,7 +2810,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2870,7 +2835,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2895,7 +2860,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2920,7 +2885,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2945,7 +2910,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2970,7 +2935,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -2995,7 +2960,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -3020,7 +2985,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -3045,7 +3010,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -3070,7 +3035,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -3095,7 +3060,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -3120,7 +3085,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -3145,7 +3110,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -3170,7 +3135,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     },
     {
@@ -3195,7 +3160,7 @@
           "comments": 2
         }
       },
-      "metricsUpdatedAt": "2026-12-20T17:19:17.536Z",
+      "metricsUpdatedAt": "2026-12-20T21:11:22.143Z",
       "error": null
     }
   ]
