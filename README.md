@@ -11,6 +11,7 @@
 [![Status](https://img.shields.io/badge/status-aktif-success.svg)](https://tahukahpikiran.github.io/3d-dashboard/)
 [![GitHub Issues](https://img.shields.io/github/issues/tahukahpikiran/3d-dashboard.svg)](https://github.com/tahukahpikiran/3d-dashboard/issues)
 [![GitHub Pull Requests](https://img.shields.io/github/issues-pr/tahukahpikiran/3d-dashboard.svg)](https://github.com/tahukahpikiran/3d-dashboard/pulls)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 </div>
 
@@ -278,6 +279,7 @@ setelah login.
 
 ## 📄 License
 
-Repository ini belum memiliki file lisensi. Seluruh hak cipta milik pemilik
-channel Tahukah Pikiran; kode dan asetnya tidak dilisensikan untuk dipakai
-ulang tanpa izin.
+Kode repository ini berlisensi [MIT](LICENSE). Lisensi tersebut hanya
+berlaku untuk kode dan dokumentasi di repository ini. Nama dan logo
+Tahukah Pikiran, data channel, akun, token, dan kredensial tidak ikut
+dilisensikan atau diberikan.

@@ -10,6 +10,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.4"
   },
+  "license": "MIT",
   "name": "tahukah-pikiran-3d-dashboard",
   "private": true,
   "scripts": {
