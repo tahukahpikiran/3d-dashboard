@@ -142,5 +142,5 @@ export const integrations = [
   { id: 'buffer', name: 'Buffer API', status: 'Menunggu API key', note: 'Satu personal API key untuk antrean, posting terkirim, error, dan metrik tiga channel.' },
   { id: 'youtube', name: 'YouTube API', status: 'Menunggu kredensial', note: 'Data API untuk video publik dan statistik channel, termasuk upload manual Studio.' },
   { id: 'tiktok', name: 'TikTok API', status: 'Menunggu OAuth', note: 'Display API untuk profil, follower, dan metrik video publik setelah aplikasi disetujui.' },
-  { id: 'facebook', name: 'Facebook API', status: 'Menunggu token Page', note: 'Graph API untuk Page, Reels, follower, dan insights.' },
+  { id: 'facebook', name: 'Facebook API', status: 'Menunggu otorisasi Page', note: 'Graph API baca saja untuk Page, Reels, follower, dan insights; antrean tetap Buffer.' },
 ];

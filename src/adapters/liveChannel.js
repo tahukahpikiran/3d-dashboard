@@ -1,5 +1,5 @@
 /**
- * Data channel langsung dari backend Cloudflare (YouTube + TikTok).
+ * Data channel langsung dari backend Cloudflare (YouTube, TikTok, Facebook).
  * Backend memegang kredensial dan cache 10 menit; frontend hanya memakai
  * token sesi login dashboard. Buffer tetap dari sinkronisasi 4 jam.
  */
@@ -31,6 +31,13 @@ export async function fetchLiveChannel(config, { force = false } = {}) {
 
 export async function connectTikTok(config, code) {
   return liveFetch(config, '/tiktok/connect', {
+    method: 'POST',
+    body: JSON.stringify({ code: code.trim() }),
+  });
+}
+
+export async function connectFacebook(config, code) {
+  return liveFetch(config, '/facebook/connect', {
     method: 'POST',
     body: JSON.stringify({ code: code.trim() }),
   });
@@ -76,9 +83,9 @@ function mergeVideos(posts, platform, videos) {
       publishedAt: video.publishedAt || existing?.publishedAt || null,
       metrics: {
         ...(existing?.metrics || {}),
-        views: video.views,
-        likes: video.likes,
-        comments: video.comments,
+        ...(video.views != null ? { views: video.views } : {}),
+        ...(video.likes != null ? { likes: video.likes } : {}),
+        ...(video.comments != null ? { comments: video.comments } : {}),
         ...(video.shares != null ? { shares: video.shares } : {}),
       },
       metricsUpdatedAt: null,
@@ -100,6 +107,13 @@ export function mergeLiveChannelData(channelData, live) {
     });
     posts = mergeVideos(posts, 'youtube', live.youtube.videos);
   }
+  if (live.facebook?.status === 'ok') {
+    upsertChannel(channels, 'facebook', {
+      name: live.facebook.name,
+      followers: live.facebook.followerCount,
+    });
+    posts = mergeVideos(posts, 'facebook', live.facebook.videos);
+  }
   if (live.tiktok?.status === 'ok') {
     upsertChannel(channels, 'tiktok', {
       name: live.tiktok.name,
@@ -116,6 +130,9 @@ export function mergeLiveChannelData(channelData, live) {
       fetchedAt: live.fetchedAt,
       cached: live.cached,
       tiktokConnected: live.tiktokConnected,
+      facebookConnected: live.facebookConnected,
+      facebookStatus: live.facebook?.status,
+      facebookMessage: live.facebook?.message,
       youtubeStatus: live.youtube?.status,
       tiktokStatus: live.tiktok?.status,
       youtubeMessage: live.youtube?.message,

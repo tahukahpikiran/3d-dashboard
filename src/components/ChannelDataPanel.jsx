@@ -111,14 +111,15 @@ export function ChannelDataSummary({ channelData, loading, liveChannel, backendL
           <strong>{SOURCE_LABEL[status] ?? status}</strong>
           <span>Sinkronisasi terakhir: {formatWib(channelData?.generatedAt)}</span>
           {liveChannel?.fetchedAt ? (
-            <span>Data langsung YouTube dan TikTok diperbarui {formatWib(liveChannel.fetchedAt)}{liveChannel.cached ? ' (cache backend, maks 10 menit)' : ''}. Buffer dan Facebook mengikuti sinkronisasi 4 jam.</span>
+            <span>Data langsung YouTube, TikTok, dan Facebook diperbarui {formatWib(liveChannel.fetchedAt)}{liveChannel.cached ? ' (cache backend, maks 10 menit)' : ''}. Antrean Buffer mengikuti sinkronisasi 4 jam.</span>
           ) : (
             <span>{backendLoggedIn
-              ? 'Data langsung belum termuat. Tekan Muat ulang data untuk menarik YouTube dan TikTok sekarang.'
-              : 'Login di menu Data untuk data YouTube dan TikTok yang segar. Tanpa login, angka mengikuti sinkronisasi 4 jam.'}</span>
+              ? 'Data langsung belum termuat. Tekan Muat ulang data untuk menarik YouTube, TikTok, dan Facebook sekarang.'
+              : 'Login di menu Data untuk data YouTube, TikTok, dan Facebook yang segar. Tanpa login, angka mengikuti sinkronisasi 4 jam.'}</span>
           )}
           {liveChannel?.youtube?.status !== 'ok' && liveChannel?.youtube?.message ? <span>{liveChannel.youtube.message}</span> : null}
           {liveChannel?.tiktok?.status !== 'ok' && liveChannel?.tiktok?.message ? <span>{liveChannel.tiktok.message}</span> : null}
+          {liveChannel?.facebook?.status !== 'ok' && liveChannel?.facebook?.message ? <span>{liveChannel.facebook.message}</span> : null}
         </div>
         <button className="button" type="button" onClick={onRefresh} disabled={loading}>
           <RefreshCw aria-hidden="true" /> {loading ? 'Memuat…' : 'Muat ulang data'}

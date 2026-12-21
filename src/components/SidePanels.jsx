@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Cable, ChevronDown, Plug } from 'lucide-react';
 import { ChannelQueueList, PlatformIcon, formatWib, integrationStatus, queueByChannel } from './ChannelDataPanel.jsx';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
-import { connectTikTok, connectYouTube, fetchLiveChannel, fetchYouTubeQueue } from '../adapters/liveChannel.js';
+import { connectFacebook, connectTikTok, connectYouTube, fetchLiveChannel, fetchYouTubeQueue } from '../adapters/liveChannel.js';
 
 function nextScheduleIndex(schedule) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -192,27 +192,31 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
   const [tiktokCode, setTiktokCode] = useState('');
   const [youtubeCode, setYoutubeCode] = useState('');
   const [youtubeMessage, setYoutubeMessage] = useState('');
+  const [facebookCode, setFacebookCode] = useState('');
+  const [facebookMessage, setFacebookMessage] = useState('');
   const [openChannel, setOpenChannel] = useState(undefined);
   const loggedIn = backendReady(config);
 
   const youtubeConnected = Boolean(youtubeQueue?.connected || live?.youtube?.status === 'ok');
   const tiktokConnected = Boolean(live?.tiktok?.status === 'ok' || live?.tiktokConnected);
   const facebookChannel = channelData?.channels?.find((channel) => channel.platform === 'facebook');
+  const facebookConnected = Boolean(live?.facebook?.status === 'ok' || live?.facebookConnected);
 
   useEffect(() => {
     if (openChannel !== undefined) return;
     if (!loggedIn) { setOpenChannel(null); return; }
     if (youtubeQueue && !youtubeConnected) setOpenChannel('youtube');
     else if (live && !tiktokConnected) setOpenChannel('tiktok');
+    else if (live && !facebookConnected) setOpenChannel('facebook');
     else if (live && youtubeQueue) setOpenChannel(null);
-  }, [loggedIn, live, youtubeQueue, youtubeConnected, tiktokConnected, openChannel]);
+  }, [loggedIn, live, youtubeQueue, youtubeConnected, tiktokConnected, facebookConnected, openChannel]);
 
   const toggleChannel = (id) => setOpenChannel((current) => (current === id ? null : id));
 
   async function loadFresh() {
     try {
       setLive(await fetchLiveChannel(config, { force: true }));
-      setLiveMessage('Data segar dimuat dari YouTube dan TikTok.');
+      setLiveMessage('Data segar dimuat dari YouTube, TikTok, dan Facebook.');
     } catch (error) {
       setLiveMessage(error.status === 429
         ? `Baru saja dimuat. Coba lagi dalam ${error.retryAfterSeconds || 120} detik.`
@@ -239,6 +243,17 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
       setYoutubeQueue(await fetchYouTubeQueue(config, { force: true }).catch(() => null));
     } catch (error) {
       setYoutubeMessage(error.message);
+    }
+  }
+  async function saveFacebookCode(event) {
+    event.preventDefault();
+    try {
+      await connectFacebook(config, facebookCode);
+      setFacebookCode('');
+      setFacebookMessage('Facebook terhubung ke backend. Memuat data segar…');
+      setLive(await fetchLiveChannel(config, { force: true }).catch(() => null));
+    } catch (error) {
+      setFacebookMessage(error.message);
     }
   }
   async function loadFreshQueue() {
@@ -269,6 +284,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
 
   const youtubeBadge = !loggedIn ? 'Belum login' : youtubeConnected ? 'Terhubung' : youtubeQueue || live ? 'Belum terhubung' : 'Memeriksa…';
   const tiktokBadge = !loggedIn ? 'Belum login' : tiktokConnected ? 'Terhubung' : live ? 'Belum terhubung' : 'Memeriksa…';
+  const facebookBadge = !loggedIn ? 'Lewat Buffer' : facebookConnected ? 'Terhubung' : live ? 'Belum terhubung' : 'Memeriksa…';
 
   return (
       <div className="data-panel-body">
@@ -369,20 +385,47 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
 
           <ChannelAccordion
             id="facebook" platform="facebook" name="Facebook"
-            badge="Lewat Buffer" badgeTone="info"
+            badge={facebookBadge} badgeTone={facebookConnected ? 'ok' : loggedIn ? 'warn' : 'info'}
             open={openChannel === 'facebook'} onToggle={() => toggleChannel('facebook')}
           >
             <p className="panel-note" role="status">
-              {facebookChannel
-                ? `${facebookChannel.name || 'Page Tahukah Pikiran'}, ${numberOrDash(facebookChannel.postCount)} posting, ${numberOrDash(facebookChannel.scheduledCount)} antrean Buffer.`
-                : 'Data Facebook belum terbaca dari sinkronisasi Buffer.'}
-              {' '}Sinkronisasi terakhir: {formatWib(channelData?.generatedAt)}.
+              {loggedIn && live?.facebook?.status === 'ok'
+                ? `Terhubung langsung (${live.facebook.name || 'Page Tahukah Pikiran'}), follower ${numberOrDash(live.facebook.followerCount)}.`
+                : loggedIn && live?.facebook?.message
+                  ? live.facebook.message
+                  : facebookChannel
+                    ? `${facebookChannel.name || 'Page Tahukah Pikiran'}, ${numberOrDash(facebookChannel.postCount)} posting, ${numberOrDash(facebookChannel.scheduledCount)} antrean Buffer.`
+                    : 'Data Facebook belum terbaca dari sinkronisasi Buffer.'}
+              {' '}Antrean Facebook tetap lewat Buffer, sinkronisasi terakhir: {formatWib(channelData?.generatedAt)}.
             </p>
-            <p className="panel-note">
-              Facebook belum terhubung langsung; antrean dan metriknya masuk lewat Buffer
-              dengan sinkronisasi 4 jam karena kuota Buffer Free, dan metrik bisa terlambat
-              sampai sekitar 24 jam.
-            </p>
+            {loggedIn ? (
+              <>
+                <p className="panel-note">
+                  Izin hanya membaca Page dan insights, tanpa izin posting.
+                  Hubungkan: buka halaman otorisasi, login profil pengelola Page
+                  Tahukah Pikiran, izinkan, salin kode dari halaman callback,
+                  lalu tempel di sini. Kode hanya berlaku sekali dan cepat kedaluwarsa.
+                </p>
+                <button className="button wide" type="button" onClick={loadFresh}>Muat data segar</button>
+                <a className="button wide" href={`${import.meta.env.BASE_URL}facebook-auth.html`} target="_blank" rel="noreferrer">
+                  {facebookConnected ? 'Hubungkan ulang Facebook' : 'Hubungkan Facebook'}
+                </a>
+                <form className="task-form" onSubmit={saveFacebookCode}>
+                  <label>Kode otorisasi Facebook
+                    <input autoComplete="off" value={facebookCode} onChange={(e) => setFacebookCode(e.target.value)} />
+                  </label>
+                  <button className="button primary wide" type="submit" disabled={!facebookCode.trim()}>Simpan kode</button>
+                </form>
+                {facebookMessage ? <p className="panel-note" role="status">{facebookMessage}</p> : null}
+                {liveMessage ? <p className="panel-note" role="status">{liveMessage}</p> : null}
+              </>
+            ) : (
+              <p className="panel-note">
+                Login dulu untuk menghubungkan Page Facebook langsung. Tanpa login,
+                antrean dan metrik Facebook masuk lewat Buffer dengan sinkronisasi
+                4 jam, dan metrik bisa terlambat sampai sekitar 24 jam.
+              </p>
+            )}
           </ChannelAccordion>
         </div>
 
@@ -406,7 +449,7 @@ export function DataPanel({ channelData, integrations, backendConfig, onSaveBack
     let cancelled = false;
     fetchLiveChannel(backendConfig)
       .then((data) => { if (!cancelled) setLive(data); })
-      .catch(() => { if (!cancelled) setLive({ youtube: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' }, tiktok: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' } }); });
+      .catch(() => { if (!cancelled) setLive({ youtube: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' }, tiktok: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' }, facebook: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' } }); });
     return () => { cancelled = true; };
   }, [backendConfig, loggedIn]);
 
@@ -414,7 +457,7 @@ export function DataPanel({ channelData, integrations, backendConfig, onSaveBack
   const connectedCount = loggedIn
     ? Number(Boolean(youtubeQueue?.connected || live?.youtube?.status === 'ok'))
       + Number(Boolean(live?.tiktok?.status === 'ok' || live?.tiktokConnected))
-      + Number(syncedPlatforms.has('facebook'))
+      + Number(Boolean(live?.facebook?.status === 'ok' || live?.facebookConnected || syncedPlatforms.has('facebook')))
     : ['youtube', 'tiktok', 'facebook'].filter((platform) => syncedPlatforms.has(platform)).length;
 
   const tabs = [

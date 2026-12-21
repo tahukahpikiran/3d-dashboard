@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hubungkan Facebook — Tahukah Pikiran Dashboard</title>
+<style>
+  body { margin: 0; background: #f3ead9; color: #211d19; font-family: Georgia, serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; line-height: 1.65; }
+  h1 { font-size: 2rem; line-height: 1.15; }
+  label { display: block; font-weight: 700; margin-top: 1.5rem; }
+  input { box-sizing: border-box; width: 100%; padding: .8rem; margin-top: .4rem; border: 1px solid #8d7a5c; background: #fff8ea; color: inherit; font: inherit; }
+  button { margin-top: 1rem; padding: .8rem 1.1rem; border: 0; background: #9a3f2c; color: #fff8ea; font: inherit; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .note { color: #5d5347; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hubungkan Page Facebook</h1>
+  <p>Halaman ini membuat alamat otorisasi Facebook untuk dashboard Tahukah Pikiran. Izin yang diminta hanya membaca: daftar Page yang kamu kelola (<code>pages_show_list</code>), engagement Page (<code>pages_read_engagement</code>), konten Page (<code>pages_read_user_content</code>), dan insights (<code>read_insights</code>). Dashboard tidak meminta izin posting atau mengelola Page.</p>
+  <p>Login dengan profil Facebook yang mengelola Page Tahukah Pikiran, lalu pilih Page tersebut bila Facebook menanyakan Page mana yang boleh diakses.</p>
+  <label for="app-id">App ID Meta</label>
+  <input id="app-id" autocomplete="off" spellcheck="false" inputmode="numeric" value="28441338868876318">
+  <button id="authorize" type="button">Lanjut otorisasi Facebook</button>
+  <p class="note">App ID adalah pengenal publik aplikasi dan hanya dipakai di browser ini untuk membuat alamat otorisasi. Jangan masukkan App Secret di halaman ini. App Secret hanya dipasang sebagai secret di Cloudflare Worker.</p>
+</main>
+<script>
+  const input = document.getElementById('app-id');
+  const button = document.getElementById('authorize');
+  const syncButton = () => { button.disabled = !/^\d{8,}$/.test(input.value.trim()); };
+  input.addEventListener('input', syncButton);
+  syncButton();
+  button.addEventListener('click', () => {
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map((value) => value.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem('facebook-oauth-state', state);
+    const params = new URLSearchParams({
+      client_id: input.value.trim(),
+      redirect_uri: 'https://tahukahpikiran.github.io/3d-dashboard/facebook-callback.html',
+      response_type: 'code',
+      scope: 'pages_show_list,pages_read_engagement,pages_read_user_content,read_insights',
+      state
+    });
+    location.href = 'https://www.facebook.com/v21.0/dialog/oauth?' + params.toString();
+  });
+</script>
+</body>
+</html>

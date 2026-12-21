@@ -58,11 +58,12 @@ batas itu. Bila batas terlampaui, layanan berhenti sementara sampai reset
 harian (00.00 UTC), bukan otomatis menagih. Biaya baru muncul bila user
 sendiri upgrade ke paket berbayar.
 
-## Data channel langsung (YouTube dan TikTok)
+## Data channel langsung (YouTube, TikTok, dan Facebook)
 
-Buffer dan Facebook tetap disinkronkan 4 jam sekali lewat GitHub Actions
-karena kuota Buffer Free (3.000 request per 30 hari) dan metrik Buffer
-diperbarui harian. YouTube dan TikTok langsung ditarik backend saat diminta:
+Antrean dan metrik Buffer tetap disinkronkan 4 jam sekali lewat GitHub
+Actions karena kuota Buffer Free (3.000 request per 30 hari) dan metrik
+Buffer diperbarui harian. YouTube, TikTok, dan Facebook Page langsung
+ditarik backend saat diminta:
 
 1. Di Cloudflare Worker -> Settings -> Variables and Secrets, tambahkan
    secret `YOUTUBE_API_KEY`, `TIKTOK_CLIENT_KEY`, dan
@@ -132,6 +133,51 @@ Backend meng-cache antrean 10 menit di KV; muat paksa dibatasi 1 kali per
 2 menit per sesi. Bila izin dicabut atau kedaluwarsa, dashboard meminta
 hubungkan ulang. Backend tidak bisa mengupload, mengubah, atau menghapus
 video: izinnya hanya membaca.
+
+## Facebook Page langsung (Graph API)
+
+Backend membaca Page Tahukah Pikiran lewat Facebook Graph API dengan izin
+baca saja: `pages_show_list`, `pages_read_engagement`,
+`pages_read_user_content`, dan `read_insights`. Yang dibaca: nama Page,
+follower, Reels terbaru beserta views insights bila tersedia, dan insights
+Page dasar. Antrean posting Facebook tetap lewat Buffer; backend tidak
+meminta izin posting dan tidak bisa memposting, mengubah, atau menghapus
+konten. Page access token disimpan di KV privat (`facebook-page`), tanpa
+enkripsi tambahan, dan data langsung hanya tampil untuk sesi login.
+
+Setup sekali:
+
+1. Meta for Developers -> app **Tahukah Pikiran Dashboard** (App ID
+   `28441338868876318`). Tambahkan produk/use case Facebook Login atau
+   "Manage everything on your Page", lalu aktifkan izin
+   `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`,
+   dan `read_insights`. Selama app dalam mode development, izin itu bisa
+   dipakai akun pemilik app/Page tanpa app review.
+2. Di pengaturan Facebook Login, isi **Valid OAuth Redirect URIs** persis:
+   `https://tahukahpikiran.github.io/3d-dashboard/facebook-callback.html`
+3. App settings -> Basic: App Domains `tahukahpikiran.github.io`, Privacy
+   Policy URL `https://tahukahpikiran.github.io/3d-dashboard/privacy.html`,
+   Terms of Service URL
+   `https://tahukahpikiran.github.io/3d-dashboard/terms.html`.
+4. Salin App ID dan App Secret ke password manager. Jangan kirim App
+   Secret lewat chat.
+5. Cloudflare Worker -> Settings -> Variables and Secrets, tambahkan
+   secret `FACEBOOK_APP_ID` dan `FACEBOOK_APP_SECRET`.
+6. Tempel ulang `backend/cloudflare-worker.js` terbaru, Deploy. Binding
+   `TASKS_KV` dan secret lain tidak berubah.
+7. Login dashboard menu Data -> Koneksi -> Facebook -> **Hubungkan
+   Facebook**: login profil pengelola Page Tahukah Pikiran, izinkan, salin
+   kode dari halaman callback, tempel ke field kode, tekan **Simpan kode**.
+   Kode hanya berlaku sekali dan cepat kedaluwarsa.
+8. Backend menukar kode menjadi Page access token Page Tahukah Pikiran
+   (Page ID `1443747985496816` dipilih bila ada di daftar Page akun itu)
+   dan menyimpannya di KV privat. Buka menu Evaluasi untuk melihat follower
+   dan Reels langsung; antrean Facebook tetap dari Buffer.
+
+Backend meng-cache data langsung 10 menit di KV; muat paksa dibatasi
+1 kali per 2 menit per sesi. Bila izin dicabut atau token tidak berlaku,
+dashboard meminta hubungkan ulang dan data Facebook sementara kembali
+lewat Buffer.
 
 ## Jadwal kerja Kuro
 
