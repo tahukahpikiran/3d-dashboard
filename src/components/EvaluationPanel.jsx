@@ -2,10 +2,11 @@ import { BarChart3, Clapperboard, Eye, Heart, History, MessageCircle, NotebookPe
 import { useMemo, useState } from 'react';
 import { ChannelDataSummary, PlatformIcon } from './ChannelDataPanel.jsx';
 import ProcessHistory from './ProcessHistory.jsx';
+import LongFormPanel from './LongFormPanel.jsx';
 
 const initialForm = { title: '', platform: 'YouTube', kind: 'Utama', views: 0, likes: 0, comments: 0, shares: 0 };
 
-export default function EvaluationPanel({ channelData, channelDataLoading, liveChannel, backendLoggedIn, onRefreshChannelData, youtubeQueue, queueMessage, metrics, onCreateMetric, onDeleteMetric, batches, workSchedules, employees, routineLoading, routineMessage }) {
+export default function EvaluationPanel({ channelData, channelDataLoading, liveChannel, backendLoggedIn, onRefreshChannelData, youtubeQueue, queueMessage, metrics, onCreateMetric, onDeleteMetric, batches, longformEpisodes, longformMessage, backendConfig, showToast, workSchedules, employees, routineLoading, routineMessage }) {
   const [form, setForm] = useState(initialForm);
   const [tab, setTab] = useState('api');
   const [historyTab, setHistoryTab] = useState('batch');
@@ -82,11 +83,26 @@ export default function EvaluationPanel({ channelData, channelDataLoading, liveC
             <button type="button" role="tab" aria-selected={historyTab === 'batch'} className={`tab-button queue-tab-button ${historyTab === 'batch' ? 'active' : ''}`} onClick={() => setHistoryTab('batch')}>
               <Clapperboard aria-hidden="true" /><span className="queue-tab-label">Riwayat batch</span>
             </button>
+            <button type="button" role="tab" aria-selected={historyTab === 'longform'} className={`tab-button queue-tab-button ${historyTab === 'longform' ? 'active' : ''}`} onClick={() => setHistoryTab('longform')}>
+              <Clapperboard aria-hidden="true" /><span className="queue-tab-label">Riwayat long-form</span>
+            </button>
             <button type="button" role="tab" aria-selected={historyTab === 'metric'} className={`tab-button queue-tab-button ${historyTab === 'metric' ? 'active' : ''}`} onClick={() => setHistoryTab('metric')}>
               <History aria-hidden="true" /><span className="queue-tab-label">Riwayat metrik ({metrics.length})</span>
             </button>
           </div>
-          {historyTab === 'batch' ? (
+          {historyTab === 'longform' ? (
+            <LongFormPanel
+              episodes={longformEpisodes}
+              loading={routineLoading}
+              message={longformMessage}
+              employees={employees}
+              backendConfig={backendConfig}
+              loggedIn={backendLoggedIn}
+              onEpisodeChange={() => {}}
+              showToast={showToast}
+              readOnly
+            />
+          ) : historyTab === 'batch' ? (
             <ProcessHistory
               batches={batches}
               schedules={workSchedules}

@@ -11,7 +11,7 @@ function routineStatusClass(status) {
 }
 
 function RoutineWork({ employee, routine }) {
-  const { schedules, stages, loggedIn, loading, message } = routine;
+  const { schedules, stages, longformStages = [], loggedIn, loading, message } = routine;
   if (!loggedIn) {
     return (
       <p className="panel-note" role="status">
@@ -20,7 +20,7 @@ function RoutineWork({ employee, routine }) {
       </p>
     );
   }
-  if (loading && !schedules.length && !stages.length) {
+  if (loading && !schedules.length && !stages.length && !longformStages.length) {
     return <p className="empty-copy">Memuat pekerjaan rutin {employee.name}.</p>;
   }
   const items = [
@@ -39,6 +39,15 @@ function RoutineWork({ employee, routine }) {
       title: `${item.label} · ${item.batchLabel}`,
       meta: item.updatedAt ? `Diperbarui ${formatUpdated(item.updatedAt)} WIB` : '',
       note: item.note || '',
+      status: item.status,
+      sortTime: new Date(item.updatedAt || 0).getTime() || 0,
+    })),
+    ...longformStages.map((item) => ({
+      key: `longform-${item.episodeId}-${item.key}`,
+      kind: 'Tahap long-form',
+      title: `${item.label} · ${item.episodeTitle}`,
+      meta: item.updatedAt ? `Diperbarui ${formatUpdated(item.updatedAt)} WIB` : '',
+      note: item.revisionNote || item.note || '',
       status: item.status,
       sortTime: new Date(item.updatedAt || 0).getTime() || 0,
     })),
@@ -66,7 +75,7 @@ function RoutineWork({ employee, routine }) {
       ) : (
         <p className="empty-copy">
           Belum ada pekerjaan rutin terjadwal untuk {employee.name}.
-          Tahap batch dan jadwal cek akan tampil di sini begitu Kuro menyinkronkannya.
+          Tahap batch, tahap long-form, dan jadwal cek akan tampil di sini begitu Kuro menyinkronkannya.
         </p>
       )}
     </>
@@ -156,7 +165,7 @@ export default function EmployeePanel({ employee, status, tasks, routine, backen
     }
   }
 
-  const routineCount = routine.loggedIn ? routine.schedules.length + routine.stages.length : 0;
+  const routineCount = routine.loggedIn ? routine.schedules.length + routine.stages.length + (routine.longformStages?.length || 0) : 0;
   const totalCount = tasks.length + routineCount;
 
   return (

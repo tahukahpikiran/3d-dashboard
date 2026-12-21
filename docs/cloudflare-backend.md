@@ -269,14 +269,54 @@ python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py preview-
 python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py preview-delete <preview-key>
 ```
 
+## Papan produksi long-form
+
+Episode panjang tampil di modal **Tugas** tab **Long-form**, bukan menu
+tersendiri. Datanya disimpan backend di KV `longform-episodes` dan hanya
+terbaca sesi login lewat `GET /longform`; publik tidak melihatnya. Kuro
+menulis lewat `PUT /longform` dan memperbarui tahap/bab lewat
+`PATCH /longform/:id` dengan token khusus Kuro.
+
+Tahap episode: Struktur narasi (Laras + Rara), Tes adegan (Nino),
+Persetujuan gaya (user, gerbang), Produksi per bab (Nino), QC (Qila),
+Konfirmasi final (user, gerbang), Penjadwalan (Saka), Tayang (Mona), dan
+Evaluasi (Arka). Laras produsernya: mengoordinasikan pekerja lain, bukan
+merangkap semua. Bab episode membawa status, rentang waktu, kata kunci
+layar, catatan, dan lampiran. Tahap long-form aktif tampil juga di tab
+Tugas employee penanggung jawabnya, dan episode lama tetap bisa dibuka di
+tab Long-form serta Evaluasi -> Riwayat -> Riwayat long-form; log tidak
+dihapus.
+
+Lampiran tahap/bab memakai sistem attachments KV yang sama (md/png/mp4/pdf
+dan tipe lain yang diterima lampiran hasil tugas). Gerbang Persetujuan
+gaya dan Konfirmasi final hanya diputuskan sesi login dashboard:
+`POST /longform/:id/gates/:stageKey/approve` dan `/revise` (catatan revisi
+tercatat, keputusan ulang ditolak 409, token Kuro ditolak 403). Keputusan
+gerbang menaikkan `wake-version` agar penjaga ringan membangunkan Kuro;
+audit mencatat keputusan tanpa isi file dan tanpa catatan revisi.
+
+```text
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py longform-sync <file.json>
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py longform-update <episode-id> <patch.json>
+```
+
+Sinkronisasi mengganti seluruh daftar (maks 24 episode, maks 40 bab per
+episode). Seed Episode 1 ada di `docs/longform-episode-01-seed.json`:
+struktur narasi selesai dengan lampiran naskah yang sama seperti tugas
+Laras, tes adegan hook 0:00-0:30 menunggu, gaya stickman v12 belum
+disetujui, dan tanggal tayang belum ditentukan. Seed hanya dijalankan
+setelah Worker terbaru terdeploy dan endpoint `/longform` aktif.
+
+
 ## Penanda perubahan dan penjaga ringan
 
 `GET /wake-version` adalah satu-satunya endpoint publik selain `/health`.
 Isinya hanya `{"version": <angka>}`: tanpa isi tugas, judul video,
 catatan revisi, atau waktu detail. Nomor versi naik hanya pada aksi user
 dari sesi dashboard: membuat tugas, menyetujui/menolak tugas sensitif,
-menyetujui video final, dan meminta revisi video. Perubahan oleh token
-Kuro (status/hasil tugas, sinkronisasi jadwal/batch, unggah/hapus
+menyetujui video final, meminta revisi video, dan memutuskan gerbang
+long-form. Perubahan oleh token Kuro (status/hasil tugas, sinkronisasi
+jadwal/batch/long-form, unggah/hapus
 preview) tidak menaikkan versi, jadi Kuro tidak membangunkan dirinya
 sendiri berulang-ulang. Respons di-cache 30 detik agar panggilan
 beruntun tidak menghabiskan kuota; perubahan tetap terdeteksi sekitar

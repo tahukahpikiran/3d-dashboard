@@ -838,7 +838,7 @@ a.button { text-decoration: none; }
 .status-tayang { background: var(--status-ready); }
 .status-selesai { background: var(--status-ready); }
 .task-board { display: grid; gap: 1.1rem; }
-.task-tab-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.task-tab-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .batch-subtab-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); border-bottom: 0; padding-bottom: 0; }
 .batch-now-label {
   flex: 0 0 auto;
@@ -985,6 +985,36 @@ a.button { text-decoration: none; }
 .production-decision .task-actions { justify-content: flex-start; }
 .production-decision .button { display: inline-flex; align-items: center; gap: 0.4rem; }
 .production-decision .button svg { width: 1rem; height: 1rem; }
+/* Papan produksi long-form: stepper 9 tahap, gerbang keputusan user,
+   bab episode. Aksen mint hanya untuk gerbang yang menunggu keputusan. */
+.longform-board { display: grid; gap: 1rem; }
+.longform-episode-note { margin: 0.6rem 0 0; color: var(--ink-soft); line-height: 1.55; }
+.longform-stepper { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+.longform-group { margin-top: 1rem; }
+.longform-stages, .longform-chapters { display: grid; margin: 0; padding: 0; list-style: none; }
+.longform-stage, .longform-chapters > li { padding: 0.7rem 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.longform-stage:last-child, .longform-chapters > li:last-child { border-bottom: 0; padding-bottom: 0.1rem; }
+.longform-stage.current { background: var(--paper-hover); padding-inline: 0.7rem; }
+.longform-stage.gate-waiting { border: 1px solid var(--accent); background: var(--mint-soft); padding-inline: 0.7rem; }
+.longform-stage-head, .longform-chapter-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.longform-stage-head strong, .longform-stage-head small,
+.longform-chapter-head strong, .longform-chapter-head small { display: block; }
+.longform-stage-head > div, .longform-chapter-head > div { min-width: 0; }
+.longform-stage-head small, .longform-chapter-head small { color: var(--ink-soft); font-size: 0.8rem; line-height: 1.45; overflow-wrap: anywhere; }
+.longform-stage-head .status, .longform-chapter-head .status { margin-top: 0; white-space: nowrap; }
+.longform-note { margin: 0.45rem 0 0; color: var(--body); line-height: 1.55; overflow-wrap: anywhere; }
+.longform-decisions { display: grid; gap: 0.3rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
+.longform-decisions li { display: flex; align-items: flex-start; gap: 0.45rem; color: var(--ink-soft); font-size: 0.84rem; line-height: 1.45; }
+.longform-decisions svg { width: 1rem; height: 1rem; flex: 0 0 auto; margin-top: 0.12rem; color: var(--accent); }
+.longform-gate-decision { border-top: 1px solid var(--line); padding-top: 0.7rem; }
+@media (max-width: 1100px) {
+  .longform-stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .task-tab-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-subtab-list { grid-template-columns: 1fr; }
+  .longform-stage-head, .longform-chapter-head { flex-direction: column; gap: 0.4rem; }
+}
 @media (max-width: 820px) {
   .batch-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1109,7 +1139,7 @@ a.button { text-decoration: none; }
 }
 
 /* Riwayat proses di menu Evaluasi: semua batch, tanpa saringan jendela */
-.history-subtab-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1rem; }
+.history-subtab-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 1rem; }
 .process-history { display: grid; gap: 1rem; }
 .history-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; }
 .history-search {

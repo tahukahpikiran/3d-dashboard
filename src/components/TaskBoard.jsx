@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, Layers, ListTodo, Trash2 } from 'lucide-react';
+import { BadgeCheck, Clapperboard, Layers, ListTodo, Trash2 } from 'lucide-react';
 import { PRIORITY, STATUS } from '../constants.js';
-import { pendingConfirmationCount } from '../adapters/production.js';
+import { pendingConfirmationCount, pendingLongformGateCount } from '../adapters/production.js';
 import { BatchSummary, ConfirmationQueue } from './ProductionPanel.jsx';
 import { windowBatches } from '../batchSelection.js';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
+import LongFormPanel from './LongFormPanel.jsx';
 
 const ORDER = ['persetujuan', 'dikerjakan', 'menunggu', 'gagal', 'selesai'];
 
-export default function TaskBoard({ tasks, employees, batches, batchesLoading, batchesMessage, backendConfig, loggedIn, onBatchChange, showToast, onStatusChange, onApprove, onReject, onDelete }) {
+export default function TaskBoard({ tasks, employees, batches, batchesLoading, batchesMessage, longformEpisodes, longformMessage, backendConfig, loggedIn, onBatchChange, onLongformEpisodeChange, showToast, onStatusChange, onApprove, onReject, onDelete }) {
   const employeeById = (id) => employees.find((employee) => employee.id === id) ?? employees[0];
   const pendingCount = pendingConfirmationCount(batches);
+  const longformGateCount = pendingLongformGateCount(longformEpisodes);
   const decisionCount = tasks.filter((task) => task.status === 'persetujuan').length;
   // Default: Konfirmasi bila ada final menunggu, selain itu Batch.
   // Begitu user memilih tab sendiri, pilihannya dipertahankan.
   const [pickedTab, setPickedTab] = useState(null);
-  const tab = pickedTab ?? (pendingCount > 0 ? 'konfirmasi' : 'batch');
+  const tab = pickedTab ?? (pendingCount > 0 ? 'konfirmasi' : longformGateCount > 0 ? 'longform' : 'batch');
   // Pilihan manual sub-tab batch: bertahan selama modal Tugas terbuka
   // (termasuk pindah tab), reset otomatis saat modal ditutup karena
   // komponen ini unmount. Sub-tab hanya menampilkan jendela dua batch
@@ -33,6 +35,7 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
   const tabs = [
     { id: 'batch', label: 'Batch', Icon: Layers, badge: 0 },
     { id: 'konfirmasi', label: 'Konfirmasi', Icon: BadgeCheck, badge: pendingCount },
+    { id: 'longform', label: 'Long-form', Icon: Clapperboard, badge: longformGateCount },
     { id: 'papan', label: 'Papan tugas', Icon: ListTodo, badge: decisionCount },
   ];
 
@@ -77,6 +80,21 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
             employees={employees}
             loggedIn={loggedIn}
             onBatchChange={onBatchChange}
+            showToast={showToast}
+          />
+        </div>
+      ) : null}
+
+      {tab === 'longform' ? (
+        <div className="tab-panel" role="tabpanel">
+          <LongFormPanel
+            episodes={longformEpisodes}
+            loading={batchesLoading}
+            message={longformMessage}
+            employees={employees}
+            backendConfig={backendConfig}
+            loggedIn={loggedIn}
+            onEpisodeChange={onLongformEpisodeChange}
             showToast={showToast}
           />
         </div>

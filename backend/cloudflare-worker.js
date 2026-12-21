@@ -39,6 +39,12 @@
 // dihapus setelah batch terjadwal). Konfirmasi akhir video hanya sesi
 // dashboard: POST /batches/:id/videos/:videoId/approve|revise.
 //
+// Papan produksi long-form: GET /longform (sesi) menampilkan episode dan
+// tahapnya. Kuro menulis lewat PUT/PATCH /longform (KURO_TOKEN). Gerbang
+// persetujuan gaya dan konfirmasi final hanya sesi dashboard:
+// POST /longform/:id/gates/:stageKey/approve|revise. Lampiran tahap/bab
+// memakai sistem attachments KV yang sama.
+//
 // Lampiran hasil tugas: PUT/DELETE /attachments/:key hanya KURO_TOKEN,
 // GET hanya sesi dashboard. Isi di KV 'attachment:<key>' dan metadata
 // (nama, tipe, ukuran, waktu) di 'attachment-meta:<key>'. Tugas menunjuk
@@ -795,6 +801,99 @@ async function writeBatches(env, batches) {
   await env.TASKS_KV.put('production-batches', JSON.stringify(batches.slice(-24)));
 }
 
+const LONGFORM_STAGE_KEYS = [
+  'struktur', 'tes_adegan', 'persetujuan_gaya', 'produksi_bab', 'qc',
+  'konfirmasi_final', 'penjadwalan', 'tayang', 'evaluasi',
+];
+const LONGFORM_GATE_KEYS = ['persetujuan_gaya', 'konfirmasi_final'];
+async function readLongform(env) {
+  const raw = await env.TASKS_KV.get('longform-episodes');
+  const list = raw ? JSON.parse(raw) : [];
+  return Array.isArray(list) ? list : [];
+}
+async function writeLongform(env, episodes) {
+  await env.TASKS_KV.put('longform-episodes', JSON.stringify(episodes.slice(-24)));
+}
+function cleanEmployeeIds(value, fallback) {
+  const list = Array.isArray(value) ? value : (fallback ? [fallback] : []);
+  const cleaned = [...new Set(list.map((item) => cleanText(item, 40).trim()).filter(Boolean))];
+  return cleaned.length && cleaned.length <= 4 ? cleaned : null;
+}
+function cleanGateDecision(item) {
+  if (!item || !['approve', 'revise'].includes(item.decision)) return null;
+  return {
+    decision: item.decision,
+    note: cleanText(item.note, 2000),
+    at: cleanDate(item.at, new Date().toISOString()),
+  };
+}
+function cleanLongformStage(stage, now) {
+  if (!stage || !LONGFORM_STAGE_KEYS.includes(stage.key)) return null;
+  const employeeIds = cleanEmployeeIds(stage.employeeIds, stage.employeeId);
+  const attachments = cleanAttachments(stage.attachments || []);
+  const decisionsRaw = Array.isArray(stage.decisions) ? stage.decisions : [];
+  const decisions = decisionsRaw.map(cleanGateDecision);
+  if (!employeeIds || !attachments || decisionsRaw.length > 20 || decisions.some((item) => !item)) return null;
+  return {
+    key: stage.key,
+    label: cleanText(stage.label, 80) || stage.key,
+    employeeId: employeeIds[0],
+    employeeIds,
+    status: BATCH_STATUSES.includes(stage.status) ? stage.status : 'menunggu',
+    note: cleanText(stage.note, 2000),
+    attachments,
+    revisionNote: cleanText(stage.revisionNote, 2000),
+    approvedAt: cleanDate(stage.approvedAt),
+    decisions,
+    updatedAt: cleanDate(stage.updatedAt, now),
+  };
+}
+function cleanLongformChapter(chapter, now) {
+  if (!chapter || typeof chapter !== 'object') return null;
+  const id = cleanText(chapter.id, 80).trim();
+  const title = cleanText(chapter.title, 200).trim();
+  const attachments = cleanAttachments(chapter.attachments || []);
+  if (!id || !title || !attachments) return null;
+  return {
+    id,
+    title,
+    timeRange: cleanText(chapter.timeRange, 40),
+    keyword: cleanText(chapter.keyword, 80),
+    status: BATCH_STATUSES.includes(chapter.status) ? chapter.status : 'menunggu',
+    note: cleanText(chapter.note, 2000),
+    attachments,
+    updatedAt: cleanDate(chapter.updatedAt, now),
+  };
+}
+function cleanLongformEpisode(episode, now) {
+  if (!episode || typeof episode !== 'object') return null;
+  const id = cleanText(episode.id, 80).trim();
+  const title = cleanText(episode.title, 300).trim();
+  if (!id || !title) return null;
+  const stagesRaw = Array.isArray(episode.stages) ? episode.stages : [];
+  const chaptersRaw = Array.isArray(episode.chapters) ? episode.chapters : [];
+  if (stagesRaw.length > LONGFORM_STAGE_KEYS.length || chaptersRaw.length > 40) return null;
+  const stages = stagesRaw.map((stage) => cleanLongformStage(stage, now));
+  const chapters = chaptersRaw.map((chapter) => cleanLongformChapter(chapter, now));
+  if (stages.some((stage) => !stage) || chapters.some((chapter) => !chapter)) return null;
+  if (new Set(stages.map((stage) => stage.key)).size !== stages.length) return null;
+  if (new Set(chapters.map((chapter) => chapter.id)).size !== chapters.length) return null;
+  return {
+    id,
+    code: cleanText(episode.code, 40),
+    title,
+    targetDuration: cleanText(episode.targetDuration, 60),
+    stage: LONGFORM_STAGE_KEYS.includes(episode.stage) ? episode.stage : 'struktur',
+    stages,
+    chapters,
+    notify: Boolean(episode.notify),
+    note: cleanText(episode.note, 2000),
+    airDate: cleanDate(episode.airDate),
+    createdAt: cleanDate(episode.createdAt, now),
+    updatedAt: cleanDate(episode.updatedAt, now),
+  };
+}
+
 
 const ATTACHMENT_TYPES = {
   md: { contentType: 'text/markdown', kind: 'markdown', maxBytes: 2 * 1024 * 1024, accepted: ['text/markdown', 'text/plain', 'text/x-markdown'] },
@@ -1098,6 +1197,127 @@ export default {
       await writeBatches(env, batches);
       await audit(env, { event: 'batch_update', batchId: batch.id, stage: batch.stage });
       return json({ batch });
+    }
+    if (url.pathname === '/longform' && req.method === 'GET') {
+      if (!session) return json({ error: 'unauthorized' }, 401);
+      const episodes = (await readLongform(env))
+        .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+      return json({ episodes });
+    }
+    if (url.pathname === '/longform' && req.method === 'PUT') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => null);
+      const list = Array.isArray(body) ? body : body?.episodes;
+      if (!Array.isArray(list) || list.length > 24) return json({ error: 'invalid longform episodes' }, 400);
+      const now = new Date().toISOString();
+      const episodes = list.map((episode) => cleanLongformEpisode(episode, now));
+      if (episodes.some((episode) => !episode)) return json({ error: 'invalid longform episode item' }, 400);
+      if (new Set(episodes.map((episode) => episode.id)).size !== episodes.length) {
+        return json({ error: 'duplicate longform episode id' }, 400);
+      }
+      await writeLongform(env, episodes);
+      await audit(env, { event: 'longform_sync', count: episodes.length });
+      return json({ episodes });
+    }
+    const gateDecision = url.pathname.match(/^\/longform\/(.+)\/gates\/([a-z_]+)\/(approve|revise)$/);
+    if (gateDecision && req.method === 'POST') {
+      if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      if (!LONGFORM_GATE_KEYS.includes(gateDecision[2])) return json({ error: 'not found' }, 404);
+      const episodes = await readLongform(env);
+      const episode = episodes.find((item) => item.id === decodeURIComponent(gateDecision[1]));
+      const stage = episode?.stages.find((item) => item.key === gateDecision[2]);
+      if (!episode || !stage) return json({ error: 'not found' }, 404);
+      if (stage.status !== 'menunggu_konfirmasi') {
+        return json({ error: 'not_pending_confirmation', status: stage.status }, 409);
+      }
+      const body = await req.json().catch(() => ({}));
+      const note = cleanText(body?.note, 2000);
+      const now = new Date().toISOString();
+      const approve = gateDecision[3] === 'approve';
+      stage.decisions = [...(stage.decisions || []), {
+        decision: gateDecision[3], note, at: now,
+      }].slice(-20);
+      if (approve) {
+        stage.status = 'selesai';
+        stage.approvedAt = now;
+        stage.revisionNote = '';
+        const nextKey = LONGFORM_STAGE_KEYS[LONGFORM_STAGE_KEYS.indexOf(stage.key) + 1];
+        const next = episode.stages.find((item) => item.key === nextKey);
+        if (next) {
+          episode.stage = next.key;
+          if (next.status === 'menunggu') next.status = 'dikerjakan';
+          next.updatedAt = now;
+        }
+      } else {
+        stage.status = 'revisi';
+        stage.approvedAt = null;
+        stage.revisionNote = note;
+        episode.stage = stage.key;
+        const workKey = stage.key === 'persetujuan_gaya' ? 'tes_adegan' : 'produksi_bab';
+        const work = episode.stages.find((item) => item.key === workKey);
+        if (work && work.status === 'selesai') {
+          work.status = 'revisi';
+          work.updatedAt = now;
+        }
+      }
+      stage.updatedAt = now;
+      episode.notify = episode.stages.some(
+        (item) => LONGFORM_GATE_KEYS.includes(item.key) && item.status === 'menunggu_konfirmasi',
+      );
+      episode.updatedAt = now;
+      await writeLongform(env, episodes);
+      await audit(env, {
+        event: approve ? 'longform_gate_disetujui' : 'longform_gate_revisi',
+        ip: clientIp(req), episodeId: episode.id, stageKey: stage.key,
+      });
+      await bumpWakeVersion(env);
+      return json({ episode, stage });
+    }
+    const longformMatch = url.pathname.match(/^\/longform\/(.+)$/);
+    if (longformMatch && req.method === 'PATCH') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => null);
+      if (!body || typeof body !== 'object') return json({ error: 'invalid patch' }, 400);
+      const episodes = await readLongform(env);
+      const episode = episodes.find((item) => item.id === decodeURIComponent(longformMatch[1]));
+      if (!episode) return json({ error: 'not found' }, 404);
+      const now = new Date().toISOString();
+      if (typeof body.title === 'string' && body.title.trim()) episode.title = body.title.slice(0, 300);
+      if (typeof body.code === 'string') episode.code = body.code.slice(0, 40);
+      if (typeof body.targetDuration === 'string') episode.targetDuration = body.targetDuration.slice(0, 60);
+      if (LONGFORM_STAGE_KEYS.includes(body.stage)) episode.stage = body.stage;
+      if (typeof body.notify === 'boolean') episode.notify = body.notify;
+      if (typeof body.note === 'string') episode.note = body.note.slice(0, 2000);
+      if (body.airDate !== undefined) episode.airDate = cleanDate(body.airDate);
+      if (Array.isArray(body.stages)) {
+        for (const patch of body.stages) {
+          const existing = episode.stages.find((item) => item.key === patch?.key);
+          const merged = cleanLongformStage(
+            existing ? { ...existing, ...patch, decisions: existing.decisions } : patch,
+            now,
+          );
+          if (!merged) return json({ error: 'invalid longform stage item' }, 400);
+          if (existing) Object.assign(existing, merged, { updatedAt: now });
+          else episode.stages.push({ ...merged, updatedAt: now });
+        }
+        episode.stages.sort(
+          (a, b) => LONGFORM_STAGE_KEYS.indexOf(a.key) - LONGFORM_STAGE_KEYS.indexOf(b.key),
+        );
+      }
+      if (Array.isArray(body.chapters)) {
+        for (const patch of body.chapters) {
+          const existing = episode.chapters.find((item) => item.id === patch?.id);
+          const merged = cleanLongformChapter(existing ? { ...existing, ...patch } : patch, now);
+          if (!merged) return json({ error: 'invalid longform chapter item' }, 400);
+          if (existing) Object.assign(existing, merged, { updatedAt: now });
+          else episode.chapters.push({ ...merged, updatedAt: now });
+        }
+        if (episode.chapters.length > 40) return json({ error: 'too many longform chapters' }, 400);
+      }
+      episode.updatedAt = now;
+      await writeLongform(env, episodes);
+      await audit(env, { event: 'longform_update', episodeId: episode.id, stage: episode.stage });
+      return json({ episode });
     }
     const attachmentMatch = url.pathname.match(/^\/attachments\/([A-Za-z0-9._-]{1,120})$/);
     if (attachmentMatch && ['PUT', 'GET', 'DELETE'].includes(req.method)) {

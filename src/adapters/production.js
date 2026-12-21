@@ -48,6 +48,31 @@ export async function fetchPreviewObjectUrl(config, previewKey) {
   return URL.createObjectURL(blob);
 }
 
+export async function fetchLongform(config) {
+  if (!backendReady(config)) return null;
+  return productionFetch(config, '/longform');
+}
+
+/** Keputusan gerbang long-form (gaya/final); hanya sesi login yang boleh. */
+export async function decideLongformGate(config, episodeId, stageKey, decision, note = '') {
+  const path = `/longform/${encodeURIComponent(episodeId)}/gates/${encodeURIComponent(stageKey)}/${decision}`;
+  return productionFetch(config, path, {
+    method: 'POST',
+    body: JSON.stringify({ note }),
+  });
+}
+
+export const LONGFORM_GATE_KEYS = ['persetujuan_gaya', 'konfirmasi_final'];
+
+export function pendingLongformGateCount(episodes) {
+  return (episodes || []).reduce(
+    (total, episode) => total + (episode.stages || []).filter(
+      (stage) => LONGFORM_GATE_KEYS.includes(stage.key) && stage.status === 'menunggu_konfirmasi',
+    ).length,
+    0,
+  );
+}
+
 export function pendingConfirmationCount(batches) {
   return (batches || []).reduce(
     (total, batch) => total + (batch.videos || []).filter(

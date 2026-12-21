@@ -11,7 +11,7 @@ import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
 import { fetchLiveChannel, fetchWorkSchedules, fetchYouTubeQueue, mergeLiveChannelData } from './adapters/liveChannel.js';
-import { fetchBatches, pendingConfirmationCount } from './adapters/production.js';
+import { fetchBatches, fetchLongform, pendingConfirmationCount, pendingLongformGateCount } from './adapters/production.js';
 import { windowBatches, windowSchedules } from './batchSelection.js';
 import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
@@ -29,7 +29,7 @@ function employeeStatus(tasks, employeeId, routineStatuses = []) {
 /** Status pekerjaan rutin yang ikut memengaruhi perilaku 3D employee. */
 function routineBehaviorStatuses(routine) {
   const statuses = [];
-  for (const item of [...routine.schedules, ...routine.stages]) {
+  for (const item of [...routine.schedules, ...routine.stages, ...(routine.longformStages || [])]) {
     if (item.status === 'bermasalah' || item.status === 'revisi') statuses.push('gagal');
     else if (item.status === 'dikerjakan') statuses.push('dikerjakan');
   }
@@ -89,6 +89,8 @@ export default function App() {
   const [liveLoading, setLiveLoading] = useState(false);
   const [backendConfig, setBackendConfig] = useState(loadBackendConfig);
   const [batches, setBatches] = useState([]);
+  const [longformEpisodes, setLongformEpisodes] = useState([]);
+  const [longformMessage, setLongformMessage] = useState('');
   const [workSchedules, setWorkSchedules] = useState([]);
   const [routineLoading, setRoutineLoading] = useState(false);
   const [routineMessage, setRoutineMessage] = useState('');
@@ -173,17 +175,24 @@ export default function App() {
     return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', schedule); };
   }, [backendConfig]);
   const loadRoutine = useCallback(async () => {
-    if (!backendReady(backendConfig)) { setBatches([]); setWorkSchedules([]); return; }
+    if (!backendReady(backendConfig)) { setBatches([]); setWorkSchedules([]); setLongformEpisodes([]); setLongformMessage(''); return; }
     setRoutineLoading(true);
-    const [batchResult, scheduleResult] = await Promise.allSettled([
+    const [batchResult, scheduleResult, longformResult] = await Promise.allSettled([
       fetchBatches(backendConfig),
       fetchWorkSchedules(backendConfig),
+      fetchLongform(backendConfig),
     ]);
     if (batchResult.status === 'fulfilled') {
       setBatches(Array.isArray(batchResult.value?.batches) ? batchResult.value.batches : []);
     }
     if (scheduleResult.status === 'fulfilled') {
       setWorkSchedules(Array.isArray(scheduleResult.value?.schedules) ? scheduleResult.value.schedules : []);
+    }
+    if (longformResult.status === 'fulfilled') {
+      setLongformEpisodes(Array.isArray(longformResult.value?.episodes) ? longformResult.value.episodes : []);
+      setLongformMessage('');
+    } else {
+      setLongformMessage('Papan long-form belum bisa dibaca. Worker mungkin belum diperbarui.');
     }
     setRoutineMessage(batchResult.status === 'rejected' || scheduleResult.status === 'rejected'
       ? 'Pekerjaan rutin belum bisa dibaca. Worker mungkin belum diperbarui.'
@@ -227,13 +236,24 @@ export default function App() {
     stages: windowBatches(batches).flatMap((batch) => (batch.stages || [])
       .filter((stage) => stage.employeeId === employee.id)
       .map((stage) => ({ ...stage, batchId: batch.id, batchLabel: batch.label }))),
+    // Tahap long-form aktif milik employee ini (termasuk Laras sebagai
+    // produser dan pekerja terkait). Tahap menunggu di masa depan dan
+    // episode yang sudah selesai dievaluasi tidak menumpuk di tab Tugas.
+    longformStages: longformEpisodes.flatMap((episode) => {
+      const stages = episode.stages || [];
+      if (stages.find((stage) => stage.key === 'evaluasi')?.status === 'selesai') return [];
+      return stages
+        .filter((stage) => (stage.employeeIds?.length ? stage.employeeIds : [stage.employeeId]).includes(employee.id))
+        .filter((stage) => stage.status !== 'menunggu' || episode.stage === stage.key)
+        .map((stage) => ({ ...stage, episodeId: episode.id, episodeTitle: episode.title }));
+    }),
     loggedIn: backendReady(backendConfig),
     loading: routineLoading,
     message: routineMessage,
-  }])), [workSchedules, batches, backendConfig, routineLoading, routineMessage]);
+  }])), [workSchedules, batches, longformEpisodes, backendConfig, routineLoading, routineMessage]);
   const routineCountByEmployee = useMemo(() => Object.fromEntries(employees.map((employee) => {
     const routine = routineByEmployee[employee.id];
-    const active = [...routine.schedules, ...routine.stages]
+    const active = [...routine.schedules, ...routine.stages, ...(routine.longformStages || [])]
       .filter((item) => !['selesai', 'terjadwal', 'tayang'].includes(item.status)).length;
     return [employee.id, active];
   })), [routineByEmployee]);
@@ -246,7 +266,7 @@ export default function App() {
   );
   const activeCount = allTasks.filter((task) => ['menunggu', 'dikerjakan'].includes(task.status)).length;
   const approvalCount = allTasks.filter((task) => task.status === 'persetujuan').length;
-  const productionCount = pendingConfirmationCount(batches);
+  const productionCount = pendingConfirmationCount(batches) + pendingLongformGateCount(longformEpisodes);
 
   const updateTask = useCallback((taskId, changes) => {
     setState((current) => ({
@@ -355,7 +375,7 @@ export default function App() {
       <Modal
         open={activeModal === 'tasks'}
         title="Tugas"
-        description="Ringkasan batch, konfirmasi video final, dan antrean tugas."
+        description="Ringkasan batch, konfirmasi video final, papan long-form, dan antrean tugas."
         onClose={closeModal}
         wide
       >
@@ -365,9 +385,12 @@ export default function App() {
           batches={batches}
           batchesLoading={routineLoading}
           batchesMessage={routineMessage}
+          longformEpisodes={longformEpisodes}
+          longformMessage={longformMessage}
           backendConfig={backendConfig}
           loggedIn={backendReady(backendConfig)}
           onBatchChange={(batch) => setBatches((current) => current.map((item) => (item.id === batch.id ? batch : item)))}
+          onLongformEpisodeChange={(episode) => setLongformEpisodes((current) => current.map((item) => (item.id === episode.id ? episode : item)))}
           showToast={showToast}
           onStatusChange={(taskId, status) => updateTask(taskId, { status })}
           onApprove={(task) => decideTask(task, 'approve')}
@@ -406,6 +429,10 @@ export default function App() {
           youtubeQueue={youtubeQueue}
           queueMessage={queueMessage}
           batches={batches}
+          longformEpisodes={longformEpisodes}
+          longformMessage={longformMessage}
+          backendConfig={backendConfig}
+          showToast={showToast}
           workSchedules={workSchedules}
           employees={employees}
           routineLoading={routineLoading}

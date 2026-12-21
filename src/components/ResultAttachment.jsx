@@ -16,7 +16,7 @@ export function formatFileSize(size) {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
 }
 
-export function AttachmentButtons({ task, onOpen }) {
+export function AttachmentButtons({ task, onOpen, label = 'Lihat hasil' }) {
   const attachments = taskAttachments(task);
   if (!attachments.length) return null;
   return (
@@ -29,7 +29,7 @@ export function AttachmentButtons({ task, onOpen }) {
           onClick={() => onOpen(attachment, task)}
         >
           <Eye aria-hidden="true" />
-          <span>Lihat hasil</span>
+          <span>{label}</span>
           <small>{attachment.name}{attachment.size ? ` · ${formatFileSize(attachment.size)}` : ''}</small>
         </button>
       ))}

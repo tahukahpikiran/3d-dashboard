@@ -48,24 +48,28 @@ pantry. Klik employee untuk zoom-in close-up dan membuka panelnya.
 
 Di balik kantor 3D itu, dashboard adalah alat kerja sungguhan:
 
-- **Tugas** — modal tiga tab: Batch (jendela bergeser dua periode produksi),
+- **Tugas** — modal empat tab: Batch (jendela bergeser dua periode produksi),
   Konfirmasi (preview video final dari KV Cloudflare + Setujui/Minta revisi),
-  dan Papan tugas (termasuk persetujuan tugas sensitif). Pekerjaan rutin tiap
-  employee tampil di tab Tugas employee penanggung jawabnya.
+  Long-form (papan produksi episode panjang dengan gerbang persetujuan gaya
+  dan konfirmasi final), dan Papan tugas (termasuk persetujuan tugas
+  sensitif). Pekerjaan rutin tiap employee, termasuk tahap long-form
+  miliknya, tampil di tab Tugas employee penanggung jawabnya.
 - **Jadwal** — jadwal posting harian WIB dan antrean API tiga channel:
   YouTube dari antrean terjadwal Studio (OAuth, hanya setelah login),
   TikTok dan Facebook dari Buffer.
 - **Evaluasi** — data channel sinkronisasi 4 jam, data langsung
   YouTube/TikTok/Facebook setelah login, catatan metrik manual, dan Riwayat
-  berisi log semua proses batch (tahap, video, catatan revisi, log cek
-  pra/pasca-tayang) tanpa ada yang dihapus.
+  berisi log semua proses batch dan episode long-form (tahap, video/bab,
+  catatan revisi, keputusan gerbang, log cek pra/pasca-tayang) tanpa ada
+  yang dihapus.
 - **Data** — login sesi backend, status koneksi tiap channel, dan status
   integrasi dari keadaan nyata.
 - **Musik** — piano waltz ala Ghibli orisinal yang dirender offline sekali di
   browser, disimpan di IndexedDB, lalu diputar sebagai loop 40 detik.
 
 Backend-nya berupa Cloudflare Worker + KV: sesi login 5 hari, antrean tugas,
-jadwal kerja, papan produksi, preview video final, data channel langsung, dan
+jadwal kerja, papan produksi Shorts dan long-form, preview video final,
+data channel langsung, dan
 penanda perubahan (`wake-version`) yang diperiksa penjaga ringan tiap menit
 agar agen hanya dibangunkan saat ada perintah, persetujuan, atau revisi baru.
 
@@ -100,7 +104,7 @@ YouTube / TikTok / Facebook langsung + antrean YouTube Studio
   -> Cloudflare Worker (secret + token di KV privat)
   -> hanya sesi login dashboard
 
-Tugas, jadwal kerja, papan produksi, preview final
+Tugas, jadwal kerja, papan produksi Shorts/long-form, preview final
   -> Cloudflare Worker + KV
   -> aksi pemilik menaikkan wake-version
   -> penjaga ringan membangunkan agen, hasil kembali ke dashboard
@@ -199,11 +203,13 @@ Buka dashboard live, lalu:
    persetujuan pemilik.
 4. **Pantau produksi** — menu Tugas tab Batch menampilkan periode berjalan
    dan berikutnya; tab Konfirmasi berisi preview video final untuk ditonton
-   lalu disetujui atau diminta revisi per video. Penjadwalan hanya berjalan
-   setelah semua video batch disetujui.
+   lalu disetujui atau diminta revisi per video. Tab Long-form menampilkan
+   episode panjang per tahap dan bab, dengan gerbang Persetujuan gaya dan
+   Konfirmasi final yang diputuskan pemilik dari lampiran preview-nya.
+   Penjadwalan hanya berjalan setelah keputusan yang dibutuhkan disetujui.
 5. **Evaluasi** — bandingkan performa channel dari data sinkronisasi dan data
-   langsung, catat metrik manual, dan telusuri Riwayat batch untuk log
-   proses periode mana pun.
+   langsung, catat metrik manual, dan telusuri Riwayat batch/long-form
+   untuk log proses periode mana pun.
 
 Dokumen pendukung di repository:
 
