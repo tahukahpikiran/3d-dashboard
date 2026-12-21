@@ -30,6 +30,14 @@
 // dihapus setelah batch terjadwal). Konfirmasi akhir video hanya sesi
 // dashboard: POST /batches/:id/videos/:videoId/approve|revise.
 //
+// Penanda perubahan: GET /wake-version publik hanya mengembalikan nomor
+// versi (KV 'wake-version'), tanpa isi tugas/video/catatan. Versi naik
+// hanya pada aksi user dari sesi dashboard (buat tugas, setujui/tolak
+// tugas sensitif, setujui/minta revisi video final) agar penjaga ringan
+// Kuro bangun hanya saat ada pekerjaan. Perubahan KURO_TOKEN tidak
+// menaikkan versi. Respons di-cache singkat agar panggilan beruntun
+// tidak menghabiskan kuota.
+//
 // Hak akses:
 //   Sesi dashboard (token dari /login, umur 5 hari): buat + baca tugas,
 //   setujui/tolak tugas sensitif (POST /tasks/:id/approve|reject), audit, logout.
@@ -91,6 +99,33 @@ async function readTasks(env) {
 }
 async function writeTasks(env, tasks) {
   await env.TASKS_KV.put('tasks', JSON.stringify(tasks.slice(-200)));
+}
+// Naikkan penanda perubahan. Baca-tulis sederhana: bila dua aksi user
+// bersamaan, satu kenaikan bisa hilang, tetapi nilai akhir tetap berbeda
+// dari nilai terakhir yang dilihat penjaga sehingga tetap terdeteksi.
+async function bumpWakeVersion(env) {
+  const current = Number(await env.TASKS_KV.get('wake-version')) || 0;
+  await env.TASKS_KV.put('wake-version', String(current + 1));
+  return current + 1;
+}
+async function handleWakeVersion(req, env) {
+  const cacheKey = new Request(new URL('/wake-version', req.url).toString());
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  }
+  const version = Number(await env.TASKS_KV.get('wake-version')) || 0;
+  const response = new Response(JSON.stringify({ version }), {
+    headers: {
+      'Content-Type': 'application/json',
+      ...CORS,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'public, max-age=30',
+    },
+  });
+  if (cache) await cache.put(cacheKey, response.clone());
+  return response;
 }
 async function audit(env, entry) {
   const raw = await env.TASKS_KV.get('audit');
@@ -575,6 +610,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, ...SECURITY } });
     if (url.pathname === '/health') return json({ ok: true });
+    if (url.pathname === '/wake-version' && req.method === 'GET') return handleWakeVersion(req, env);
     if (url.pathname === '/login' && req.method === 'POST') return handleLogin(req, env);
 
     const session = await sessionOf(req, env);
@@ -699,6 +735,7 @@ export default {
         event: videoDecision[3] === 'approve' ? 'video_disetujui' : 'video_revisi',
         ip: clientIp(req), batchId: batch.id, videoId: video.id,
       });
+      await bumpWakeVersion(env);
       return json({ batch, video });
     }
     const batchMatch = url.pathname.match(/^\/batches\/(.+)$/);
@@ -843,6 +880,7 @@ export default {
         event: 'tugas_dibuat', ip: clientIp(req), taskId: task.id,
         employeeId: task.employeeId, sensitive,
       });
+      await bumpWakeVersion(env);
       return json({ task }, 201);
     }
 
@@ -868,6 +906,7 @@ export default {
         event: approve ? 'tugas_disetujui' : 'tugas_ditolak',
         ip: clientIp(req), taskId: task.id,
       });
+      await bumpWakeVersion(env);
       return json({ task });
     }
     const match = url.pathname.match(/^\/tasks\/(.+)$/);

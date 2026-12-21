@@ -1,8 +1,11 @@
 # Backend Cloudflare realtime
 
 Kode Worker ada di `backend/cloudflare-worker.js`. Dashboard menulis tugas
-langsung ke Worker (tanpa GitHub Issue), membaca status tiap 5 detik, dan
-Kuro memeriksa antrean tiap 5 menit lalu menulis status/hasil kembali.
+langsung ke Worker (tanpa GitHub Issue) dan membaca status tiap 5 detik.
+Kuro tidak lagi memeriksa antrean tiap 5 menit: penjaga ringan memeriksa
+penanda perubahan `GET /wake-version` tiap menit dan hanya membangunkan
+Kuro bila nomor versinya berubah, dengan pemeriksaan cadangan tiap 6 jam
+sebagai jaring pengaman.
 
 ## Setup sekali (dashboard Cloudflare)
 
@@ -187,3 +190,31 @@ python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py batch-up
 python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py preview-upload <preview-key> <video.mp4>
 python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py preview-delete <preview-key>
 ```
+
+## Penanda perubahan dan penjaga ringan
+
+`GET /wake-version` adalah satu-satunya endpoint publik selain `/health`.
+Isinya hanya `{"version": <angka>}`: tanpa isi tugas, judul video,
+catatan revisi, atau waktu detail. Nomor versi naik hanya pada aksi user
+dari sesi dashboard: membuat tugas, menyetujui/menolak tugas sensitif,
+menyetujui video final, dan meminta revisi video. Perubahan oleh token
+Kuro (status/hasil tugas, sinkronisasi jadwal/batch, unggah/hapus
+preview) tidak menaikkan versi, jadi Kuro tidak membangunkan dirinya
+sendiri berulang-ulang. Respons di-cache 30 detik agar panggilan
+beruntun tidak menghabiskan kuota; perubahan tetap terdeteksi sekitar
+semenit oleh penjaga yang memeriksa tiap menit.
+
+Kuota: pemeriksaan tiap menit sekitar 1.440 request dan 1.440 baca KV
+per hari, jauh di bawah batas gratis 100.000 request dan 100.000 baca
+KV per hari. Tulis KV hanya bertambah satu per aksi user di atas, jauh
+di bawah batas 1.000 tulis per hari. Tetap paket gratis, tanpa secret
+baru; bila kuota terlampaui layanan berhenti sementara sampai reset,
+bukan menagih.
+
+Mengaktifkan versi Worker ini: buka Cloudflare dashboard -> Workers &
+Pages -> Worker dashboard -> Edit code, hapus isi lama, tempel seluruh
+isi terbaru `backend/cloudflare-worker.js` dari repo, lalu Deploy.
+Binding `TASKS_KV` dan semua secret yang sudah ada tidak berubah dan
+tidak perlu dibuat ulang. Sesudah Deploy, kabari Kuro agar endpoint
+diperiksa dan penjaga ringannya diaktifkan. Pemeriksaan cadangan tiap
+6 jam tetap jalan sebagai jaring pengaman bila penjaga macet.
