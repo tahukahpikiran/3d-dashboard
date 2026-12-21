@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive, BadgeCheck, Check, Clapperboard, Cloud, Copy, ExternalLink, Film, Link2,
-  ListChecks, RotateCcw, Upload, X,
+  Archive, BadgeCheck, Check, ChevronDown, Clapperboard, Cloud, Copy, ExternalLink, Film,
+  Link2, ListChecks, RefreshCw, RotateCcw, Upload, X,
 } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
 import {
   FLOW_CLOUD_CREDIT_PER_SCENE, FLOW_CLOUD_DAILY_CREDIT_CAP, GOOGLE_FLOW_URL,
   LONGFORM_GATE_KEYS, cancelFlowCloudGenerate, decideFlowScene, decideLongformGate,
-  fetchFlowScenes, latestCurrentWork, requestFlowCloudGenerate,
+  fetchFlowScenes, flowCreditOrderedToday, flowSceneDisplayStatus, latestCurrentWork,
+  requestFlowCloudGenerate,
   requestFlowCloudPriorityBatch, saveFlowShareLink, uploadFlowClip,
 } from '../adapters/production.js';
 import { CurrentWorkLine } from './ActivityLogPanel.jsx';
@@ -123,20 +124,22 @@ function StageDetail({ episode, stage, employees, backendConfig, readOnly, onEpi
 }
 
 
-const FLOW_STATUS_LABEL = {
-  menunggu_generate: 'Menunggu generate',
-  diminta_cloud: 'Diminta generate via Kuro (cloud)',
-  dikerjakan_cloud: 'Sedang digenerate Kuro (cloud)',
-  terupload: 'Terupload, menunggu keputusanmu',
-  disetujui: 'Disetujui',
-  generate_ulang: 'Minta generate ulang',
-};
-
-function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onSceneChange, onOpenAttachment }) {
+function FlowSceneCard({
+  episode, scene, backendConfig, readOnly, showToast, onSceneChange, onOpenAttachment,
+  actionsLocked = false, onBusyChange,
+}) {
   const [note, setNote] = useState('');
   const [shareUrl, setShareUrl] = useState(scene.flowShareUrl || '');
-  const [busy, setBusy] = useState('');
+  const [busy, setBusyState] = useState('');
+  const [detailOpen, setDetailOpen] = useState(false);
   const fileRef = useRef(null);
+  const display = flowSceneDisplayStatus(scene);
+  const locked = Boolean(busy) || actionsLocked;
+
+  function setBusy(value) {
+    setBusyState(value);
+    onBusyChange?.(scene.id, Boolean(value));
+  }
 
   async function copyText(text, label) {
     try {
@@ -150,7 +153,7 @@ function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onS
   async function onFile(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || busy) return;
+    if (!file || locked) return;
     if (!/\.mp4$/i.test(file.name)) {
       showToast('Klip adegan hanya boleh file MP4 hasil unduhan Google Flow.', 'warn');
       return;
@@ -174,7 +177,7 @@ function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onS
   }
 
   async function saveShare() {
-    if (busy || !shareUrl.trim()) return;
+    if (locked || !shareUrl.trim()) return;
     setBusy('share');
     try {
       const data = await saveFlowShareLink(backendConfig, episode.id, scene.id, shareUrl.trim());
@@ -188,7 +191,7 @@ function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onS
   }
 
   async function requestCloud() {
-    if (busy) return;
+    if (locked) return;
     if (!confirm(
       `Perintahkan Kuro generate adegan "${scene.title}" di Google Flow dari browser cloud?\n\n`
       + `Estimasi kredit: ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit gratis (Veo 3.1 Lite, 8 detik). `
@@ -213,7 +216,7 @@ function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onS
   }
 
   async function cancelCloud() {
-    if (busy) return;
+    if (locked) return;
     setBusy('cloud-cancel');
     try {
       const data = await cancelFlowCloudGenerate(backendConfig, episode.id, scene.id);
@@ -227,7 +230,7 @@ function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onS
   }
 
   async function decide(decision) {
-    if (busy) return;
+    if (locked) return;
     if (decision === 'regenerate' && !note.trim()) {
       showToast('Tulis catatan generate ulangnya dulu supaya jelas yang diperbaiki.', 'warn');
       return;
@@ -248,147 +251,157 @@ function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onS
   }
 
   return (
-    <li className={`flow-scene flow-scene-${scene.status}`}>
-      <div className="longform-chapter-head">
-        <div>
+    <li className={`flow-scene flow-scene-${display.key}`}>
+      <div className="flow-scene-row">
+        <div className="flow-scene-main">
           <strong>{scene.order}. {scene.title}</strong>
           <small>
-            Target {scene.durationSeconds} detik
-            {scene.priority ? ` · Prioritas hari pertama ke-${scene.priority}` : ''}
+            {scene.durationSeconds} detik
+            {scene.priority ? ` · Prioritas ${scene.priority}` : ''}
             {scene.uploadedAt ? ` · Terupload ${formatUpdated(scene.uploadedAt)} WIB` : ''}
           </small>
         </div>
-        <span className={`status status-flow-${scene.status}`}>
-          {FLOW_STATUS_LABEL[scene.status] || scene.status}
-        </span>
+        <span className={`status status-flow-${display.key}`}>{display.label}</span>
+        <div className="flow-scene-primary">
+          {!readOnly && display.canGenerate ? (
+            <button className="button approve" type="button" disabled={locked} onClick={requestCloud}>
+              <Cloud aria-hidden="true" />
+              {busy === 'cloud' ? 'Mengirim…' : `Generate via Kuro · ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`}
+            </button>
+          ) : null}
+          {!readOnly && display.canCancel ? (
+            <button className="button reject" type="button" disabled={locked} onClick={cancelCloud}>
+              <X aria-hidden="true" /> {busy === 'cloud-cancel' ? 'Membatalkan…' : 'Batalkan perintah'}
+            </button>
+          ) : null}
+          {scene.clip ? (
+            <AttachmentButtons
+              task={{ title: `${episode.title} · ${scene.title}`, resultAttachments: [scene.clip] }}
+              label="Preview klip"
+              onOpen={(attachment, item) => onOpenAttachment({ attachment, task: item })}
+            />
+          ) : null}
+          <button
+            className="button flow-detail-toggle"
+            type="button"
+            aria-expanded={detailOpen}
+            onClick={() => setDetailOpen((open) => !open)}
+          >
+            <ChevronDown aria-hidden="true" className={detailOpen ? 'chevron-open' : ''} />
+            Detail
+          </button>
+        </div>
       </div>
-      {scene.consistencyNote ? <p className="longform-note">{scene.consistencyNote}</p> : null}
-      {scene.qcNote ? <p className="task-result">Catatan QC Kuro: {scene.qcNote}</p> : null}
-      {scene.userNote && scene.status === 'generate_ulang'
-        ? <p className="task-result">Catatanmu: {scene.userNote}</p> : null}
-      {scene.cloudRequest && ['diminta', 'dikerjakan'].includes(scene.cloudRequest.status) ? (
-        <p className="task-result">
-          Perintah cloud aktif sejak {formatUpdated(scene.cloudRequest.requestedAt)} WIB,
-          estimasi {scene.cloudRequest.creditEstimate} kredit ({scene.cloudRequest.model}).
-          {scene.cloudRequest.status === 'diminta'
-            ? ' Menunggu Kuro mulai; masih bisa dibatalkan.'
-            : ' Kuro sedang generate di browser cloud.'}
+      {display.failedNote ? (
+        <p className="flow-scene-failed-note">
+          Perintah terakhir gagal, adegan ini belum tergenerate. Alasannya ada di Detail;
+          tombol Generate tersedia lagi.
         </p>
       ) : null}
-      {scene.cloudRequest?.status === 'gagal' && scene.cloudRequest.failureNote ? (
-        <p className="task-result">Generate cloud terakhir gagal: {scene.cloudRequest.failureNote}</p>
+      {display.active && scene.cloudRequest ? (
+        <p className="flow-scene-failed-note">
+          Perintah cloud sejak {formatUpdated(scene.cloudRequest.requestedAt)} WIB,
+          estimasi {scene.cloudRequest.creditEstimate} kredit ({scene.cloudRequest.model}).
+        </p>
       ) : null}
-      <label className="flow-prompt-label">
-        Prompt siap tempel di Google Flow
-        <textarea readOnly rows={4} value={scene.prompt} onFocus={(event) => event.target.select()} />
-      </label>
-      {scene.negativePrompt ? (
-        <label className="flow-prompt-label">
-          Prompt negatif
-          <textarea readOnly rows={2} value={scene.negativePrompt} onFocus={(event) => event.target.select()} />
-        </label>
-      ) : null}
-      <div className="task-actions flow-scene-actions">
-        <button className="button" type="button" onClick={() => copyText(scene.prompt, 'Prompt')}>
-          <Copy aria-hidden="true" /> Salin prompt
-        </button>
-        {scene.negativePrompt ? (
-          <button className="button" type="button" onClick={() => copyText(scene.negativePrompt, 'Prompt negatif')}>
-            <Copy aria-hidden="true" /> Salin prompt negatif
-          </button>
-        ) : null}
-        <a className="button" href={GOOGLE_FLOW_URL} target="_blank" rel="noreferrer">
-          <ExternalLink aria-hidden="true" /> Buka Google Flow
-        </a>
-        {!readOnly && ['menunggu_generate', 'generate_ulang'].includes(scene.status) ? (
-          <button className="button approve" type="button" disabled={Boolean(busy)} onClick={requestCloud}>
-            <Cloud aria-hidden="true" />
-            {busy === 'cloud' ? 'Mengirim perintah…' : `Generate via Kuro (cloud) · ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`}
-          </button>
-        ) : null}
-        {!readOnly && scene.status === 'diminta_cloud' ? (
-          <button className="button reject" type="button" disabled={Boolean(busy)} onClick={cancelCloud}>
-            <X aria-hidden="true" /> {busy === 'cloud-cancel' ? 'Membatalkan…' : 'Batalkan perintah cloud'}
-          </button>
-        ) : null}
-        {!readOnly ? (
-          <>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="video/mp4,.mp4"
-              hidden
-              onChange={onFile}
-            />
-            <button
-              className="button"
-              type="button"
-              disabled={Boolean(busy)}
-              onClick={() => fileRef.current?.click()}
-            >
-              <Upload aria-hidden="true" />
-              {busy === 'upload' ? 'Mengupload…' : (scene.clip ? 'Ganti klip' : 'Upload klip hasil Flow')}
-            </button>
-          </>
-        ) : null}
-      </div>
-      {!readOnly ? (
-        <div className="flow-share-row">
-          <label>
-            Link Share Flow (cadangan, opsional)
-            <input
-              type="url"
-              value={shareUrl}
-              onChange={(event) => setShareUrl(event.target.value)}
-              placeholder="https://labs.google/fx/tools/flow/..."
-            />
-          </label>
-          <button className="button" type="button" disabled={Boolean(busy) || !shareUrl.trim()} onClick={saveShare}>
-            <Link2 aria-hidden="true" /> {busy === 'share' ? 'Menyimpan…' : 'Simpan link'}
-          </button>
-          {scene.flowShareUrl ? (
-            <a className="button" href={scene.flowShareUrl} target="_blank" rel="noreferrer">
-              <ExternalLink aria-hidden="true" /> Buka link Share
-            </a>
+      {detailOpen ? (
+        <div className="flow-scene-detail">
+          {scene.consistencyNote ? <p className="longform-note">{scene.consistencyNote}</p> : null}
+          {scene.qcNote ? <p className="task-result">Catatan QC Kuro: {scene.qcNote}</p> : null}
+          {scene.userNote && scene.status === 'generate_ulang'
+            ? <p className="task-result">Catatanmu: {scene.userNote}</p> : null}
+          {display.failedNote ? (
+            <p className="task-result">Generate cloud terakhir gagal: {display.failedNote}</p>
           ) : null}
-        </div>
-      ) : null}
-      {scene.clip ? (
-        <AttachmentButtons
-          task={{ title: `${episode.title} · ${scene.title}`, resultAttachments: [scene.clip] }}
-          label="Preview klip"
-          onOpen={(attachment, item) => onOpenAttachment({ attachment, task: item })}
-        />
-      ) : null}
-      {!readOnly && scene.clip ? (
-        <div className="production-decision flow-scene-decision">
-          <label>
-            Catatan bila minta generate ulang
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              rows={2}
-              placeholder="Contoh: wajah karakter berubah di tengah klip, gerakan terlalu cepat"
-            />
+          <label className="flow-prompt-label">
+            Prompt siap tempel di Google Flow
+            <textarea readOnly rows={4} value={scene.prompt} onFocus={(event) => event.target.select()} />
           </label>
-          <div className="task-actions">
-            <button
-              className="button approve"
-              type="button"
-              disabled={Boolean(busy) || scene.status === 'disetujui'}
-              onClick={() => decide('approve')}
-            >
-              <Check aria-hidden="true" /> {busy === 'approve' ? 'Menyimpan…' : 'Setujui adegan'}
+          {scene.negativePrompt ? (
+            <label className="flow-prompt-label">
+              Prompt negatif
+              <textarea readOnly rows={2} value={scene.negativePrompt} onFocus={(event) => event.target.select()} />
+            </label>
+          ) : null}
+          <div className="task-actions flow-scene-actions">
+            <button className="button" type="button" onClick={() => copyText(scene.prompt, 'Prompt')}>
+              <Copy aria-hidden="true" /> Salin prompt
             </button>
-            <button
-              className="button reject"
-              type="button"
-              disabled={Boolean(busy)}
-              onClick={() => decide('regenerate')}
-            >
-              <RotateCcw aria-hidden="true" /> {busy === 'regenerate' ? 'Menyimpan…' : 'Minta generate ulang'}
-            </button>
+            {scene.negativePrompt ? (
+              <button className="button" type="button" onClick={() => copyText(scene.negativePrompt, 'Prompt negatif')}>
+                <Copy aria-hidden="true" /> Salin prompt negatif
+              </button>
+            ) : null}
+            <a className="button" href={GOOGLE_FLOW_URL} target="_blank" rel="noreferrer">
+              <ExternalLink aria-hidden="true" /> Buka Google Flow
+            </a>
+            {!readOnly ? (
+              <>
+                <input ref={fileRef} type="file" accept="video/mp4,.mp4" hidden onChange={onFile} />
+                <button
+                  className="button"
+                  type="button"
+                  disabled={locked}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Upload aria-hidden="true" />
+                  {busy === 'upload' ? 'Mengupload…' : (scene.clip ? 'Ganti klip manual' : 'Upload klip manual')}
+                </button>
+              </>
+            ) : null}
           </div>
+          {!readOnly ? (
+            <div className="flow-share-row">
+              <label>
+                Link Share Flow (cadangan, opsional)
+                <input
+                  type="url"
+                  value={shareUrl}
+                  onChange={(event) => setShareUrl(event.target.value)}
+                  placeholder="https://labs.google/fx/tools/flow/..."
+                />
+              </label>
+              <button className="button" type="button" disabled={locked || !shareUrl.trim()} onClick={saveShare}>
+                <Link2 aria-hidden="true" /> {busy === 'share' ? 'Menyimpan…' : 'Simpan link'}
+              </button>
+              {scene.flowShareUrl ? (
+                <a className="button" href={scene.flowShareUrl} target="_blank" rel="noreferrer">
+                  <ExternalLink aria-hidden="true" /> Buka link Share
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+          {!readOnly && scene.clip ? (
+            <div className="production-decision flow-scene-decision">
+              <label>
+                Catatan bila minta generate ulang
+                <textarea
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  rows={2}
+                  placeholder="Contoh: wajah karakter berubah di tengah klip, gerakan terlalu cepat"
+                />
+              </label>
+              <div className="task-actions">
+                <button
+                  className="button approve"
+                  type="button"
+                  disabled={locked || scene.status === 'disetujui'}
+                  onClick={() => decide('approve')}
+                >
+                  <Check aria-hidden="true" /> {busy === 'approve' ? 'Menyimpan…' : 'Setujui adegan'}
+                </button>
+                <button
+                  className="button reject"
+                  type="button"
+                  disabled={locked}
+                  onClick={() => decide('regenerate')}
+                >
+                  <RotateCcw aria-hidden="true" /> {busy === 'regenerate' ? 'Menyimpan…' : 'Minta generate ulang'}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </li>
@@ -403,7 +416,19 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
   const [pairing, setPairing] = useState({});
   const [zipBusy, setZipBusy] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
+  const [busySceneIds, setBusySceneIds] = useState(() => new Set());
+  const [manualOpen, setManualOpen] = useState(false);
   const zipRef = useRef(null);
+
+  function onSceneBusyChange(sceneId, isBusy) {
+    setBusySceneIds((current) => {
+      if (current.has(sceneId) === isBusy) return current;
+      const next = new Set(current);
+      if (isBusy) next.add(sceneId);
+      else next.delete(sceneId);
+      return next;
+    });
+  }
 
   useEffect(() => {
     let alive = true;
@@ -421,6 +446,25 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       });
     return () => { alive = false; };
   }, [backendConfig, episode.id]);
+
+  const hasActiveScene = (scenes || []).some((scene) => flowSceneDisplayStatus(scene).active);
+
+  // Polling ringan hanya selama tab Long-form terbuka (komponen ini
+  // terpasang), ada perintah cloud aktif, dan browser terlihat.
+  // Berhenti sendiri begitu tidak ada status aktif.
+  useEffect(() => {
+    if (!hasActiveScene) return undefined;
+    let alive = true;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      fetchFlowScenes(backendConfig, episode.id)
+        .then((data) => {
+          if (alive && Array.isArray(data?.scenes)) setScenes(data.scenes);
+        })
+        .catch(() => { /* status lokal dipertahankan, polling berikutnya mencoba lagi */ });
+    }, 15000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [backendConfig, episode.id, hasActiveScene]);
 
 
   const waitingScenes = (scenes || []).filter(
@@ -502,7 +546,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
   );
 
   async function requestPriorityBatch() {
-    if (cloudBusy || !priorityWaiting.length) return;
+    if (cloudBusy || zipBusy || busySceneIds.size || !priorityWaiting.length) return;
     if (!confirm(
       `Perintahkan Kuro generate ${priorityWaiting.length} adegan prioritas yang masih menunggu `
       + 'di Google Flow dari browser cloud?\n\n'
@@ -533,6 +577,17 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
 
   const uploaded = (scenes || []).filter((scene) => scene.clip).length;
   const approved = (scenes || []).filter((scene) => scene.status === 'disetujui').length;
+  const creditToday = flowCreditOrderedToday(scenes || []);
+  const awaitingDecision = (scenes || []).filter((scene) => scene.status === 'terupload').length;
+  const nextStep = hasActiveScene
+    ? 'Tunggu Kuro selesai generate; status adegan terupdate otomatis di sini.'
+    : awaitingDecision
+      ? `Preview ${awaitingDecision} klip yang terupload, lalu Setujui atau Minta generate ulang di Detail adegannya.`
+      : priorityWaiting.length
+        ? 'Perintahkan generate adegan prioritas yang masih menunggu, per adegan atau batch.'
+        : approved === (scenes || []).length && scenes?.length
+          ? 'Semua adegan disetujui. Kuro lanjut perakitan episode.'
+          : 'Perintahkan generate adegan berikutnya yang masih menunggu.';
   const chapterTitle = (chapterId) => (episode.chapters || [])
     .find((chapter) => chapter.id === chapterId)?.title || chapterId;
   const grouped = useMemo(() => {
@@ -556,15 +611,22 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
           </span>
         ) : null}
       </h4>
-      <p className="longform-note">
-        Jalur serba cloud: tekan Generate via Kuro (cloud) per adegan, atau perintah batch
-        prioritas di bawah. Kuro yang generate di Google Flow dari browser cloud dan memasang
-        klipnya ke slot adegan ini, tanpa unduhan ke perangkatmu. Estimasi Veo 3.1 Lite
-        8 detik = {FLOW_CLOUD_CREDIT_PER_SCENE} kredit gratis per adegan, maksimal
-        {' '}{FLOW_CLOUD_DAILY_CREDIT_CAP} kredit perintah per hari. Jalur manual tetap ada:
-        salin prompt, generate sendiri di Flow, lalu upload MP4 atau ZIP hasilnya. VO, teks
-        kata penting, SFX, dan background sound dipasang Kuro saat perakitan.
-      </p>
+      {state === 'ready' && scenes.length ? (
+        <div className="flow-summary">
+          <dl>
+            <div><dt>Gaya terkunci</dt><dd>2D flat, konsisten Shorts</dd></div>
+            <div><dt>Progres adegan</dt><dd>{approved}/{scenes.length} disetujui · {uploaded}/{scenes.length} terupload</dd></div>
+            <div><dt>Kredit perintah hari ini</dt><dd>{creditToday}/{FLOW_CLOUD_DAILY_CREDIT_CAP} kredit</dd></div>
+            <div><dt>Langkah berikutnya</dt><dd>{nextStep}</dd></div>
+          </dl>
+          <p className="longform-note">
+            Kuro generate di Google Flow dari browser cloud dan memasang klipnya ke slot
+            adegan, tanpa unduhan ke perangkatmu. Estimasi Veo 3.1 Lite 8 detik =
+            {' '}{FLOW_CLOUD_CREDIT_PER_SCENE} kredit per adegan. Prompt, upload manual,
+            ZIP, dan link Share ada di Detail tiap adegan atau jalur manual di bawah.
+          </p>
+        </div>
+      ) : null}
       {state === 'loading' ? <p className="empty-copy">Memuat daftar adegan Flow.</p> : null}
       {state === 'waiting-deploy' ? (
         <p className="panel-note" role="status">
@@ -583,9 +645,9 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       ) : null}
 
       {state === 'ready' && scenes.length && !readOnly ? (
-        <div className="flow-cloud-box">
+        <div className="flow-batch-row">
           <p className="longform-note">
-            Perintah batch serba cloud untuk adegan prioritas 1-5 yang masih menunggu generate.
+            Batch prioritas 1-5 yang masih menunggu.
             {priorityActive.length
               ? ` ${priorityActive.length} adegan prioritas sudah diminta/sedang dikerjakan dan tidak diperintah ulang.`
               : ''}
@@ -597,7 +659,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
             <button
               className="button approve"
               type="button"
-              disabled={cloudBusy || !priorityWaiting.length}
+              disabled={cloudBusy || zipBusy || busySceneIds.size > 0 || !priorityWaiting.length}
               onClick={requestPriorityBatch}
             >
               <Cloud aria-hidden="true" />
@@ -609,13 +671,23 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
         </div>
       ) : null}
       {state === 'ready' && scenes.length && !readOnly ? (
-        <div className="flow-zip-box">
+        <div className="flow-manual">
+          <button
+            className="button flow-detail-toggle"
+            type="button"
+            aria-expanded={manualOpen}
+            onClick={() => setManualOpen((open) => !open)}
+          >
+            <ChevronDown aria-hidden="true" className={manualOpen ? 'chevron-open' : ''} />
+            Jalur manual: upload ZIP hasil Flow
+          </button>
+          {manualOpen ? (
+          <div className="flow-zip-box">
           <p className="longform-note">
-            Cara paling sedikit manual: di Google Flow pakai Download project/collection
-            sekali setelah generate hari itu, lalu upload ZIP-nya di sini. Dashboard
-            mengekstrak MP4-nya di browser dan memasangkannya ke adegan yang menunggu;
-            kamu memeriksa pasangan itu sebelum upload berjalan. Flow tidak menyediakan
-            simpan langsung ke Drive, jadi jalur ZIP ini pengganti upload satu per satu.
+            Di Google Flow pakai Download project/collection sekali setelah generate
+            hari itu, lalu upload ZIP-nya di sini. Dashboard mengekstrak MP4-nya di
+            browser dan memasangkannya ke adegan yang menunggu; kamu memeriksa
+            pasangan itu sebelum upload berjalan.
           </p>
           <input ref={zipRef} type="file" accept=".zip,application/zip" hidden onChange={onZipFile} />
           <div className="task-actions flow-scene-actions">
@@ -643,7 +715,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
                       <option value="">Jangan upload klip ini</option>
                       {(scenes || []).map((scene) => (
                         <option key={scene.id} value={scene.id}>
-                          {scene.order}. {scene.title} ({FLOW_STATUS_LABEL[scene.status] || scene.status})
+                          {scene.order}. {scene.title} ({flowSceneDisplayStatus(scene).label})
                         </option>
                       ))}
                     </select>
@@ -665,6 +737,8 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
               </div>
             </div>
           ) : null}
+          </div>
+          ) : null}
         </div>
       ) : null}
       {grouped.map((group) => (
@@ -680,6 +754,8 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
                 readOnly={readOnly}
                 showToast={showToast}
                 onOpenAttachment={onOpenAttachment}
+                actionsLocked={cloudBusy || zipBusy}
+                onBusyChange={onSceneBusyChange}
                 onSceneChange={(updated) => setScenes((current) => (current || [])
                   .map((item) => (item.id === updated.id ? updated : item)))}
               />
@@ -702,12 +778,18 @@ export default function LongFormPanel({
 }) {
   const [pickedEpisodeId, setPickedEpisodeId] = useState(null);
   const [attachmentSelection, setAttachmentSelection] = useState(null);
+  const [stagesOpenChoice, setStagesOpenChoice] = useState(null);
+  const [chaptersOpen, setChaptersOpen] = useState(false);
   const sorted = useMemo(
     () => (episodes || []).filter(Boolean).slice()
       .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)),
     [episodes],
   );
   const selected = sorted.find((episode) => episode.id === pickedEpisodeId) || sorted[0] || null;
+  const gateWaiting = (selected?.stages || []).some(
+    (stage) => LONGFORM_GATE_KEYS.includes(stage.key) && stage.status === 'menunggu_konfirmasi',
+  );
+  const stagesOpen = stagesOpenChoice ?? gateWaiting;
 
   if (!loggedIn || !backendReady(backendConfig)) {
     return (
@@ -780,13 +862,19 @@ export default function LongFormPanel({
           </ol>
 
           <section className="history-group history-group-videos longform-group" aria-label="Tahap episode">
-            <h4 className="history-group-heading">
+            <button
+              className="longform-collapse-head"
+              type="button"
+              aria-expanded={stagesOpen}
+              onClick={() => setStagesOpenChoice(!stagesOpen)}
+            >
               <Clapperboard aria-hidden="true" />
               <span>Tahap episode</span>
-              <span className="task-group-count" aria-label={`${(selected.stages || []).length} tahap`}>
-                {(selected.stages || []).length}
-              </span>
-            </h4>
+              {gateWaiting ? <span className="status status-menunggu_konfirmasi">Menunggu keputusanmu</span> : null}
+              <span className="task-group-count">{(selected.stages || []).length}</span>
+              <ChevronDown aria-hidden="true" className={stagesOpen ? 'chevron-open' : ''} />
+            </button>
+            {stagesOpen ? (
             <ul className="longform-stages">
               {(selected.stages || []).map((stage) => (
                 <StageDetail
@@ -802,17 +890,23 @@ export default function LongFormPanel({
                 />
               ))}
             </ul>
+            ) : null}
           </section>
 
           <section className="history-group history-group-checks longform-group" aria-label="Bab episode">
-            <h4 className="history-group-heading">
+            <button
+              className="longform-collapse-head"
+              type="button"
+              aria-expanded={chaptersOpen}
+              onClick={() => setChaptersOpen((open) => !open)}
+            >
               <ListChecks aria-hidden="true" />
               <span>Bab episode</span>
-              <span className="task-group-count" aria-label={`${(selected.chapters || []).length} bab`}>
-                {(selected.chapters || []).length}
-              </span>
-            </h4>
-            {(selected.chapters || []).length ? (
+              <span className="task-group-count">{(selected.chapters || []).length}</span>
+              <ChevronDown aria-hidden="true" className={chaptersOpen ? 'chevron-open' : ''} />
+            </button>
+            {chaptersOpen ? (
+              (selected.chapters || []).length ? (
               <ul className="longform-chapters">
                 {selected.chapters.map((chapter) => (
                   <li key={chapter.id}>
@@ -837,9 +931,10 @@ export default function LongFormPanel({
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="empty-copy">Bab episode belum disinkronkan.</p>
-            )}
+              ) : (
+                <p className="empty-copy">Bab episode belum disinkronkan.</p>
+              )
+            ) : null}
           </section>
 
           <FlowScenesSection

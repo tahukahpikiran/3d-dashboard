@@ -133,6 +133,59 @@ export async function requestFlowCloudPriorityBatch(config, episodeId) {
   return productionFetch(config, path, { method: 'POST', body: JSON.stringify({}) });
 }
 
+/**
+ * Satu label status turunan per adegan dari status + cloudRequest,
+ * supaya UI tidak pernah menampilkan dua keadaan yang bertentangan
+ * (mis. "menunggu generate" sekaligus "gagal"). Kegagalan perintah
+ * terakhir hanya jadi catatan, bukan status utama, dan tombol
+ * Generate tersedia lagi selama tidak ada perintah aktif.
+ */
+export function flowSceneDisplayStatus(scene) {
+  const request = scene?.cloudRequest || null;
+  const failedNote = request?.status === 'gagal' ? (request.failureNote || '') : '';
+  const base = {
+    active: false,
+    canGenerate: false,
+    canCancel: false,
+    failedNote,
+  };
+  switch (scene?.status) {
+    case 'diminta_cloud':
+      return { ...base, key: 'diminta_cloud', label: 'Menunggu Kuro mulai', active: true, canCancel: true };
+    case 'dikerjakan_cloud':
+      return { ...base, key: 'dikerjakan_cloud', label: 'Sedang digenerate', active: true };
+    case 'terupload':
+      return { ...base, key: 'terupload', label: 'Menunggu keputusanmu' };
+    case 'disetujui':
+      return { ...base, key: 'disetujui', label: 'Disetujui' };
+    case 'generate_ulang':
+      return { ...base, key: 'generate_ulang', label: 'Generate ulang diminta', canGenerate: true };
+    case 'menunggu_generate':
+    default:
+      return { ...base, key: 'menunggu_generate', label: 'Menunggu generate', canGenerate: true };
+  }
+}
+
+const wibDateKey = (date) => new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+}).format(date);
+
+/**
+ * Estimasi kredit perintah cloud hari ini (WIB), mengikuti aturan
+ * backend: perintah yang dibatalkan tidak dihitung, yang gagal tetap
+ * dihitung karena kredit mungkin sudah terpakai.
+ */
+export function flowCreditOrderedToday(scenes, now = new Date()) {
+  const today = wibDateKey(now);
+  return (scenes || []).reduce((total, scene) => {
+    const request = scene?.cloudRequest;
+    if (!request?.requestedAt || request.status === 'dibatalkan') return total;
+    const requested = new Date(request.requestedAt);
+    if (Number.isNaN(requested.getTime()) || wibDateKey(requested) !== today) return total;
+    return total + (Number(request.creditEstimate) || 0);
+  }, 0);
+}
+
 /** Keputusan per adegan: approve atau regenerate; hanya sesi login. */
 export async function decideFlowScene(config, episodeId, sceneId, decision, note = '') {
   const path = `/flow-scenes/${encodeURIComponent(episodeId)}/${encodeURIComponent(sceneId)}/${decision}`;
