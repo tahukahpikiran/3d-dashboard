@@ -179,6 +179,38 @@ Backend meng-cache data langsung 10 menit di KV; muat paksa dibatasi
 dashboard meminta hubungkan ulang dan data Facebook sementara kembali
 lewat Buffer.
 
+## Lampiran hasil tugas
+
+Hasil tugas yang berupa file (naskah, laporan, gambar, video, PDF) tidak
+cukup dilaporkan sebagai path lokal workspace Kuro. Kuro mengunggahnya
+sebagai lampiran hasil dan tugas menunjuk lampiran itu, sehingga user bisa
+membukanya lewat tombol **Lihat hasil** di Papan tugas dan tab Tugas
+employee, lalu mengunduhnya. Ringkasan teks hasil tetap tampil seperti
+biasa.
+
+- `PUT /attachments/:key` dan `DELETE /attachments/:key` hanya
+  `KURO_TOKEN`; `GET /attachments/:key` hanya sesi login dashboard.
+  Token sesi dikirim lewat header Authorization, tidak pernah di URL.
+- Isi file disimpan di KV privat `attachment:<key>`, metadata nama, tipe,
+  ukuran, dan waktu unggah di `attachment-meta:<key>`. Audit mencatat
+  unggah/hapus tanpa isi file.
+- Tipe yang diterima: `md`/`txt`/`json` maks 2MB, `png`/`jpg`/`webp`
+  maks 10MB, `mp4`/`pdf` maks 24MB. HTML, JS, dan SVG aktif ditolak,
+  dan tanda tangan isi file dicocokkan dengan ekstensinya. Markdown
+  dirender dashboard sebagai teks aman tanpa HTML mentah.
+- Tugas menunjuk lampiran lewat `resultAttachments` (maks 10) pada
+  `PATCH /tasks/:id` oleh `KURO_TOKEN`; sesi dashboard tidak bisa
+  mengubahnya.
+
+```text
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py attach-result <task-id> <file> --status selesai --result "Ringkasan hasil"
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py attachment-upload <key> <file>
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py attachment-delete <key>
+```
+
+`attach-result` mengunggah file lalu memasangnya ke tugas dalam satu
+perintah, mempertahankan lampiran lain yang sudah ada.
+
 ## Jadwal kerja Kuro
 
 Jadwal kerja tampil di tab **Tugas** employee penanggung jawabnya

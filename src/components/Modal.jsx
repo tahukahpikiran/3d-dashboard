@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
 export default function Modal({ open, title, description, onClose, children, wide = false, side = null }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -21,7 +22,7 @@ export default function Modal({ open, title, description, onClose, children, wid
     <dialog
       ref={dialogRef}
       className={`modal ${wide ? 'modal-wide' : ''} ${side ? `modal-side modal-side-${side}` : ''}`}
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -33,7 +34,7 @@ export default function Modal({ open, title, description, onClose, children, wid
       <div className="modal-panel">
         <header className="modal-header">
           <div>
-            <h2 id="modal-title">{title}</h2>
+            <h2 id={titleId}>{title}</h2>
             {description ? <p>{description}</p> : null}
           </div>
           <button ref={closeRef} className="modal-close" type="button" onClick={onClose} aria-label="Tutup">

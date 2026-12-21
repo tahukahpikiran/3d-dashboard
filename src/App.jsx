@@ -347,6 +347,7 @@ export default function App() {
           status={statusByEmployee[selectedEmployee.id]}
           tasks={allTasks.filter((task) => task.employeeId === selectedEmployee.id)}
           routine={routineByEmployee[selectedEmployee.id]}
+          backendConfig={backendConfig}
           onCreateTask={createTask}
         />
       </Modal>

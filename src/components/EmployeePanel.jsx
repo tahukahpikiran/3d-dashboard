@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PRIORITY, STATUS } from '../constants.js';
 import { ClipboardList, ListTodo, LoaderCircle, Repeat, Send, UserRound } from 'lucide-react';
 import { STATUS_LABEL, formatUpdated } from './ProductionPanel.jsx';
+import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
 
 const ROUTINE_ORDER = { bermasalah: 0, revisi: 0, dikerjakan: 1, menunggu_konfirmasi: 2, menunggu: 3, terjadwal: 4, tayang: 5, selesai: 6 };
 
@@ -72,12 +73,13 @@ function RoutineWork({ employee, routine }) {
   );
 }
 
-export default function EmployeePanel({ employee, status, tasks, routine, onCreateTask }) {
+export default function EmployeePanel({ employee, status, tasks, routine, backendConfig, onCreateTask }) {
   const [title, setTitle] = useState('');
   const [instruction, setInstruction] = useState('');
   const [priority, setPriority] = useState('normal');
   const [tab, setTab] = useState('task');
   const [sending, setSending] = useState(false);
+  const [attachmentSelection, setAttachmentSelection] = useState(null);
   const sendingRef = useRef(false);
   const titleRef = useRef(null);
 
@@ -167,7 +169,12 @@ export default function EmployeePanel({ employee, status, tasks, routine, onCrea
               <ul className="employee-tasks">
                 {tasks.slice().reverse().map((task) => (
                   <li key={task.id}>
-                    <div><strong>{task.title}</strong><small>Prioritas {PRIORITY[task.priority] ?? task.priority}</small>{task.result ? <small>{task.result}</small> : null}</div>
+                    <div>
+                      <strong>{task.title}</strong>
+                      <small>Prioritas {PRIORITY[task.priority] ?? task.priority}</small>
+                      {task.result ? <small>{task.result}</small> : null}
+                      <AttachmentButtons task={task} onOpen={(attachment, item) => setAttachmentSelection({ attachment, task: item })} />
+                    </div>
                     <span className={`status status-${task.status}`}>{STATUS[task.status]}</span>
                   </li>
                 ))}
@@ -176,6 +183,11 @@ export default function EmployeePanel({ employee, status, tasks, routine, onCrea
           </section>
       </div> : null}
       </div>
+      <AttachmentPreviewModal
+        selection={attachmentSelection}
+        backendConfig={backendConfig}
+        onClose={() => setAttachmentSelection(null)}
+      />
     </div>
   );
 }

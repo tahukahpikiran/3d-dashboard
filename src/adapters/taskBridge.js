@@ -84,3 +84,18 @@ export async function postBackendTask(config, task) {
 export async function decideBackendTask(config, taskId, decision) {
   return backendFetch(config, `/tasks/${encodeURIComponent(taskId)}/${decision}`, { method: 'POST' });
 }
+
+/** Ambil lampiran hasil sebagai blob; token sesi tidak masuk URL. */
+export async function fetchAttachmentBlob(config, attachmentKey) {
+  if (!backendReady(config)) throw new Error('Login dulu di menu Data untuk melihat hasil tugas.');
+  const response = await fetch(
+    `${config.url.replace(/\/$/, '')}/attachments/${encodeURIComponent(attachmentKey)}`,
+    { headers: { Authorization: `Bearer ${config.token}` } },
+  );
+  if (!response.ok) {
+    throw new Error(response.status === 404
+      ? 'Lampiran hasil tidak ditemukan di backend. Worker mungkin belum diperbarui atau file belum diunggah.'
+      : `Lampiran hasil belum bisa dimuat (${response.status}).`);
+  }
+  return response.blob();
+}

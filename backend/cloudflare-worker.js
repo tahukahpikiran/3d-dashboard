@@ -39,6 +39,13 @@
 // dihapus setelah batch terjadwal). Konfirmasi akhir video hanya sesi
 // dashboard: POST /batches/:id/videos/:videoId/approve|revise.
 //
+// Lampiran hasil tugas: PUT/DELETE /attachments/:key hanya KURO_TOKEN,
+// GET hanya sesi dashboard. Isi di KV 'attachment:<key>' dan metadata
+// (nama, tipe, ukuran, waktu) di 'attachment-meta:<key>'. Tugas menunjuk
+// lampiran lewat resultAttachments pada PATCH /tasks/:id (KURO_TOKEN).
+// Tipe yang diterima hanya md/txt/json, png/jpg/webp, mp4, dan pdf;
+// html/js/svg aktif ditolak.
+//
 // Penanda perubahan: GET /wake-version publik hanya mengembalikan nomor
 // versi (KV 'wake-version'), tanpa isi tugas/video/catatan. Versi naik
 // hanya pada aksi user dari sesi dashboard (buat tugas, setujui/tolak
@@ -788,6 +795,136 @@ async function writeBatches(env, batches) {
   await env.TASKS_KV.put('production-batches', JSON.stringify(batches.slice(-24)));
 }
 
+
+const ATTACHMENT_TYPES = {
+  md: { contentType: 'text/markdown', kind: 'markdown', maxBytes: 2 * 1024 * 1024, accepted: ['text/markdown', 'text/plain', 'text/x-markdown'] },
+  txt: { contentType: 'text/plain', kind: 'text', maxBytes: 2 * 1024 * 1024, accepted: ['text/plain'] },
+  json: { contentType: 'application/json', kind: 'json', maxBytes: 2 * 1024 * 1024, accepted: ['application/json', 'text/plain'] },
+  png: { contentType: 'image/png', kind: 'image', maxBytes: 10 * 1024 * 1024, accepted: ['image/png'] },
+  jpg: { contentType: 'image/jpeg', kind: 'image', maxBytes: 10 * 1024 * 1024, accepted: ['image/jpeg'] },
+  jpeg: { contentType: 'image/jpeg', kind: 'image', maxBytes: 10 * 1024 * 1024, accepted: ['image/jpeg'] },
+  webp: { contentType: 'image/webp', kind: 'image', maxBytes: 10 * 1024 * 1024, accepted: ['image/webp'] },
+  mp4: { contentType: 'video/mp4', kind: 'video', maxBytes: PREVIEW_MAX_BYTES, accepted: ['video/mp4'] },
+  pdf: { contentType: 'application/pdf', kind: 'pdf', maxBytes: PREVIEW_MAX_BYTES, accepted: ['application/pdf'] },
+};
+const attachmentExtension = (name) => String(name || '').trim().toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+function cleanAttachmentName(value) {
+  let decoded = String(value || '');
+  try { decoded = decodeURIComponent(decoded); } catch { /* nama apa adanya */ }
+  return decoded.split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 180);
+}
+function cleanAttachment(item) {
+  if (!item || typeof item !== 'object') return null;
+  const key = cleanText(item.key, 120).trim();
+  const name = cleanAttachmentName(item.name);
+  const spec = ATTACHMENT_TYPES[attachmentExtension(name)];
+  if (!/^[A-Za-z0-9._-]{1,120}$/.test(key) || !name || !spec) return null;
+  const size = Number(item.size);
+  return {
+    key,
+    name,
+    contentType: spec.contentType,
+    kind: spec.kind,
+    size: Number.isFinite(size) ? Math.max(0, Math.min(size, spec.maxBytes)) : 0,
+    uploadedAt: cleanDate(item.uploadedAt, new Date().toISOString()),
+  };
+}
+function cleanAttachments(list) {
+  if (!Array.isArray(list) || list.length > 10) return null;
+  const cleaned = list.map(cleanAttachment);
+  return cleaned.some((item) => !item) ? null : cleaned;
+}
+function attachmentBytesLookValid(bytes, extension) {
+  const view = new Uint8Array(bytes);
+  const starts = (signature, offset = 0) => signature.every((byte, index) => view[offset + index] === byte);
+  if (['md', 'txt', 'json'].includes(extension)) return !view.includes(0);
+  if (extension === 'png') return starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (extension === 'jpg' || extension === 'jpeg') return starts([0xff, 0xd8, 0xff]);
+  if (extension === 'webp') return starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8);
+  if (extension === 'pdf') return starts([0x25, 0x50, 0x44, 0x46, 0x2d]);
+  if (extension === 'mp4') return starts([0x66, 0x74, 0x79, 0x70], 4);
+  return false;
+}
+async function handleAttachment(req, env, key, session, kuro) {
+  if (req.method === 'PUT') {
+    if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+    const name = cleanAttachmentName(req.headers.get('X-File-Name') || '');
+    const extension = attachmentExtension(name);
+    const spec = ATTACHMENT_TYPES[extension];
+    const declaredType = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+    if (!name || !spec || !spec.accepted.includes(declaredType)) {
+      return json({
+        error: 'attachment_type_not_allowed',
+        message: 'Lampiran hanya boleh md, txt, json, png, jpg, webp, mp4, atau pdf dengan tipe isi yang cocok.',
+      }, 415);
+    }
+    const declared = Number(req.headers.get('Content-Length')) || 0;
+    if (declared > spec.maxBytes) return json({ error: 'attachment_too_large', maxBytes: spec.maxBytes }, 413);
+    const bytes = await req.arrayBuffer();
+    if (!bytes.byteLength) return json({ error: 'empty attachment' }, 400);
+    if (bytes.byteLength > spec.maxBytes) return json({ error: 'attachment_too_large', maxBytes: spec.maxBytes }, 413);
+    if (!attachmentBytesLookValid(bytes, extension)) {
+      return json({ error: 'attachment_content_mismatch', message: 'Isi file tidak cocok dengan ekstensinya.' }, 415);
+    }
+    if (extension === 'json') {
+      try { JSON.parse(new TextDecoder().decode(bytes)); } catch {
+        return json({ error: 'invalid_json', message: 'File JSON tidak valid.' }, 400);
+      }
+    }
+    const attachment = {
+      key, name, contentType: spec.contentType, kind: spec.kind,
+      size: bytes.byteLength, uploadedAt: new Date().toISOString(),
+    };
+    await env.TASKS_KV.put(`attachment:${key}`, bytes);
+    await env.TASKS_KV.put(`attachment-meta:${key}`, JSON.stringify(attachment));
+    await audit(env, { event: 'attachment_upload', attachmentKey: key, name, contentType: spec.contentType, size: bytes.byteLength });
+    return json({ ok: true, attachment });
+  }
+  if (req.method === 'GET') {
+    if (!session) return json({ error: 'unauthorized' }, 401);
+    const metaRaw = await env.TASKS_KV.get(`attachment-meta:${key}`);
+    const stored = await env.TASKS_KV.get(`attachment:${key}`, 'arrayBuffer');
+    if (!metaRaw || !stored) return json({ error: 'not found' }, 404);
+    let meta;
+    try { meta = cleanAttachment(JSON.parse(metaRaw)); } catch { meta = null; }
+    if (!meta) return json({ error: 'not found' }, 404);
+    const total = stored.byteLength;
+    const headers = {
+      'Content-Type': meta.contentType,
+      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
+      'Accept-Ranges': 'bytes',
+      ...CORS, ...SECURITY,
+    };
+    const rangeMatch = (req.headers.get('Range') || '').match(/^bytes=(\d*)-(\d*)$/);
+    if (rangeMatch && (rangeMatch[1] !== '' || rangeMatch[2] !== '')) {
+      let start; let end;
+      if (rangeMatch[1] === '') {
+        start = Math.max(0, total - Number(rangeMatch[2])); end = total - 1;
+      } else {
+        start = Number(rangeMatch[1]);
+        end = rangeMatch[2] === '' ? total - 1 : Math.min(Number(rangeMatch[2]), total - 1);
+      }
+      if (start > end || start >= total) {
+        return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': `bytes */${total}` } });
+      }
+      const slice = stored.slice(start, end + 1);
+      return new Response(slice, {
+        status: 206,
+        headers: { ...headers, 'Content-Length': String(slice.byteLength), 'Content-Range': `bytes ${start}-${end}/${total}` },
+      });
+    }
+    return new Response(stored, { headers: { ...headers, 'Content-Length': String(total) } });
+  }
+  if (req.method === 'DELETE') {
+    if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+    await env.TASKS_KV.delete(`attachment:${key}`);
+    await env.TASKS_KV.delete(`attachment-meta:${key}`);
+    await audit(env, { event: 'attachment_delete', attachmentKey: key });
+    return json({ ok: true, key });
+  }
+  return json({ error: 'not found' }, 404);
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -962,6 +1099,10 @@ export default {
       await audit(env, { event: 'batch_update', batchId: batch.id, stage: batch.stage });
       return json({ batch });
     }
+    const attachmentMatch = url.pathname.match(/^\/attachments\/([A-Za-z0-9._-]{1,120})$/);
+    if (attachmentMatch && ['PUT', 'GET', 'DELETE'].includes(req.method)) {
+      return handleAttachment(req, env, attachmentMatch[1], session, kuro);
+    }
     const previewMatch = url.pathname.match(/^\/preview\/([A-Za-z0-9._-]{1,120})$/);
     if (previewMatch && req.method === 'PUT') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -1053,6 +1194,7 @@ export default {
         status: sensitive ? 'persetujuan' : 'menunggu',
         sensitive,
         result: '',
+        resultAttachments: [],
         createdBy: { ip: clientIp(req), ua: clientUa(req) },
         createdAt: body.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -1105,6 +1247,14 @@ export default {
       const before = task.status;
       if (['menunggu', 'dikerjakan', 'persetujuan', 'selesai', 'gagal'].includes(body.status)) task.status = body.status;
       if (typeof body.result === 'string') task.result = body.result.slice(0, 8000);
+      if (body.resultAttachments !== undefined || body.resultAttachment !== undefined) {
+        const list = body.resultAttachments !== undefined
+          ? body.resultAttachments
+          : (body.resultAttachment ? [body.resultAttachment] : []);
+        const attachments = cleanAttachments(list);
+        if (!attachments) return json({ error: 'invalid resultAttachments' }, 400);
+        task.resultAttachments = attachments;
+      }
       task.updatedAt = new Date().toISOString();
       await writeTasks(env, tasks);
       if (task.status !== before) {

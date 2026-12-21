@@ -4,6 +4,7 @@ import { PRIORITY, STATUS } from '../constants.js';
 import { pendingConfirmationCount } from '../adapters/production.js';
 import { BatchSummary, ConfirmationQueue } from './ProductionPanel.jsx';
 import { windowBatches } from '../batchSelection.js';
+import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
 
 const ORDER = ['persetujuan', 'dikerjakan', 'menunggu', 'gagal', 'selesai'];
 
@@ -21,6 +22,7 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
   // (periode ini + berikutnya); bila jendela bergeser dan pilihan
   // manual keluar jendela, pilihan itu gugur ke otomatis.
   const [pickedBatchId, setPickedBatchId] = useState(null);
+  const [attachmentSelection, setAttachmentSelection] = useState(null);
   useEffect(() => {
     if (pickedBatchId && batches.length
       && !windowBatches(batches).some((batch) => batch.id === pickedBatchId)) {
@@ -113,6 +115,7 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
                           </div>
                           {task.instruction ? <p>{task.instruction}</p> : null}
                           {task.result ? <div className="task-result"><strong>Catatan:</strong> {task.result}</div> : null}
+                          <AttachmentButtons task={task} onOpen={(attachment, item) => setAttachmentSelection({ attachment, task: item })} />
                         </div>
                         <div className="task-actions">
                           <select aria-label={`Ubah status ${task.title}`} value={task.status} onChange={(e) => onStatusChange(task.id, e.target.value)}>
@@ -135,6 +138,11 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
           })}
         </div>
       ) : null}
+      <AttachmentPreviewModal
+        selection={attachmentSelection}
+        backendConfig={backendConfig}
+        onClose={() => setAttachmentSelection(null)}
+      />
     </div>
   );
 }
