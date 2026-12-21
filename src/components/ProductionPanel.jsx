@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Play, RotateCcw } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
-import { decideBatchVideo, fetchPreviewObjectUrl, latestCurrentWork } from '../adapters/production.js';
+import { decideBatchVideo, fetchPreviewObjectUrl } from '../adapters/production.js';
+import { latestCurrentWork } from '../statusDerivation.js';
 import { CurrentWorkLine } from './ActivityLogPanel.jsx';
 import { resolveSelectedBatchId, windowBatches } from '../batchSelection.js';
 import { duckLofi } from '../lofi.js';

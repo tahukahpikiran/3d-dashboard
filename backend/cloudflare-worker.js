@@ -29,23 +29,23 @@
 // terjadwal/draft lewat OAuth youtube.readonly. Refresh token di KV
 // 'youtube-refresh' (KV privat). Antrean tidak pernah masuk data publik.
 //
-// Jadwal kerja Kuro: GET /schedules (sesi dashboard) menampilkan jadwal
+// Jadwal kerja Kuro: GET /schedules (sesi dashboard atau KURO_TOKEN read-only) menampilkan jadwal
 // kerja terjadwal (cek pra/pasca tayang dll) yang disinkronkan Kuro lewat
 // PUT /schedules (KURO_TOKEN) dan diperbarui PATCH /schedules/:id.
 //
-// Papan produksi: GET /batches (sesi) menampilkan batch 5 hari dan tahapnya.
+// Papan produksi: GET /batches (sesi atau KURO_TOKEN read-only) menampilkan batch 5 hari dan tahapnya.
 // Kuro menulis lewat PUT/PATCH /batches (KURO_TOKEN). Preview video final
 // disimpan di KV 'preview:<key>' (PUT/DELETE KURO, GET sesi, maks 24MB,
 // dihapus setelah batch terjadwal). Konfirmasi akhir video hanya sesi
 // dashboard: POST /batches/:id/videos/:videoId/approve|revise.
 //
-// Papan produksi long-form: GET /longform (sesi) menampilkan episode dan
+// Papan produksi long-form: GET /longform (sesi atau KURO_TOKEN read-only) menampilkan episode dan
 // tahapnya. Kuro menulis lewat PUT/PATCH /longform (KURO_TOKEN). Gerbang
 // persetujuan gaya dan konfirmasi final hanya sesi dashboard:
 // POST /longform/:id/gates/:stageKey/approve|revise. Lampiran tahap/bab
 // memakai sistem attachments KV yang sama.
 //
-// Log proses live: GET /activity (sesi) menampilkan entri terbaru dulu
+// Log proses live: GET /activity (sesi atau KURO_TOKEN read-only) menampilkan entri terbaru dulu
 // dari KV privat 'activity-log' (maks 500 entri). Kuro menambah entri
 // lewat POST /activity (KURO_TOKEN) setiap mulai/selesai tahap, bab,
 // tugas, cek, dan penjadwalan. Keputusan user di gerbang long-form dan
@@ -97,6 +97,25 @@
 //   setujui/tolak tugas sensitif (POST /tasks/:id/approve|reject), audit, logout.
 //   KURO_TOKEN: baca tugas + ubah status/hasil. Tidak bisa membuat tugas.
 //   Tugas sensitif otomatis berstatus 'persetujuan' dan menunggu persetujuan user di chat.
+//
+// Konkurensi + gerbang server-owned:
+//   Koleksi tasks, work-schedules, production-batches, longform-episodes,
+//   flow-scenes, activity-log, dan audit ditulis lewat mutateCollection:
+//   mutex per koleksi di satu isolate + kunci revisi terpisah
+//   'rev:<koleksi>' + verifikasi ulang sebelum/sesudah tulis + retry
+//   terbatas dengan re-read dan merge per item. KV tidak punya CAS
+//   sejati, jadi ini bukan atomic (lihat catatan di COLLECTIONS).
+//   Respons baca/tulis koleksi menyertakan revision; PUT sinkronisasi
+//   boleh membawa baseRevision (body) atau If-Match (header) agar
+//   payload basi digabung per id/updatedAt atau ditolak 409 bila
+//   bertabrakan. Field keputusan user (approvedAt, revisionNote,
+//   riwayat decisions, status gerbang persetujuan_gaya/konfirmasi_final,
+//   keputusan konfirmasi batch/video, keputusan adegan Flow, status
+//   persetujuan tugas sensitif, entri activity employeeId 'user')
+//   hanya ditulis sesi dashboard; payload KURO_TOKEN untuk field itu
+//   diabaikan dan nilai server dipertahankan. GET /batches, /longform,
+//   /activity, dan /schedules bisa dibaca read-only oleh KURO_TOKEN
+//   maupun sesi dashboard; tanpa auth tetap 401.
 const CORS = {
   'Access-Control-Allow-Origin': 'https://tahukahpikiran.github.io',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
@@ -147,20 +166,188 @@ async function sha256Hex(value) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// --- Konkurensi optimistis per koleksi KV -------------------------------
+// KV gratis tidak punya CAS sejati dan bacanya eventually consistent,
+// jadi pola ini BUKAN atomic dan tidak boleh diklaim atomic. Lapisan
+// pertahanannya, dari yang paling kuat:
+//   1. Mutex per koleksi di dalam satu isolate Worker: permintaan
+//      bersamaan yang mendarat di isolate yang sama terserialisasi,
+//      tidak ada read-modify-write yang saling menimpa.
+//   2. Kunci revisi terpisah 'rev:<kunci koleksi>' berisi
+//      {rev, token, hash, updatedAt}. Setiap penulisan koleksi
+//      menaikkan rev dan mencatat hash isi yang ditulis.
+//   3. Verifikasi ulang sebelum tulis (rev+hash masih sama seperti
+//      saat dibaca) dan sesudah tulis (rev+hash adalah milik kita).
+//      Bila berubah, mutator dijalankan ulang di atas data terbaru
+//      (re-read + merge per item), maks 4 percobaan, lalu 409 jujur.
+//   4. PUT sinkronisasi penuh boleh membawa baseRevision (body
+//      baseRevision atau header If-Match). Bila basi, daftar digabung
+//      per id: item yang hanya ada di server dipertahankan, item yang
+//      sama dipilih dari updatedAt terbaru, dan updatedAt sama tetapi
+//      isi berbeda menjadi 409, bukan tebakan.
+// Sisa risiko yang tidak bisa ditutup di KV: penulis di isolate/colo
+// lain yang menulis tepat di antara verifikasi terakhir dan put kita,
+// atau bacaan verifikasi yang masih basi (eventual consistency),
+// tetap bisa menimpa. Itu batas platform; penutup sejatinya butuh
+// Durable Object/D1 yang sengaja tidak dipakai (tetap gratis).
+const COLLECTIONS = {
+  tasks: { key: 'tasks', limit: 200, idOf: (item) => item.id },
+  schedules: { key: 'work-schedules', limit: 100, idOf: (item) => item.id },
+  batches: { key: 'production-batches', limit: 24, idOf: (item) => item.id },
+  longform: { key: 'longform-episodes', limit: 24, idOf: (item) => item.id },
+  flowScenes: { key: 'flow-scenes', limit: 400, idOf: (item) => `${item.episodeId}/${item.id}` },
+  activity: { key: 'activity-log', limit: 500, idOf: (item) => item.id },
+  audit: { key: 'audit', limit: 200, idOf: (item) => item.id || `${item.at}|${item.event}` },
+};
+const collectionLocks = new Map();
+function withCollectionLock(name, fn) {
+  const previous = collectionLocks.get(name) || Promise.resolve();
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const chained = previous.then(() => gate);
+  collectionLocks.set(name, chained);
+  return previous.then(fn).finally(() => {
+    release();
+    if (collectionLocks.get(name) === chained) collectionLocks.delete(name);
+  });
+}
+function parseRevisionRecord(raw) {
+  if (!raw) return { rev: 0, token: '', hash: '' };
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed === 'number') return { rev: parsed, token: '', hash: '' };
+    return {
+      rev: Number(parsed?.rev) || 0,
+      token: String(parsed?.token || ''),
+      hash: String(parsed?.hash || ''),
+    };
+  } catch {
+    return { rev: Number(raw) || 0, token: '', hash: '' };
+  }
+}
+async function readCollectionRaw(env, name) {
+  const { key } = COLLECTIONS[name];
+  const [raw, revRaw] = await Promise.all([
+    env.TASKS_KV.get(key),
+    env.TASKS_KV.get(`rev:${key}`),
+  ]);
+  const list = raw ? JSON.parse(raw) : [];
+  return {
+    raw: raw || '',
+    list: Array.isArray(list) ? list : [],
+    revision: parseRevisionRecord(revRaw),
+    hash: await sha256Hex(raw || ''),
+  };
+}
+async function readCollection(env, name) {
+  const { list, revision } = await readCollectionRaw(env, name);
+  return { list, revision: revision.rev };
+}
+// Mutator harus murni dan bisa dijalankan ulang di atas data terbaru:
+// terima draft (salinan daftar terbaru) + {revision, attempt}, kembalikan
+// {list?, value?, changed?} atau {fail: [status, body]}. Mutator tidak
+// boleh menulis KV sendiri (deadlock/efek dobel saat retry).
+async function mutateCollection(env, name, mutator, maxAttempts = 4) {
+  const config = COLLECTIONS[name];
+  return withCollectionLock(name, async () => {
+    let latestRevision = 0;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      if (attempt > 0) {
+        await new Promise((resolve) => { setTimeout(resolve, 10 + Math.random() * 30); });
+      }
+      const start = await readCollectionRaw(env, name);
+      latestRevision = start.revision.rev;
+      const draft = JSON.parse(JSON.stringify(start.list));
+      const outcome = mutator(draft, { revision: start.revision.rev, attempt });
+      if (outcome?.fail) {
+        return { response: json(outcome.fail[1], outcome.fail[0]), revision: start.revision.rev };
+      }
+      if (outcome?.changed === false) {
+        return { value: outcome.value, list: start.list, revision: start.revision.rev };
+      }
+      const nextList = (outcome?.list || draft).slice(-config.limit);
+      // Verifikasi sebelum tulis: ada penulis lain sejak kita membaca?
+      const before = await readCollectionRaw(env, name);
+      latestRevision = before.revision.rev;
+      if (before.revision.rev !== start.revision.rev || before.hash !== start.hash) continue;
+      const raw = JSON.stringify(nextList);
+      const hash = await sha256Hex(raw);
+      const token = [...crypto.getRandomValues(new Uint8Array(8))]
+        .map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      const newRevision = start.revision.rev + 1;
+      await env.TASKS_KV.put(config.key, raw);
+      await env.TASKS_KV.put(`rev:${config.key}`, JSON.stringify({
+        rev: newRevision, token, hash, updatedAt: new Date().toISOString(),
+      }));
+      // Verifikasi sesudah tulis: rev+hash masih milik kita?
+      const after = await readCollectionRaw(env, name);
+      latestRevision = after.revision.rev;
+      if (after.revision.rev !== newRevision || after.revision.token !== token || after.hash !== hash) {
+        continue;
+      }
+      return { value: outcome?.value, list: nextList, revision: newRevision };
+    }
+    return {
+      response: json({
+        error: 'conflict',
+        collection: name,
+        revision: latestRevision,
+        message: 'Data berubah bersamaan dan tidak bisa digabung aman. Baca ulang lalu coba lagi.',
+      }, 409),
+      revision: latestRevision,
+    };
+  });
+}
+// Gabung daftar sinkronisasi yang basi ke daftar server per id.
+// Item server yang tidak ada di payload dipertahankan (bisa jadi
+// tambahan bersamaan); item sama dipilih dari updatedAt terbaru.
+function mergeIncomingList(serverList, incomingList, idOf) {
+  const incomingById = new Map(incomingList.map((item) => [idOf(item), item]));
+  const merged = [];
+  const conflicts = [];
+  const seen = new Set();
+  const timeOf = (item) => new Date(item?.updatedAt || item?.at || 0).getTime() || 0;
+  for (const serverItem of serverList) {
+    const id = idOf(serverItem);
+    seen.add(id);
+    const incoming = incomingById.get(id);
+    if (!incoming) { merged.push(serverItem); continue; }
+    if (timeOf(incoming) > timeOf(serverItem)) merged.push(incoming);
+    else if (timeOf(incoming) < timeOf(serverItem)) merged.push(serverItem);
+    else if (JSON.stringify(incoming) === JSON.stringify(serverItem)) merged.push(serverItem);
+    else conflicts.push(id);
+  }
+  for (const incoming of incomingList) {
+    if (!seen.has(idOf(incoming))) merged.push(incoming);
+  }
+  return conflicts.length ? { conflicts } : { list: merged };
+}
+function parseBaseRevision(req, body) {
+  const raw = body?.baseRevision ?? body?.revision
+    ?? (req.headers.get('If-Match') || '').replace(/^W\//, '').replace(/"/g, '').replace(/^rev-/, '');
+  if (raw === '' || raw == null) return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : null;
+}
+
 async function readTasks(env) {
-  const raw = await env.TASKS_KV.get('tasks');
-  return raw ? JSON.parse(raw) : [];
+  return (await readCollection(env, 'tasks')).list;
 }
-async function writeTasks(env, tasks) {
-  await env.TASKS_KV.put('tasks', JSON.stringify(tasks.slice(-200)));
-}
-// Naikkan penanda perubahan. Baca-tulis sederhana: bila dua aksi user
-// bersamaan, satu kenaikan bisa hilang, tetapi nilai akhir tetap berbeda
-// dari nilai terakhir yang dilihat penjaga sehingga tetap terdeteksi.
+// Naikkan penanda perubahan di bawah mutex isolate + verifikasi ulang.
+// Bila penulis lain menaikkan di antaranya, naikkan lagi dari nilai
+// terbaru supaya kenaikan kita tidak hilang.
 async function bumpWakeVersion(env) {
-  const current = Number(await env.TASKS_KV.get('wake-version')) || 0;
-  await env.TASKS_KV.put('wake-version', String(current + 1));
-  return current + 1;
+  return withCollectionLock('wake-version', async () => {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const current = Number(await env.TASKS_KV.get('wake-version')) || 0;
+      const check = Number(await env.TASKS_KV.get('wake-version')) || 0;
+      if (check !== current) continue;
+      await env.TASKS_KV.put('wake-version', String(current + 1));
+      const after = Number(await env.TASKS_KV.get('wake-version')) || 0;
+      if (after === current + 1) return after;
+    }
+    return Number(await env.TASKS_KV.get('wake-version')) || 0;
+  });
 }
 async function handleWakeVersion(req, env) {
   const cacheKey = new Request(new URL('/wake-version', req.url).toString());
@@ -182,10 +369,15 @@ async function handleWakeVersion(req, env) {
   return response;
 }
 async function audit(env, entry) {
-  const raw = await env.TASKS_KV.get('audit');
-  const log = raw ? JSON.parse(raw) : [];
-  log.push({ at: new Date().toISOString(), ...entry });
-  await env.TASKS_KV.put('audit', JSON.stringify(log.slice(-200)));
+  const record = {
+    id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    at: new Date().toISOString(),
+    ...entry,
+  };
+  await mutateCollection(env, 'audit', (log) => {
+    if (!log.some((item) => item.id === record.id)) log.push(record);
+    return { value: record };
+  });
 }
 
 // Mengembalikan data sesi bila token Bearer adalah sesi dashboard yang valid.
@@ -783,9 +975,7 @@ async function handleYouTubeQueue(req, env, url, session) {
 
 const SCHEDULE_STATUSES = ['menunggu', 'dikerjakan', 'selesai', 'bermasalah'];
 async function readSchedules(env) {
-  const raw = await env.TASKS_KV.get('work-schedules');
-  const list = raw ? JSON.parse(raw) : [];
-  return Array.isArray(list) ? list : [];
+  return (await readCollection(env, 'schedules')).list;
 }
 function cleanSchedule(item, now) {
   if (!item || typeof item !== 'object') return null;
@@ -813,9 +1003,7 @@ const cleanDate = (value, fallback = null) => (
   value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : fallback
 );
 async function readBatches(env) {
-  const raw = await env.TASKS_KV.get('production-batches');
-  const list = raw ? JSON.parse(raw) : [];
-  return Array.isArray(list) ? list : [];
+  return (await readCollection(env, 'batches')).list;
 }
 function cleanStage(stage, now) {
   if (!stage || !STAGE_KEYS.includes(stage.key)) return null;
@@ -870,8 +1058,54 @@ function cleanBatch(batch, now) {
     updatedAt: cleanDate(batch.updatedAt, now),
   };
 }
-async function writeBatches(env, batches) {
-  await env.TASKS_KV.put('production-batches', JSON.stringify(batches.slice(-24)));
+// Gerbang server-owned batch: keputusan konfirmasi video hanya ditulis
+// sesi dashboard (POST .../videos/:id/approve|revise). Payload token
+// Kuro (PUT/POST/PATCH) tidak pernah membawa approvedAt/revisionNote;
+// nilai server dipertahankan, item baru mulai kosong. Status pasca-
+// gerbang (selesai/terjadwal/tayang) dan status revisi juga tidak bisa
+// dimasuki dari keadaan pra-gerbang tanpa persetujuan server, supaya
+// Kuro tidak bisa melompati konfirmasi user. Kuro tetap boleh meminta
+// konfirmasi (menunggu_konfirmasi) dan melanjutkan video yang sudah
+// disetujui server atau yang di server memang sudah pasca-gerbang
+// (riwayat lama tidak dimundurkan).
+const BATCH_POST_GATE_STATUSES = ['selesai', 'terjadwal', 'tayang'];
+function guardBatchFromKuro(candidate, existing) {
+  const existingVideos = new Map((existing?.videos || []).map((video) => [video.id, video]));
+  for (const video of candidate.videos || []) {
+    const before = existingVideos.get(video.id);
+    video.approvedAt = before?.approvedAt || null;
+    video.revisionNote = before?.revisionNote || '';
+    const beforePostGate = before && BATCH_POST_GATE_STATUSES.includes(before.status);
+    if (video.status === 'revisi' && before?.status !== 'revisi') {
+      video.status = before?.status || 'menunggu';
+    } else if (BATCH_POST_GATE_STATUSES.includes(video.status) && !video.approvedAt && !beforePostGate) {
+      video.status = before?.status === 'revisi' ? 'revisi' : 'menunggu_konfirmasi';
+    }
+  }
+  const existingStages = new Map((existing?.stages || []).map((stage) => [stage.key, stage]));
+  const allApproved = (candidate.videos || []).length > 0
+    && candidate.videos.every((video) => video.approvedAt);
+  const anyRevision = (candidate.videos || []).some((video) => video.status === 'revisi');
+  for (const stage of candidate.stages || []) {
+    if (stage.key !== 'konfirmasi') continue;
+    const before = existingStages.get('konfirmasi');
+    if (stage.status === 'selesai' && before?.status !== 'selesai' && !allApproved) {
+      stage.status = before?.status || 'menunggu';
+    } else if (stage.status === 'revisi' && before?.status !== 'revisi' && !anyRevision) {
+      stage.status = before?.status || 'menunggu';
+    }
+  }
+  const stageIndex = STAGE_KEYS.indexOf(candidate.stage);
+  const confirmIndex = STAGE_KEYS.indexOf('konfirmasi');
+  const existingBeyondGate = existing && STAGE_KEYS.indexOf(existing.stage) > confirmIndex;
+  if (stageIndex > confirmIndex && !allApproved && !existingBeyondGate) {
+    candidate.stage = existing?.stage || 'konfirmasi';
+  }
+  return candidate;
+}
+function batchHasUserDecision(batch) {
+  return (batch?.videos || []).some((video) => video.approvedAt || video.revisionNote || video.status === 'revisi')
+    || (batch?.stages || []).some((stage) => stage.key === 'konfirmasi' && ['selesai', 'revisi'].includes(stage.status));
 }
 
 const LONGFORM_STAGE_KEYS = [
@@ -880,12 +1114,7 @@ const LONGFORM_STAGE_KEYS = [
 ];
 const LONGFORM_GATE_KEYS = ['persetujuan_gaya', 'konfirmasi_final'];
 async function readLongform(env) {
-  const raw = await env.TASKS_KV.get('longform-episodes');
-  const list = raw ? JSON.parse(raw) : [];
-  return Array.isArray(list) ? list : [];
-}
-async function writeLongform(env, episodes) {
-  await env.TASKS_KV.put('longform-episodes', JSON.stringify(episodes.slice(-24)));
+  return (await readCollection(env, 'longform')).list;
 }
 // Satu keputusan, satu gerbang: tugas produksi yang terhubung episode
 // long-form tidak punya persetujuan sendiri di Papan tugas. Keputusannya
@@ -937,22 +1166,27 @@ function annotateLongformTask(task, episodes) {
   };
 }
 async function syncLongformTasksAfterGate(env, episode, stage, approve, note, now) {
-  const tasks = await readTasks(env);
-  let changed = false;
-  for (const task of tasks) {
-    const linked = matchLongformEpisode(task, [episode]);
-    if (!linked || task.status === 'selesai') continue;
-    task.longformEpisodeId = episode.id;
-    task.gateManaged = true;
-    task.status = 'dikerjakan';
-    task.result = approve
-      ? `${stage.label} disetujui di gerbang Long-form. Produksi lanjut tanpa persetujuan kedua.`
-      : `Revisi diminta pada ${stage.label} di gerbang Long-form.${note ? ` Catatan: ${note}` : ''}`;
-    task.updatedAt = now;
-    changed = true;
-  }
-  if (changed) await writeTasks(env, tasks);
-  return changed;
+  const result = await mutateCollection(env, 'tasks', (tasks) => {
+    let changed = false;
+    for (const task of tasks) {
+      const linked = matchLongformEpisode(task, [episode]);
+      if (!linked || task.status === 'selesai') continue;
+      // Idempoten saat retry konkurensi: tugas yang sudah disinkronkan
+      // keputusan gerbang ini tidak ditulis ulang.
+      if (task.longformEpisodeId === episode.id && task.gateManaged
+        && task.status === 'dikerjakan' && task.updatedAt === now) continue;
+      task.longformEpisodeId = episode.id;
+      task.gateManaged = true;
+      task.status = 'dikerjakan';
+      task.result = approve
+        ? `${stage.label} disetujui di gerbang Long-form. Produksi lanjut tanpa persetujuan kedua.`
+        : `Revisi diminta pada ${stage.label} di gerbang Long-form.${note ? ` Catatan: ${note}` : ''}`;
+      task.updatedAt = now;
+      changed = true;
+    }
+    return changed ? { value: true } : { changed: false, value: false };
+  });
+  return Boolean(result.value);
 }
 function cleanEmployeeIds(value, fallback) {
   const list = Array.isArray(value) ? value : (fallback ? [fallback] : []);
@@ -1035,13 +1269,53 @@ function cleanLongformEpisode(episode, now) {
 }
 
 
+// Gerbang server-owned long-form: keputusan persetujuan_gaya dan
+// konfirmasi_final hanya ditulis sesi dashboard (POST .../gates/...).
+// Payload token Kuro (PUT/PATCH) tidak pernah membawa approvedAt,
+// revisionNote, atau riwayat decisions tahap mana pun; nilai server
+// dipertahankan, episode baru mulai kosong. Status gerbang selesai/
+// revisi tidak bisa dimasuki dari keadaan lain oleh Kuro, dan penunjuk
+// tahap episode tidak bisa melompati gerbang yang belum disetujui
+// server. Kuro tetap boleh meminta keputusan (menunggu_konfirmasi),
+// mengerjakan tahap non-gerbang sampai selesai, dan melanjutkan
+// episode yang di server memang sudah melewati gerbang.
+function guardLongformFromKuro(candidate, existing) {
+  const existingStages = new Map((existing?.stages || []).map((stage) => [stage.key, stage]));
+  for (const stage of candidate.stages || []) {
+    const before = existingStages.get(stage.key);
+    stage.approvedAt = before?.approvedAt || null;
+    stage.revisionNote = before?.revisionNote || '';
+    stage.decisions = Array.isArray(before?.decisions) ? before.decisions : [];
+    if (LONGFORM_GATE_KEYS.includes(stage.key)
+      && ['selesai', 'revisi'].includes(stage.status)
+      && before?.status !== stage.status) {
+      stage.status = before?.status || 'menunggu';
+    }
+  }
+  const candidateIndex = LONGFORM_STAGE_KEYS.indexOf(candidate.stage);
+  const existingIndex = existing ? LONGFORM_STAGE_KEYS.indexOf(existing.stage) : -1;
+  for (const gateKey of LONGFORM_GATE_KEYS) {
+    const gateIndex = LONGFORM_STAGE_KEYS.indexOf(gateKey);
+    if (candidateIndex <= gateIndex || existingIndex > gateIndex) continue;
+    const gate = (candidate.stages || []).find((stage) => stage.key === gateKey);
+    const gateApproved = Boolean(gate?.approvedAt) || gate?.status === 'selesai';
+    if (!gateApproved) {
+      candidate.stage = existing?.stage || gateKey;
+      break;
+    }
+  }
+  return candidate;
+}
+function longformHasUserDecision(episode) {
+  return (episode?.stages || []).some((stage) => stage.approvedAt || stage.revisionNote
+    || (Array.isArray(stage.decisions) && stage.decisions.length > 0));
+}
+
 const ACTIVITY_SCOPES = ['longform', 'batch', 'task', 'schedule', 'system'];
 const ACTIVITY_STATUSES = ['dikerjakan', 'selesai', 'menunggu_konfirmasi', 'revisi', 'bermasalah', 'info'];
 const ACTIVITY_LIMIT = 500;
 async function readActivity(env) {
-  const raw = await env.TASKS_KV.get('activity-log');
-  const list = raw ? JSON.parse(raw) : [];
-  return Array.isArray(list) ? list : [];
+  return (await readCollection(env, 'activity')).list;
 }
 function cleanActivityEntry(entry, now) {
   if (!entry || typeof entry !== 'object') return null;
@@ -1071,14 +1345,20 @@ function cleanActivityEntry(entry, now) {
     attachments,
   };
 }
-async function appendActivity(env, entry) {
+// Entri employeeId 'user' adalah catatan keputusan user dan hanya
+// boleh dibuat handler sesi dashboard di dalam Worker ini. Jalur
+// eksternal token Kuro tidak boleh memalsukannya.
+async function appendActivity(env, entry, { fromUser = false } = {}) {
   const now = new Date().toISOString();
   const cleaned = cleanActivityEntry(entry, now);
   if (!cleaned) return null;
-  const list = await readActivity(env);
-  list.push(cleaned);
-  await env.TASKS_KV.put('activity-log', JSON.stringify(list.slice(-ACTIVITY_LIMIT)));
-  return cleaned;
+  if (cleaned.employeeId === 'user' && !fromUser) return null;
+  const result = await mutateCollection(env, 'activity', (list) => {
+    if (list.some((item) => item.id === cleaned.id)) return { changed: false, value: cleaned };
+    list.push(cleaned);
+    return { value: cleaned };
+  });
+  return result.response ? null : cleaned;
 }
 
 const ATTACHMENT_TYPES = {
@@ -1298,12 +1578,16 @@ function newFlowCloudRequest(now, batchId = '') {
   };
 }
 async function readFlowScenes(env) {
-  const raw = await env.TASKS_KV.get('flow-scenes');
-  const list = raw ? JSON.parse(raw) : [];
-  return Array.isArray(list) ? list : [];
+  return (await readCollection(env, 'flowScenes')).list;
 }
-async function writeFlowScenes(env, scenes) {
-  await env.TASKS_KV.put('flow-scenes', JSON.stringify(scenes.slice(-400)));
+// Adegan yang memuat keputusan/antrean user tidak boleh hilang hanya
+// karena sinkronisasi Kuro tidak menyertakannya.
+function flowSceneIsProtected(scene) {
+  return Boolean(scene?.clip || scene?.approvedAt || scene?.uploadedAt || scene?.flowShareUrl
+    || scene?.userNote
+    || (Array.isArray(scene?.decisions) && scene.decisions.length > 0)
+    || ['diminta', 'dikerjakan'].includes(scene?.cloudRequest?.status)
+    || ['diminta_cloud', 'dikerjakan_cloud', 'terupload', 'disetujui', 'generate_ulang'].includes(scene?.status));
 }
 function cleanFlowDecision(item) {
   if (!item || !['approve', 'regenerate', 'upload', 'cloud_request', 'cloud_cancel', 'cloud_upload', 'cloud_failed', 'cloud_resumed'].includes(item.decision)) return null;
@@ -1348,7 +1632,9 @@ function cleanFlowScene(scene, now) {
     priority: Number.isFinite(priority) && priority > 0 ? Math.min(Math.floor(priority), 999) : null,
     qcNote: cleanText(scene.qcNote, 2000),
     createdAt: cleanDate(scene.createdAt, now),
-    updatedAt: now,
+    // updatedAt payload dipertahankan untuk perbandingan merge PUT
+    // basi; pemanggil yang menulis sekarang menimpanya dengan now.
+    updatedAt: cleanDate(scene.updatedAt, now),
   };
 }
 function mergeFlowScene(cleaned, existing, now) {
@@ -1434,10 +1720,11 @@ export default {
     }
 
     if (url.pathname === '/schedules' && req.method === 'GET') {
-      if (!session) return json({ error: 'unauthorized' }, 401);
-      const schedules = (await readSchedules(env))
-        .sort((a, b) => new Date(a.runAt) - new Date(b.runAt));
-      return json({ schedules });
+      // Baca read-only: sesi dashboard atau token Kuro.
+      if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
+      const { list, revision } = await readCollection(env, 'schedules');
+      const schedules = list.sort((a, b) => new Date(a.runAt) - new Date(b.runAt));
+      return json({ schedules, revision });
     }
     if (url.pathname === '/schedules' && req.method === 'PUT') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -1445,37 +1732,62 @@ export default {
       const list = Array.isArray(body) ? body : body?.schedules;
       if (!Array.isArray(list) || list.length > 100) return json({ error: 'invalid schedules' }, 400);
       const now = new Date().toISOString();
-      const schedules = list.map((item) => cleanSchedule(item, now));
-      if (schedules.some((item) => !item)) return json({ error: 'invalid schedule item' }, 400);
-      schedules.sort((a, b) => new Date(a.runAt) - new Date(b.runAt));
-      await env.TASKS_KV.put('work-schedules', JSON.stringify(schedules));
-      await audit(env, { event: 'schedule_sync', count: schedules.length });
-      return json({ schedules });
+      const cleaned = list.map((item) => cleanSchedule(item, now));
+      if (cleaned.some((item) => !item)) return json({ error: 'invalid schedule item' }, 400);
+      if (new Set(cleaned.map((item) => item.id)).size !== cleaned.length) {
+        return json({ error: 'duplicate schedule id' }, 400);
+      }
+      const baseRevision = parseBaseRevision(req, body);
+      const result = await mutateCollection(env, 'schedules', (current, { revision, attempt }) => {
+        if (baseRevision != null && baseRevision > revision) {
+          return { fail: [409, { error: 'conflict', collection: 'schedules', revision }] };
+        }
+        const incoming = JSON.parse(JSON.stringify(cleaned));
+        let next = incoming;
+        if (attempt > 0 || (baseRevision != null && baseRevision < revision)) {
+          const merged = mergeIncomingList(current, incoming, COLLECTIONS.schedules.idOf);
+          if (merged.conflicts) {
+            return { fail: [409, { error: 'conflict', collection: 'schedules', conflicts: merged.conflicts, revision }] };
+          }
+          next = merged.list;
+        }
+        next = [...next].sort((a, b) => new Date(a.runAt) - new Date(b.runAt));
+        return { list: next, value: next };
+      });
+      if (result.response) return result.response;
+      await audit(env, { event: 'schedule_sync', count: result.value.length });
+      return json({ schedules: result.value, revision: result.revision });
     }
     const scheduleMatch = url.pathname.match(/^\/schedules\/(.+)$/);
     if (scheduleMatch && req.method === 'PATCH') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const body = await req.json().catch(() => ({}));
-      const schedules = await readSchedules(env);
-      const item = schedules.find((entry) => entry.id === decodeURIComponent(scheduleMatch[1]));
-      if (!item) return json({ error: 'not found' }, 404);
-      const before = item.status;
-      if (SCHEDULE_STATUSES.includes(body.status)) item.status = body.status;
-      if (typeof body.result === 'string') item.result = body.result.slice(0, 2000);
-      item.updatedAt = new Date().toISOString();
-      await env.TASKS_KV.put('work-schedules', JSON.stringify(schedules));
+      const now = new Date().toISOString();
+      const result = await mutateCollection(env, 'schedules', (schedules) => {
+        const item = schedules.find((entry) => entry.id === decodeURIComponent(scheduleMatch[1]));
+        if (!item) return { fail: [404, { error: 'not found' }] };
+        const before = item.status;
+        if (SCHEDULE_STATUSES.includes(body.status)) item.status = body.status;
+        if (typeof body.result === 'string') item.result = body.result.slice(0, 2000);
+        item.updatedAt = now;
+        return { value: { schedule: item, before } };
+      });
+      if (result.response) return result.response;
+      const { schedule: item, before } = result.value;
       await audit(env, { event: 'schedule_update', scheduleId: item.id, from: before, to: item.status });
-      return json({ schedule: item });
+      return json({ schedule: item, revision: result.revision });
     }
 
     if (url.pathname === '/activity' && req.method === 'GET') {
-      if (!session) return json({ error: 'unauthorized' }, 401);
+      // Baca read-only: sesi dashboard atau token Kuro.
+      if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
       // Ringkasan label karakter: satu entri terbaru per employee,
       // hanya bila statusnya dikerjakan. Payload kecil untuk polling
       // dashboard yang sudah ada; entri selesai/revisi tidak ikut.
       if (url.searchParams.get('summary') === '1') {
+        const { list, revision } = await readCollection(env, 'activity');
         const latest = new Map();
-        for (const entry of (await readActivity(env))
+        for (const entry of list
           .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))) {
           if (!latest.has(entry.employeeId)) latest.set(entry.employeeId, entry);
         }
@@ -1487,31 +1799,36 @@ export default {
             scope: entry.scope, refId: entry.refId || '',
           };
         }
-        return json({ summary });
+        return json({ summary, revision });
       }
       const limitParam = Number(url.searchParams.get('limit'));
       const limit = Number.isFinite(limitParam) && limitParam > 0
         ? Math.min(Math.floor(limitParam), 200) : 100;
       const employeeId = cleanText(url.searchParams.get('employeeId'), 40).trim();
-      const entries = (await readActivity(env))
+      const { list, revision } = await readCollection(env, 'activity');
+      const entries = list
         .filter((entry) => !employeeId || entry.employeeId === employeeId)
         .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))
         .slice(0, limit);
-      return json({ entries });
+      return json({ entries, revision });
     }
     if (url.pathname === '/activity' && req.method === 'POST') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const body = await req.json().catch(() => null);
+      if (body?.employeeId === 'user') {
+        return json({ error: 'forbidden', message: 'Entri keputusan user hanya dibuat dari sesi dashboard.' }, 403);
+      }
       const entry = await appendActivity(env, body);
       if (!entry) return json({ error: 'invalid activity entry' }, 400);
       await audit(env, { event: 'activity_add', scope: entry.scope, refId: entry.refId, status: entry.status });
       return json({ entry }, 201);
     }
     if (url.pathname === '/batches' && req.method === 'GET') {
-      if (!session) return json({ error: 'unauthorized' }, 401);
-      const batches = (await readBatches(env))
-        .sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
-      return json({ batches });
+      // Baca read-only: sesi dashboard atau token Kuro.
+      if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
+      const { list, revision } = await readCollection(env, 'batches');
+      const batches = list.sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
+      return json({ batches, revision });
     }
     if (url.pathname === '/batches' && req.method === 'PUT') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -1519,12 +1836,40 @@ export default {
       const list = Array.isArray(body) ? body : body?.batches;
       if (!Array.isArray(list) || list.length > 24) return json({ error: 'invalid batches' }, 400);
       const now = new Date().toISOString();
-      const batches = list.map((batch) => cleanBatch(batch, now));
-      if (batches.some((batch) => !batch)) return json({ error: 'invalid batch item' }, 400);
-      batches.sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
-      await writeBatches(env, batches);
-      await audit(env, { event: 'batch_sync', count: batches.length });
-      return json({ batches });
+      const cleaned = list.map((batch) => cleanBatch(batch, now));
+      if (cleaned.some((batch) => !batch)) return json({ error: 'invalid batch item' }, 400);
+      if (new Set(cleaned.map((batch) => batch.id)).size !== cleaned.length) {
+        return json({ error: 'duplicate batch id' }, 400);
+      }
+      const baseRevision = parseBaseRevision(req, body);
+      const result = await mutateCollection(env, 'batches', (current, { revision, attempt }) => {
+        if (baseRevision != null && baseRevision > revision) {
+          return { fail: [409, { error: 'conflict', collection: 'batches', revision }] };
+        }
+        const currentById = new Map(current.map((batch) => [batch.id, batch]));
+        const incoming = JSON.parse(JSON.stringify(cleaned))
+          .map((batch) => guardBatchFromKuro(batch, currentById.get(batch.id)));
+        let next;
+        if (attempt > 0 || (baseRevision != null && baseRevision < revision)) {
+          const merged = mergeIncomingList(current, incoming, COLLECTIONS.batches.idOf);
+          if (merged.conflicts) {
+            return { fail: [409, { error: 'conflict', collection: 'batches', conflicts: merged.conflicts, revision }] };
+          }
+          next = merged.list;
+        } else {
+          // Riwayat berkeputusan user tidak dihapus sinkronisasi yang
+          // tidak menyertakannya.
+          const incomingIds = new Set(incoming.map((batch) => batch.id));
+          next = [...incoming, ...current.filter(
+            (batch) => !incomingIds.has(batch.id) && batchHasUserDecision(batch),
+          )];
+        }
+        next = [...next].sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
+        return { list: next, value: next };
+      });
+      if (result.response) return result.response;
+      await audit(env, { event: 'batch_sync', count: result.value.length });
+      return json({ batches: result.value, revision: result.revision });
     }
     if (url.pathname === '/batches' && req.method === 'POST') {
       // Tambah satu batch (mis. placeholder periode berikutnya) tanpa
@@ -1533,53 +1878,70 @@ export default {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const body = await req.json().catch(() => null);
       const now = new Date().toISOString();
-      const batch = cleanBatch(body?.batch || body, now);
-      if (!batch) return json({ error: 'invalid batch item' }, 400);
-      const batches = await readBatches(env);
-      const existing = batches.find((item) => item.id === batch.id);
-      if (existing) return json({ batch: existing, created: false });
-      if (batches.length >= 24) return json({ error: 'batch_limit' }, 409);
-      batches.push(batch);
-      batches.sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
-      await writeBatches(env, batches);
-      await audit(env, { event: 'batch_add', batchId: batch.id, count: batches.length });
-      return json({ batch, created: true }, 201);
+      const cleaned = cleanBatch(body?.batch || body, now);
+      if (!cleaned) return json({ error: 'invalid batch item' }, 400);
+      const result = await mutateCollection(env, 'batches', (batches) => {
+        const existing = batches.find((item) => item.id === cleaned.id);
+        if (existing) return { changed: false, value: { batch: existing, created: false } };
+        if (batches.length >= 24) return { fail: [409, { error: 'batch_limit' }] };
+        const batch = guardBatchFromKuro(JSON.parse(JSON.stringify(cleaned)), null);
+        batches.push(batch);
+        batches.sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
+        return { value: { batch, created: true, count: batches.length } };
+      });
+      if (result.response) return result.response;
+      if (!result.value.created) {
+        return json({ batch: result.value.batch, created: false, revision: result.revision });
+      }
+      await audit(env, { event: 'batch_add', batchId: result.value.batch.id, count: result.value.count });
+      return json({ batch: result.value.batch, created: true, revision: result.revision }, 201);
     }
     const videoDecision = url.pathname.match(/^\/batches\/(.+)\/videos\/(.+)\/(approve|revise)$/);
     if (videoDecision && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
-      const batches = await readBatches(env);
-      const batch = batches.find((item) => item.id === decodeURIComponent(videoDecision[1]));
-      const video = batch?.videos.find((item) => item.id === decodeURIComponent(videoDecision[2]));
-      if (!batch || !video) return json({ error: 'not found' }, 404);
-      if (video.status !== 'menunggu_konfirmasi') {
-        return json({ error: 'not_pending_confirmation', status: video.status }, 409);
-      }
+      const body = await req.json().catch(() => ({}));
+      const note = cleanText(body?.note, 2000);
       const now = new Date().toISOString();
-      if (videoDecision[3] === 'approve') {
-        video.status = 'selesai';
-        video.approvedAt = now;
-        video.revisionNote = '';
-      } else {
-        const body = await req.json().catch(() => ({}));
-        video.status = 'revisi';
-        video.approvedAt = null;
-        video.revisionNote = cleanText(body?.note, 2000);
-        const stage = batch.stages.find((item) => item.key === 'konfirmasi');
-        if (stage) { stage.status = 'revisi'; stage.updatedAt = now; }
-        batch.stage = 'konfirmasi';
-      }
-      video.updatedAt = now;
-      if (batch.videos.length && batch.videos.every((item) => item.approvedAt)) {
-        const confirmStage = batch.stages.find((item) => item.key === 'konfirmasi');
-        if (confirmStage) { confirmStage.status = 'selesai'; confirmStage.updatedAt = now; }
-        const scheduleStage = batch.stages.find((item) => item.key === 'penjadwalan');
-        if (scheduleStage && scheduleStage.status === 'menunggu') scheduleStage.updatedAt = now;
-        batch.stage = 'penjadwalan';
-        batch.notify = false;
-      }
-      batch.updatedAt = now;
-      await writeBatches(env, batches);
+      const result = await mutateCollection(env, 'batches', (batches, { attempt }) => {
+        const batch = batches.find((item) => item.id === decodeURIComponent(videoDecision[1]));
+        const video = batch?.videos.find((item) => item.id === decodeURIComponent(videoDecision[2]));
+        if (!batch || !video) return { fail: [404, { error: 'not found' }] };
+        // Retry konkurensi sesudah tulisan kita mendarat: keputusan yang
+        // sama persis dianggap sudah diterapkan, bukan konflik baru.
+        if (attempt > 0 && video.updatedAt === now
+          && ((videoDecision[3] === 'approve' && video.approvedAt === now)
+            || (videoDecision[3] === 'revise' && video.status === 'revisi' && video.revisionNote === note))) {
+          return { changed: false, value: { batch, video } };
+        }
+        if (video.status !== 'menunggu_konfirmasi') {
+          return { fail: [409, { error: 'not_pending_confirmation', status: video.status }] };
+        }
+        if (videoDecision[3] === 'approve') {
+          video.status = 'selesai';
+          video.approvedAt = now;
+          video.revisionNote = '';
+        } else {
+          video.status = 'revisi';
+          video.approvedAt = null;
+          video.revisionNote = note;
+          const stage = batch.stages.find((item) => item.key === 'konfirmasi');
+          if (stage) { stage.status = 'revisi'; stage.updatedAt = now; }
+          batch.stage = 'konfirmasi';
+        }
+        video.updatedAt = now;
+        if (batch.videos.length && batch.videos.every((item) => item.approvedAt)) {
+          const confirmStage = batch.stages.find((item) => item.key === 'konfirmasi');
+          if (confirmStage) { confirmStage.status = 'selesai'; confirmStage.updatedAt = now; }
+          const scheduleStage = batch.stages.find((item) => item.key === 'penjadwalan');
+          if (scheduleStage && scheduleStage.status === 'menunggu') scheduleStage.updatedAt = now;
+          batch.stage = 'penjadwalan';
+          batch.notify = false;
+        }
+        batch.updatedAt = now;
+        return { value: { batch, video } };
+      });
+      if (result.response) return result.response;
+      const { batch, video } = result.value;
       await audit(env, {
         event: videoDecision[3] === 'approve' ? 'video_disetujui' : 'video_revisi',
         ip: clientIp(req), batchId: batch.id, videoId: video.id,
@@ -1593,53 +1955,60 @@ export default {
           ? `${batch.label} · ${video.title || video.topic || ''}`.trim()
           : (video.revisionNote || `${batch.label} · ${video.title || video.topic || ''}`.trim()),
         status: videoDecision[3] === 'approve' ? 'selesai' : 'revisi',
-      });
+      }, { fromUser: true });
       await bumpWakeVersion(env);
-      return json({ batch, video });
+      return json({ batch, video, revision: result.revision });
     }
     const batchMatch = url.pathname.match(/^\/batches\/(.+)$/);
     if (batchMatch && req.method === 'PATCH') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const body = await req.json().catch(() => null);
       if (!body || typeof body !== 'object') return json({ error: 'invalid patch' }, 400);
-      const batches = await readBatches(env);
-      const batch = batches.find((item) => item.id === decodeURIComponent(batchMatch[1]));
-      if (!batch) return json({ error: 'not found' }, 404);
       const now = new Date().toISOString();
-      if (STAGE_KEYS.includes(body.stage)) batch.stage = body.stage;
-      if (typeof body.notify === 'boolean') batch.notify = body.notify;
-      if (Array.isArray(body.stages)) {
-        for (const patch of body.stages) {
-          const stage = batch.stages.find((item) => item.key === patch?.key);
-          if (!stage) continue;
-          if (BATCH_STATUSES.includes(patch.status)) stage.status = patch.status;
-          if (typeof patch.note === 'string') stage.note = patch.note.slice(0, 1000);
-          if (typeof patch.label === 'string') stage.label = patch.label.slice(0, 80);
-          stage.updatedAt = now;
-        }
-      }
-      if (Array.isArray(body.videos)) {
-        for (const patch of body.videos) {
-          const existing = batch.videos.find((item) => item.id === patch?.id);
-          if (existing) {
-            const merged = cleanVideo({ ...existing, ...patch }, now);
-            if (merged) Object.assign(existing, merged, { updatedAt: now });
-          } else {
-            const created = cleanVideo(patch, now);
-            if (created) batch.videos.push(created);
+      const result = await mutateCollection(env, 'batches', (batches) => {
+        const batch = batches.find((item) => item.id === decodeURIComponent(batchMatch[1]));
+        if (!batch) return { fail: [404, { error: 'not found' }] };
+        const before = JSON.parse(JSON.stringify(batch));
+        if (STAGE_KEYS.includes(body.stage)) batch.stage = body.stage;
+        if (typeof body.notify === 'boolean') batch.notify = body.notify;
+        if (Array.isArray(body.stages)) {
+          for (const patch of body.stages) {
+            const stage = batch.stages.find((item) => item.key === patch?.key);
+            if (!stage) continue;
+            if (BATCH_STATUSES.includes(patch.status)) stage.status = patch.status;
+            if (typeof patch.note === 'string') stage.note = patch.note.slice(0, 1000);
+            if (typeof patch.label === 'string') stage.label = patch.label.slice(0, 80);
+            stage.updatedAt = now;
           }
         }
-      }
-      batch.updatedAt = now;
-      await writeBatches(env, batches);
+        if (Array.isArray(body.videos)) {
+          for (const patch of body.videos) {
+            const existing = batch.videos.find((item) => item.id === patch?.id);
+            if (existing) {
+              const merged = cleanVideo({ ...existing, ...patch }, now);
+              if (merged) Object.assign(existing, merged, { updatedAt: now });
+            } else {
+              const created = cleanVideo(patch, now);
+              if (created) batch.videos.push(created);
+            }
+          }
+        }
+        // Keputusan konfirmasi user tidak bisa ditulis/dihapus Kuro.
+        guardBatchFromKuro(batch, before);
+        batch.updatedAt = now;
+        return { value: batch };
+      });
+      if (result.response) return result.response;
+      const batch = result.value;
       await audit(env, { event: 'batch_update', batchId: batch.id, stage: batch.stage });
-      return json({ batch });
+      return json({ batch, revision: result.revision });
     }
     if (url.pathname === '/longform' && req.method === 'GET') {
-      if (!session) return json({ error: 'unauthorized' }, 401);
-      const episodes = (await readLongform(env))
-        .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
-      return json({ episodes });
+      // Baca read-only: sesi dashboard atau token Kuro.
+      if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
+      const { list, revision } = await readCollection(env, 'longform');
+      const episodes = list.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+      return json({ episodes, revision });
     }
     if (url.pathname === '/longform' && req.method === 'PUT') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -1647,62 +2016,92 @@ export default {
       const list = Array.isArray(body) ? body : body?.episodes;
       if (!Array.isArray(list) || list.length > 24) return json({ error: 'invalid longform episodes' }, 400);
       const now = new Date().toISOString();
-      const episodes = list.map((episode) => cleanLongformEpisode(episode, now));
-      if (episodes.some((episode) => !episode)) return json({ error: 'invalid longform episode item' }, 400);
-      if (new Set(episodes.map((episode) => episode.id)).size !== episodes.length) {
+      const cleaned = list.map((episode) => cleanLongformEpisode(episode, now));
+      if (cleaned.some((episode) => !episode)) return json({ error: 'invalid longform episode item' }, 400);
+      if (new Set(cleaned.map((episode) => episode.id)).size !== cleaned.length) {
         return json({ error: 'duplicate longform episode id' }, 400);
       }
-      await writeLongform(env, episodes);
-      await audit(env, { event: 'longform_sync', count: episodes.length });
-      return json({ episodes });
+      const baseRevision = parseBaseRevision(req, body);
+      const result = await mutateCollection(env, 'longform', (current, { revision, attempt }) => {
+        if (baseRevision != null && baseRevision > revision) {
+          return { fail: [409, { error: 'conflict', collection: 'longform', revision }] };
+        }
+        const currentById = new Map(current.map((episode) => [episode.id, episode]));
+        const incoming = JSON.parse(JSON.stringify(cleaned))
+          .map((episode) => guardLongformFromKuro(episode, currentById.get(episode.id)));
+        let next;
+        if (attempt > 0 || (baseRevision != null && baseRevision < revision)) {
+          const merged = mergeIncomingList(current, incoming, COLLECTIONS.longform.idOf);
+          if (merged.conflicts) {
+            return { fail: [409, { error: 'conflict', collection: 'longform', conflicts: merged.conflicts, revision }] };
+          }
+          next = merged.list;
+        } else {
+          const incomingIds = new Set(incoming.map((episode) => episode.id));
+          next = [...incoming, ...current.filter(
+            (episode) => !incomingIds.has(episode.id) && longformHasUserDecision(episode),
+          )];
+        }
+        return { list: next, value: next };
+      });
+      if (result.response) return result.response;
+      await audit(env, { event: 'longform_sync', count: result.value.length });
+      return json({ episodes: result.value, revision: result.revision });
     }
     const gateDecision = url.pathname.match(/^\/longform\/(.+)\/gates\/([a-z_]+)\/(approve|revise)$/);
     if (gateDecision && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
       if (!LONGFORM_GATE_KEYS.includes(gateDecision[2])) return json({ error: 'not found' }, 404);
-      const episodes = await readLongform(env);
-      const episode = episodes.find((item) => item.id === decodeURIComponent(gateDecision[1]));
-      const stage = episode?.stages.find((item) => item.key === gateDecision[2]);
-      if (!episode || !stage) return json({ error: 'not found' }, 404);
-      if (stage.status !== 'menunggu_konfirmasi') {
-        return json({ error: 'not_pending_confirmation', status: stage.status }, 409);
-      }
       const body = await req.json().catch(() => ({}));
       const note = cleanText(body?.note, 2000);
       const now = new Date().toISOString();
       const approve = gateDecision[3] === 'approve';
-      stage.decisions = [...(stage.decisions || []), {
-        decision: gateDecision[3], note, at: now,
-      }].slice(-20);
-      if (approve) {
-        stage.status = 'selesai';
-        stage.approvedAt = now;
-        stage.revisionNote = '';
-        const nextKey = LONGFORM_STAGE_KEYS[LONGFORM_STAGE_KEYS.indexOf(stage.key) + 1];
-        const next = episode.stages.find((item) => item.key === nextKey);
-        if (next) {
-          episode.stage = next.key;
-          if (next.status === 'menunggu') next.status = 'dikerjakan';
-          next.updatedAt = now;
+      const result = await mutateCollection(env, 'longform', (episodes, { attempt }) => {
+        const episode = episodes.find((item) => item.id === decodeURIComponent(gateDecision[1]));
+        const stage = episode?.stages.find((item) => item.key === gateDecision[2]);
+        if (!episode || !stage) return { fail: [404, { error: 'not found' }] };
+        const lastDecision = (stage.decisions || [])[stage.decisions.length - 1];
+        if (attempt > 0 && lastDecision?.at === now && lastDecision?.decision === gateDecision[3]) {
+          return { changed: false, value: { episode, stage } };
         }
-      } else {
-        stage.status = 'revisi';
-        stage.approvedAt = null;
-        stage.revisionNote = note;
-        episode.stage = stage.key;
-        const workKey = stage.key === 'persetujuan_gaya' ? 'tes_adegan' : 'produksi_bab';
-        const work = episode.stages.find((item) => item.key === workKey);
-        if (work && work.status === 'selesai') {
-          work.status = 'revisi';
-          work.updatedAt = now;
+        if (stage.status !== 'menunggu_konfirmasi') {
+          return { fail: [409, { error: 'not_pending_confirmation', status: stage.status }] };
         }
-      }
-      stage.updatedAt = now;
-      episode.notify = episode.stages.some(
-        (item) => LONGFORM_GATE_KEYS.includes(item.key) && item.status === 'menunggu_konfirmasi',
-      );
-      episode.updatedAt = now;
-      await writeLongform(env, episodes);
+        stage.decisions = [...(stage.decisions || []), {
+          decision: gateDecision[3], note, at: now,
+        }].slice(-20);
+        if (approve) {
+          stage.status = 'selesai';
+          stage.approvedAt = now;
+          stage.revisionNote = '';
+          const nextKey = LONGFORM_STAGE_KEYS[LONGFORM_STAGE_KEYS.indexOf(stage.key) + 1];
+          const next = episode.stages.find((item) => item.key === nextKey);
+          if (next) {
+            episode.stage = next.key;
+            if (next.status === 'menunggu') next.status = 'dikerjakan';
+            next.updatedAt = now;
+          }
+        } else {
+          stage.status = 'revisi';
+          stage.approvedAt = null;
+          stage.revisionNote = note;
+          episode.stage = stage.key;
+          const workKey = stage.key === 'persetujuan_gaya' ? 'tes_adegan' : 'produksi_bab';
+          const work = episode.stages.find((item) => item.key === workKey);
+          if (work && work.status === 'selesai') {
+            work.status = 'revisi';
+            work.updatedAt = now;
+          }
+        }
+        stage.updatedAt = now;
+        episode.notify = episode.stages.some(
+          (item) => LONGFORM_GATE_KEYS.includes(item.key) && item.status === 'menunggu_konfirmasi',
+        );
+        episode.updatedAt = now;
+        return { value: { episode, stage } };
+      });
+      if (result.response) return result.response;
+      const { episode, stage } = result.value;
       await syncLongformTasksAfterGate(env, episode, stage, approve, note, now);
       await audit(env, {
         event: approve ? 'longform_gate_disetujui' : 'longform_gate_revisi',
@@ -1715,71 +2114,79 @@ export default {
           : `Revisi diminta pada ${stage.label}`,
         detail: note || `${episode.code ? `${episode.code} · ` : ''}${episode.title}`,
         status: approve ? 'selesai' : 'revisi',
-      });
+      }, { fromUser: true });
       await bumpWakeVersion(env);
-      return json({ episode, stage });
+      return json({ episode, stage, revision: result.revision });
     }
     const longformMatch = url.pathname.match(/^\/longform\/(.+)$/);
     if (longformMatch && req.method === 'PATCH') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const body = await req.json().catch(() => null);
       if (!body || typeof body !== 'object') return json({ error: 'invalid patch' }, 400);
-      const episodes = await readLongform(env);
-      const episode = episodes.find((item) => item.id === decodeURIComponent(longformMatch[1]));
-      if (!episode) return json({ error: 'not found' }, 404);
       const now = new Date().toISOString();
-      if (typeof body.title === 'string' && body.title.trim()) episode.title = body.title.slice(0, 300);
-      if (typeof body.code === 'string') episode.code = body.code.slice(0, 40);
-      if (typeof body.targetDuration === 'string') episode.targetDuration = body.targetDuration.slice(0, 60);
-      if (LONGFORM_STAGE_KEYS.includes(body.stage)) episode.stage = body.stage;
-      if (typeof body.notify === 'boolean') episode.notify = body.notify;
-      if (typeof body.note === 'string') episode.note = body.note.slice(0, 2000);
-      if (body.airDate !== undefined) episode.airDate = cleanDate(body.airDate);
-      if (Array.isArray(body.stages)) {
-        for (const patch of body.stages) {
-          const existing = episode.stages.find((item) => item.key === patch?.key);
-          const merged = cleanLongformStage(
-            existing ? { ...existing, ...patch, decisions: existing.decisions } : patch,
-            now,
+      const result = await mutateCollection(env, 'longform', (episodes) => {
+        const episode = episodes.find((item) => item.id === decodeURIComponent(longformMatch[1]));
+        if (!episode) return { fail: [404, { error: 'not found' }] };
+        const before = JSON.parse(JSON.stringify(episode));
+        if (typeof body.title === 'string' && body.title.trim()) episode.title = body.title.slice(0, 300);
+        if (typeof body.code === 'string') episode.code = body.code.slice(0, 40);
+        if (typeof body.targetDuration === 'string') episode.targetDuration = body.targetDuration.slice(0, 60);
+        if (LONGFORM_STAGE_KEYS.includes(body.stage)) episode.stage = body.stage;
+        if (typeof body.notify === 'boolean') episode.notify = body.notify;
+        if (typeof body.note === 'string') episode.note = body.note.slice(0, 2000);
+        if (body.airDate !== undefined) episode.airDate = cleanDate(body.airDate);
+        if (Array.isArray(body.stages)) {
+          for (const patch of body.stages) {
+            const existing = episode.stages.find((item) => item.key === patch?.key);
+            const merged = cleanLongformStage(
+              existing ? { ...existing, ...patch, decisions: existing.decisions } : patch,
+              now,
+            );
+            if (!merged) return { fail: [400, { error: 'invalid longform stage item' }] };
+            if (existing) Object.assign(existing, merged, { updatedAt: now });
+            else episode.stages.push({ ...merged, updatedAt: now });
+          }
+          episode.stages.sort(
+            (a, b) => LONGFORM_STAGE_KEYS.indexOf(a.key) - LONGFORM_STAGE_KEYS.indexOf(b.key),
           );
-          if (!merged) return json({ error: 'invalid longform stage item' }, 400);
-          if (existing) Object.assign(existing, merged, { updatedAt: now });
-          else episode.stages.push({ ...merged, updatedAt: now });
         }
-        episode.stages.sort(
-          (a, b) => LONGFORM_STAGE_KEYS.indexOf(a.key) - LONGFORM_STAGE_KEYS.indexOf(b.key),
-        );
-      }
-      if (Array.isArray(body.chapters)) {
-        for (const patch of body.chapters) {
-          const existing = episode.chapters.find((item) => item.id === patch?.id);
-          const merged = cleanLongformChapter(existing ? { ...existing, ...patch } : patch, now);
-          if (!merged) return json({ error: 'invalid longform chapter item' }, 400);
-          if (existing) Object.assign(existing, merged, { updatedAt: now });
-          else episode.chapters.push({ ...merged, updatedAt: now });
+        if (Array.isArray(body.chapters)) {
+          for (const patch of body.chapters) {
+            const existing = episode.chapters.find((item) => item.id === patch?.id);
+            const merged = cleanLongformChapter(existing ? { ...existing, ...patch } : patch, now);
+            if (!merged) return { fail: [400, { error: 'invalid longform chapter item' }] };
+            if (existing) Object.assign(existing, merged, { updatedAt: now });
+            else episode.chapters.push({ ...merged, updatedAt: now });
+          }
+          if (episode.chapters.length > 40) return { fail: [400, { error: 'too many longform chapters' }] };
         }
-        if (episode.chapters.length > 40) return json({ error: 'too many longform chapters' }, 400);
-      }
-      episode.updatedAt = now;
-      await writeLongform(env, episodes);
+        // Keputusan gerbang user tidak bisa ditulis/dihapus Kuro.
+        guardLongformFromKuro(episode, before);
+        episode.updatedAt = now;
+        return { value: episode };
+      });
+      if (result.response) return result.response;
+      const episode = result.value;
       await audit(env, { event: 'longform_update', episodeId: episode.id, stage: episode.stage });
-      return json({ episode });
+      return json({ episode, revision: result.revision });
     }
     if (url.pathname === '/flow-scenes' && req.method === 'GET') {
       if (!session) return json({ error: 'unauthorized' }, 401);
       const episodeId = cleanText(url.searchParams.get('episodeId'), 80).trim();
-      const scenes = (await readFlowScenes(env))
+      const { list, revision } = await readCollection(env, 'flowScenes');
+      const scenes = list
         .filter((scene) => !episodeId || scene.episodeId === episodeId)
         .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
-      return json({ scenes });
+      return json({ scenes, revision });
     }
     if (url.pathname === '/kuro/flow-scenes' && req.method === 'GET') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const episodeId = cleanText(url.searchParams.get('episodeId'), 80).trim();
-      const scenes = (await readFlowScenes(env))
+      const { list, revision } = await readCollection(env, 'flowScenes');
+      const scenes = list
         .filter((scene) => !episodeId || scene.episodeId === episodeId)
         .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
-      return json({ scenes });
+      return json({ scenes, revision });
     }
     if (url.pathname === '/flow-scenes' && req.method === 'PUT') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -1792,20 +2199,48 @@ export default {
       if (new Set(cleaned.map(flowSceneKey)).size !== cleaned.length) {
         return json({ error: 'duplicate flow scene id' }, 400);
       }
-      const existing = await readFlowScenes(env);
-      const byKey = new Map(existing.map((scene) => [flowSceneKey(scene), scene]));
-      // Episode yang tidak ikut sinkronisasi dipertahankan; episode yang
-      // ikut diganti daftarnya, tetapi status/klip/keputusan user per
-      // adegan yang sama selalu dipertahankan.
       const touchedEpisodes = new Set(cleaned.map((scene) => scene.episodeId));
-      const kept = existing.filter((scene) => !touchedEpisodes.has(scene.episodeId));
-      const scenes = [
-        ...kept,
-        ...cleaned.map((scene) => mergeFlowScene(scene, byKey.get(flowSceneKey(scene)), now)),
-      ].sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
-      await writeFlowScenes(env, scenes);
+      const baseRevision = parseBaseRevision(req, body);
+      const result = await mutateCollection(env, 'flowScenes', (existing, { revision, attempt }) => {
+        if (baseRevision != null && baseRevision > revision) {
+          return { fail: [409, { error: 'conflict', collection: 'flow-scenes', revision }] };
+        }
+        const byKey = new Map(existing.map((scene) => [flowSceneKey(scene), scene]));
+        const mergeMode = attempt > 0 || (baseRevision != null && baseRevision < revision);
+        // Status/klip/keputusan/antrean user per adegan yang sama selalu
+        // dipertahankan dari server, bukan dari payload Kuro. Pada mode
+        // merge, updatedAt payload dipakai apa adanya untuk memilih
+        // pemenang per adegan; adegan payload yang menang lalu dicap now.
+        const incoming = JSON.parse(JSON.stringify(cleaned))
+          .map((scene) => mergeFlowScene(
+            scene, byKey.get(flowSceneKey(scene)), mergeMode ? scene.updatedAt : now,
+          ));
+        let scenes;
+        if (mergeMode) {
+          const merged = mergeIncomingList(existing, incoming, COLLECTIONS.flowScenes.idOf);
+          if (merged.conflicts) {
+            return { fail: [409, { error: 'conflict', collection: 'flow-scenes', conflicts: merged.conflicts, revision }] };
+          }
+          const incomingSet = new Set(incoming);
+          scenes = merged.list.map((scene) => (
+            incomingSet.has(scene) ? { ...scene, updatedAt: now } : scene
+          ));
+        } else {
+          // Episode yang tidak ikut sinkronisasi dipertahankan. Di
+          // episode yang ikut, adegan berkeputusan/antrean user yang
+          // tidak disertakan tetap dipertahankan; hanya adegan murni
+          // menunggu tanpa riwayat yang bisa diganti daftarnya.
+          const incomingKeys = new Set(incoming.map(flowSceneKey));
+          const kept = existing.filter((scene) => !touchedEpisodes.has(scene.episodeId)
+            || (!incomingKeys.has(flowSceneKey(scene)) && flowSceneIsProtected(scene)));
+          scenes = [...kept, ...incoming.map((scene) => ({ ...scene, updatedAt: now }))];
+        }
+        scenes = [...scenes].sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
+        return { list: scenes, value: scenes.filter((scene) => touchedEpisodes.has(scene.episodeId)) };
+      });
+      if (result.response) return result.response;
       await audit(env, { event: 'flow_scenes_sync', count: cleaned.length });
-      return json({ scenes: scenes.filter((scene) => touchedEpisodes.has(scene.episodeId)) });
+      return json({ scenes: result.value, revision: result.revision });
     }
     const flowClipDownload = url.pathname.match(/^\/kuro\/flow-scenes\/([^/]+)\/([^/]+)\/clip$/);
     if (flowClipDownload && req.method === 'GET') {
@@ -1854,44 +2289,53 @@ export default {
         key, name, contentType: 'video/mp4', kind: 'video',
         size: bytes.byteLength, uploadedAt: now,
       };
-      const oldKey = scene.clip?.key;
       await env.TASKS_KV.put(`attachment:${key}`, bytes);
       await env.TASKS_KV.put(`attachment-meta:${key}`, JSON.stringify(clip));
-      scene.clip = clip;
-      if (scene.cloudRequest && ['diminta', 'dikerjakan'].includes(scene.cloudRequest.status)) {
-        scene.cloudRequest = { ...scene.cloudRequest, status: 'dibatalkan', finishedAt: now };
+      const result = await mutateCollection(env, 'flowScenes', (current, { attempt }) => {
+        const target = current.find((item) => item.episodeId === scene.episodeId && item.id === scene.id);
+        if (!target) return { fail: [404, { error: 'not found' }] };
+        if (attempt > 0 && target.clip?.key === key) {
+          return { changed: false, value: { scene: target, oldKey: null } };
+        }
+        const oldKey = target.clip?.key;
+        target.clip = clip;
+        if (target.cloudRequest && ['diminta', 'dikerjakan'].includes(target.cloudRequest.status)) {
+          target.cloudRequest = { ...target.cloudRequest, status: 'dibatalkan', finishedAt: now };
+        }
+        target.status = 'terupload';
+        target.uploadedAt = now;
+        target.approvedAt = null;
+        target.decisions = [...(target.decisions || []), { decision: 'upload', note: name, at: now }].slice(-100);
+        target.updatedAt = now;
+        return { value: { scene: target, oldKey } };
+      });
+      if (result.response) {
+        await env.TASKS_KV.delete(`attachment:${key}`);
+        await env.TASKS_KV.delete(`attachment-meta:${key}`);
+        return result.response;
       }
-      scene.status = 'terupload';
-      scene.uploadedAt = now;
-      scene.approvedAt = null;
-      scene.decisions = [...(scene.decisions || []), { decision: 'upload', note: name, at: now }].slice(-100);
-      scene.updatedAt = now;
-      await writeFlowScenes(env, scenes);
+      const { scene: uploadedScene, oldKey } = result.value;
       if (oldKey && oldKey !== key) {
         await env.TASKS_KV.delete(`attachment:${oldKey}`);
         await env.TASKS_KV.delete(`attachment-meta:${oldKey}`);
       }
       await audit(env, {
         event: 'flow_clip_upload', ip: clientIp(req),
-        episodeId: scene.episodeId, sceneId: scene.id, size: bytes.byteLength,
+        episodeId: uploadedScene.episodeId, sceneId: uploadedScene.id, size: bytes.byteLength,
       });
       await appendActivity(env, {
-        employeeId: 'user', scope: 'longform', refId: scene.episodeId,
-        title: `Klip Flow terupload: ${scene.title}`.slice(0, 120),
-        detail: `Adegan ${scene.id} menunggu QC dan keputusan Setujui / Minta generate ulang.`,
+        employeeId: 'user', scope: 'longform', refId: uploadedScene.episodeId,
+        title: `Klip Flow terupload: ${uploadedScene.title}`.slice(0, 120),
+        detail: `Adegan ${uploadedScene.id} menunggu QC dan keputusan Setujui / Minta generate ulang.`,
         status: 'menunggu_konfirmasi',
         attachments: [clip],
-      });
+      }, { fromUser: true });
       await bumpWakeVersion(env);
-      return json({ scene });
+      return json({ scene: uploadedScene, revision: result.revision });
     }
     const flowShareLink = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/share-link$/);
     if (flowShareLink && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
-      const scenes = await readFlowScenes(env);
-      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowShareLink[1])
-        && item.id === decodeURIComponent(flowShareLink[2]));
-      if (!scene) return json({ error: 'not found' }, 404);
       const body = await req.json().catch(() => ({}));
       const shareUrl = cleanFlowShareUrl(body?.url);
       if (!shareUrl) {
@@ -1901,9 +2345,16 @@ export default {
         }, 400);
       }
       const now = new Date().toISOString();
-      scene.flowShareUrl = shareUrl;
-      scene.updatedAt = now;
-      await writeFlowScenes(env, scenes);
+      const result = await mutateCollection(env, 'flowScenes', (scenes) => {
+        const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowShareLink[1])
+          && item.id === decodeURIComponent(flowShareLink[2]));
+        if (!scene) return { fail: [404, { error: 'not found' }] };
+        scene.flowShareUrl = shareUrl;
+        scene.updatedAt = now;
+        return { value: scene };
+      });
+      if (result.response) return result.response;
+      const scene = result.value;
       await audit(env, {
         event: 'flow_share_link', ip: clientIp(req),
         episodeId: scene.episodeId, sceneId: scene.id,
@@ -1913,48 +2364,55 @@ export default {
         title: `Link Share Flow dicatat: ${scene.title}`.slice(0, 120),
         detail: 'Metadata cadangan saja; klip tetap perlu diupload agar bisa dirakit.',
         status: 'info',
-      });
+      }, { fromUser: true });
       await bumpWakeVersion(env);
-      return json({ scene });
+      return json({ scene, revision: result.revision });
     }
     const flowDecision = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/(approve|regenerate)$/);
     if (flowDecision && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
-      const scenes = await readFlowScenes(env);
-      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowDecision[1])
-        && item.id === decodeURIComponent(flowDecision[2]));
-      if (!scene) return json({ error: 'not found' }, 404);
-      // Perintah cloud yang masih aktif tidak boleh ditimpa keputusan
-      // Setujui/Minta generate ulang: status adegan akan bertabrakan
-      // dengan generate yang sedang antre/berjalan.
-      if (['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
-        || ['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status)) {
-        return json({
-          error: 'cloud_request_active',
-          message: 'Perintah generate cloud adegan ini masih aktif. Tunggu selesai atau batalkan perintahnya dulu sebelum Setujui / Minta generate ulang.',
-        }, 409);
-      }
       const body = await req.json().catch(() => ({}));
       const note = cleanText(body?.note, 2000);
       const approve = flowDecision[3] === 'approve';
-      if (approve && !scene.clip) {
-        return json({ error: 'no_clip', message: 'Upload klipnya dulu sebelum menyetujui adegan ini.' }, 409);
-      }
       if (!approve && !note.trim()) {
         return json({ error: 'note_required', message: 'Tulis catatan generate ulangnya dulu.' }, 400);
       }
       const now = new Date().toISOString();
-      scene.status = approve ? 'disetujui' : 'generate_ulang';
-      if (!approve && scene.cloudRequest && !['diminta', 'dikerjakan'].includes(scene.cloudRequest.status)) {
-        scene.cloudRequest = null;
-      }
-      scene.approvedAt = approve ? now : null;
-      scene.userNote = approve ? scene.userNote : note;
-      scene.decisions = [...(scene.decisions || []), {
-        decision: flowDecision[3], note, at: now,
-      }].slice(-100);
-      scene.updatedAt = now;
-      await writeFlowScenes(env, scenes);
+      const result = await mutateCollection(env, 'flowScenes', (scenes, { attempt }) => {
+        const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowDecision[1])
+          && item.id === decodeURIComponent(flowDecision[2]));
+        if (!scene) return { fail: [404, { error: 'not found' }] };
+        const lastDecision = (scene.decisions || [])[scene.decisions.length - 1];
+        if (attempt > 0 && lastDecision?.at === now && lastDecision?.decision === flowDecision[3]) {
+          return { changed: false, value: scene };
+        }
+        // Perintah cloud yang masih aktif tidak boleh ditimpa keputusan
+        // Setujui/Minta generate ulang: status adegan akan bertabrakan
+        // dengan generate yang sedang antre/berjalan.
+        if (['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
+          || ['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status)) {
+          return { fail: [409, {
+            error: 'cloud_request_active',
+            message: 'Perintah generate cloud adegan ini masih aktif. Tunggu selesai atau batalkan perintahnya dulu sebelum Setujui / Minta generate ulang.',
+          }] };
+        }
+        if (approve && !scene.clip) {
+          return { fail: [409, { error: 'no_clip', message: 'Upload klipnya dulu sebelum menyetujui adegan ini.' }] };
+        }
+        scene.status = approve ? 'disetujui' : 'generate_ulang';
+        if (!approve && scene.cloudRequest && !['diminta', 'dikerjakan'].includes(scene.cloudRequest.status)) {
+          scene.cloudRequest = null;
+        }
+        scene.approvedAt = approve ? now : null;
+        scene.userNote = approve ? scene.userNote : note;
+        scene.decisions = [...(scene.decisions || []), {
+          decision: flowDecision[3], note, at: now,
+        }].slice(-100);
+        scene.updatedAt = now;
+        return { value: scene };
+      });
+      if (result.response) return result.response;
+      const scene = result.value;
       await audit(env, {
         event: approve ? 'flow_scene_disetujui' : 'flow_scene_generate_ulang',
         ip: clientIp(req), episodeId: scene.episodeId, sceneId: scene.id,
@@ -1966,56 +2424,65 @@ export default {
           : `Generate ulang diminta: ${scene.title}`.slice(0, 120),
         detail: note || `Adegan ${scene.id}`,
         status: approve ? 'selesai' : 'revisi',
-      });
+      }, { fromUser: true });
       await bumpWakeVersion(env);
-      return json({ scene });
+      return json({ scene, revision: result.revision });
     }
 
     const flowCloudBatch = url.pathname.match(/^\/flow-scenes\/([^/]+)\/generate-cloud-priority$/);
     if (flowCloudBatch && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
       const episodeId = decodeURIComponent(flowCloudBatch[1]);
-      const scenes = await readFlowScenes(env);
-      // Batch mengambil adegan menunggu berurutan order terkecil yang
-      // belum ada klipnya, dalam batas kredit hari ini. Angka priority
-      // lama tidak lagi menentukan urutan, supaya adegan awal tidak
-      // dilompati adegan belakangan.
-      const eligible = scenes
-        .filter((scene) => scene.episodeId === episodeId
-          && scene.status === 'menunggu_generate'
-          && !scene.clip
-          && !['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status))
-        .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
-      if (!eligible.length) {
-        return json({
-          error: 'no_eligible_scenes',
-          message: 'Tidak ada adegan menunggu generate tanpa klip. Yang sudah diminta, terupload, atau disetujui tidak diperintah ulang.',
-        }, 409);
-      }
-      const used = flowCloudCreditsUsedToday(scenes);
-      const affordable = Math.floor((FLOW_CLOUD_DAILY_CREDIT_CAP - used) / FLOW_CLOUD_CREDIT_PER_SCENE);
-      if (affordable <= 0) {
-        return json({
-          error: 'daily_credit_cap',
-          message: `Batas perintah hari ini sudah ${used} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit gratis. Tunggu kredit Flow refresh besok.`,
-          creditsUsedToday: used, dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
-        }, 409);
-      }
-      const chosen = eligible.slice(0, affordable);
       const now = new Date().toISOString();
-      const batchId = `cloud-${Date.now()}`;
-      for (const scene of chosen) {
-        scene.cloudRequest = newFlowCloudRequest(now, batchId);
-        scene.status = 'diminta_cloud';
-        scene.decisions = [...(scene.decisions || []), {
-          decision: 'cloud_request',
-          note: `Batch adegan berikutnya berurutan via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
-          at: now,
-          creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
-        }].slice(-100);
-        scene.updatedAt = now;
-      }
-      await writeFlowScenes(env, scenes);
+      const batchId = `cloud-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const result = await mutateCollection(env, 'flowScenes', (scenes, { attempt }) => {
+        if (attempt > 0) {
+          const already = scenes.filter((scene) => scene.cloudRequest?.batchId === batchId);
+          if (already.length) {
+            return { changed: false, value: { chosen: already, used: flowCloudCreditsUsedToday(scenes) - already.length * FLOW_CLOUD_CREDIT_PER_SCENE, skipped: 0 } };
+          }
+        }
+        // Batch mengambil adegan menunggu berurutan order terkecil yang
+        // belum ada klipnya, dalam batas kredit hari ini (dihitung dari
+        // riwayat keputusan di data terbaru). Angka priority lama tidak
+        // lagi menentukan urutan, supaya adegan awal tidak dilompati.
+        const eligible = scenes
+          .filter((scene) => scene.episodeId === episodeId
+            && scene.status === 'menunggu_generate'
+            && !scene.clip
+            && !['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status))
+          .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
+        if (!eligible.length) {
+          return { fail: [409, {
+            error: 'no_eligible_scenes',
+            message: 'Tidak ada adegan menunggu generate tanpa klip. Yang sudah diminta, terupload, atau disetujui tidak diperintah ulang.',
+          }] };
+        }
+        const used = flowCloudCreditsUsedToday(scenes);
+        const affordable = Math.floor((FLOW_CLOUD_DAILY_CREDIT_CAP - used) / FLOW_CLOUD_CREDIT_PER_SCENE);
+        if (affordable <= 0) {
+          return { fail: [409, {
+            error: 'daily_credit_cap',
+            message: `Batas perintah hari ini sudah ${used} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit gratis. Tunggu kredit Flow refresh besok.`,
+            creditsUsedToday: used, dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
+          }] };
+        }
+        const chosen = eligible.slice(0, affordable);
+        for (const scene of chosen) {
+          scene.cloudRequest = newFlowCloudRequest(now, batchId);
+          scene.status = 'diminta_cloud';
+          scene.decisions = [...(scene.decisions || []), {
+            decision: 'cloud_request',
+            note: `Batch adegan berikutnya berurutan via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
+            at: now,
+            creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+          }].slice(-100);
+          scene.updatedAt = now;
+        }
+        return { value: { chosen, used, skipped: eligible.length - chosen.length } };
+      });
+      if (result.response) return result.response;
+      const { chosen, used, skipped } = result.value;
       const creditEstimate = chosen.length * FLOW_CLOUD_CREDIT_PER_SCENE;
       await audit(env, {
         event: 'flow_cloud_batch_request', ip: clientIp(req), episodeId,
@@ -2026,47 +2493,55 @@ export default {
         title: `Perintah generate cloud: ${chosen.length} adegan berikutnya`.slice(0, 120),
         detail: `Kuro diminta generate ${chosen.map((scene) => scene.title).join('; ')} di Google Flow dari browser cloud. Estimasi total ${creditEstimate} kredit gratis.`,
         status: 'dikerjakan',
-      });
+      }, { fromUser: true });
       await bumpWakeVersion(env);
       return json({
         scenes: chosen, creditEstimate,
         creditsUsedToday: used + creditEstimate,
         dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
-        skippedForCredit: eligible.length - chosen.length,
+        skippedForCredit: skipped,
+        revision: result.revision,
       });
     }
     const flowCloudRequest = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/generate-cloud$/);
     if (flowCloudRequest && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
-      const scenes = await readFlowScenes(env);
-      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudRequest[1])
-        && item.id === decodeURIComponent(flowCloudRequest[2]));
-      if (!scene) return json({ error: 'not found' }, 404);
-      if (!['menunggu_generate', 'generate_ulang'].includes(scene.status)) {
-        return json({
-          error: 'scene_not_requestable',
-          message: 'Adegan ini tidak sedang menunggu generate, jadi perintah cloud tidak dibuat dobel.',
-        }, 409);
-      }
-      const used = flowCloudCreditsUsedToday(scenes);
-      if (used + FLOW_CLOUD_CREDIT_PER_SCENE > FLOW_CLOUD_DAILY_CREDIT_CAP) {
-        return json({
-          error: 'daily_credit_cap',
-          message: `Batas perintah hari ini sudah ${used} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit gratis. Tunggu kredit Flow refresh besok.`,
-          creditsUsedToday: used, dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
-        }, 409);
-      }
       const now = new Date().toISOString();
-      scene.cloudRequest = newFlowCloudRequest(now);
-      scene.status = 'diminta_cloud';
-      scene.decisions = [...(scene.decisions || []), {
-        decision: 'cloud_request',
-        note: `Generate via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
-        at: now,
-        creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
-      }].slice(-100);
-      scene.updatedAt = now;
-      await writeFlowScenes(env, scenes);
+      const result = await mutateCollection(env, 'flowScenes', (scenes, { attempt }) => {
+        const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudRequest[1])
+          && item.id === decodeURIComponent(flowCloudRequest[2]));
+        if (!scene) return { fail: [404, { error: 'not found' }] };
+        if (attempt > 0 && scene.cloudRequest?.requestedAt === now
+          && scene.cloudRequest?.status === 'diminta') {
+          return { changed: false, value: { scene, used: flowCloudCreditsUsedToday(scenes) - FLOW_CLOUD_CREDIT_PER_SCENE } };
+        }
+        if (!['menunggu_generate', 'generate_ulang'].includes(scene.status)) {
+          return { fail: [409, {
+            error: 'scene_not_requestable',
+            message: 'Adegan ini tidak sedang menunggu generate, jadi perintah cloud tidak dibuat dobel.',
+          }] };
+        }
+        const used = flowCloudCreditsUsedToday(scenes);
+        if (used + FLOW_CLOUD_CREDIT_PER_SCENE > FLOW_CLOUD_DAILY_CREDIT_CAP) {
+          return { fail: [409, {
+            error: 'daily_credit_cap',
+            message: `Batas perintah hari ini sudah ${used} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit gratis. Tunggu kredit Flow refresh besok.`,
+            creditsUsedToday: used, dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
+          }] };
+        }
+        scene.cloudRequest = newFlowCloudRequest(now);
+        scene.status = 'diminta_cloud';
+        scene.decisions = [...(scene.decisions || []), {
+          decision: 'cloud_request',
+          note: `Generate via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
+          at: now,
+          creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+        }].slice(-100);
+        scene.updatedAt = now;
+        return { value: { scene, used } };
+      });
+      if (result.response) return result.response;
+      const { scene, used } = result.value;
       await audit(env, {
         event: 'flow_cloud_request', ip: clientIp(req),
         episodeId: scene.episodeId, sceneId: scene.id,
@@ -2077,35 +2552,43 @@ export default {
         title: `Perintah generate cloud: ${scene.title}`.slice(0, 120),
         detail: `Kuro diminta generate adegan ${scene.id} di Google Flow dari browser cloud. Estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit gratis.`,
         status: 'dikerjakan',
-      });
+      }, { fromUser: true });
       await bumpWakeVersion(env);
       return json({
         scene, creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
         creditsUsedToday: used + FLOW_CLOUD_CREDIT_PER_SCENE,
         dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
+        revision: result.revision,
       });
     }
     const flowCloudCancel = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/generate-cloud\/cancel$/);
     if (flowCloudCancel && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
-      const scenes = await readFlowScenes(env);
-      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudCancel[1])
-        && item.id === decodeURIComponent(flowCloudCancel[2]));
-      if (!scene) return json({ error: 'not found' }, 404);
-      if (scene.status !== 'diminta_cloud' || scene.cloudRequest?.status !== 'diminta') {
-        return json({
-          error: 'not_cancellable',
-          message: 'Perintah ini sudah mulai dikerjakan Kuro atau tidak aktif, jadi tidak bisa dibatalkan dari dashboard.',
-        }, 409);
-      }
       const now = new Date().toISOString();
-      scene.cloudRequest = { ...scene.cloudRequest, status: 'dibatalkan', finishedAt: now };
-      scene.status = scene.clip ? 'generate_ulang' : 'menunggu_generate';
-      scene.decisions = [...(scene.decisions || []), {
-        decision: 'cloud_cancel', note: 'Perintah generate cloud dibatalkan user', at: now,
-      }].slice(-100);
-      scene.updatedAt = now;
-      await writeFlowScenes(env, scenes);
+      const result = await mutateCollection(env, 'flowScenes', (scenes, { attempt }) => {
+        const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudCancel[1])
+          && item.id === decodeURIComponent(flowCloudCancel[2]));
+        if (!scene) return { fail: [404, { error: 'not found' }] };
+        if (attempt > 0 && scene.cloudRequest?.status === 'dibatalkan'
+          && scene.cloudRequest?.finishedAt === now) {
+          return { changed: false, value: scene };
+        }
+        if (scene.status !== 'diminta_cloud' || scene.cloudRequest?.status !== 'diminta') {
+          return { fail: [409, {
+            error: 'not_cancellable',
+            message: 'Perintah ini sudah mulai dikerjakan Kuro atau tidak aktif, jadi tidak bisa dibatalkan dari dashboard.',
+          }] };
+        }
+        scene.cloudRequest = { ...scene.cloudRequest, status: 'dibatalkan', finishedAt: now };
+        scene.status = scene.clip ? 'generate_ulang' : 'menunggu_generate';
+        scene.decisions = [...(scene.decisions || []), {
+          decision: 'cloud_cancel', note: 'Perintah generate cloud dibatalkan user', at: now,
+        }].slice(-100);
+        scene.updatedAt = now;
+        return { value: scene };
+      });
+      if (result.response) return result.response;
+      const scene = result.value;
       await audit(env, {
         event: 'flow_cloud_cancel', ip: clientIp(req),
         episodeId: scene.episodeId, sceneId: scene.id,
@@ -2115,13 +2598,14 @@ export default {
         title: `Perintah generate cloud dibatalkan: ${scene.title}`.slice(0, 120),
         detail: 'Dibatalkan sebelum Kuro mulai, kredit Flow tidak dipakai untuk adegan ini.',
         status: 'info',
-      });
+      }, { fromUser: true });
       await bumpWakeVersion(env);
-      return json({ scene });
+      return json({ scene, revision: result.revision });
     }
     if (url.pathname === '/kuro/flow-generate-queue' && req.method === 'GET') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
-      const scenes = (await readFlowScenes(env))
+      const { list, revision } = await readCollection(env, 'flowScenes');
+      const scenes = list
         .filter((scene) => ['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
           && ['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status))
         .sort((a, b) => String(a.cloudRequest.requestedAt).localeCompare(String(b.cloudRequest.requestedAt))
@@ -2129,21 +2613,32 @@ export default {
       return json({
         scenes,
         creditEstimate: scenes.reduce((total, scene) => total + (scene.cloudRequest.creditEstimate || 0), 0),
+        revision,
       });
     }
     const flowCloudKuro = url.pathname.match(/^\/kuro\/flow-scenes\/([^/]+)\/([^/]+)\/generate-cloud\/(start|fail|resume)$/);
     if (flowCloudKuro && req.method === 'POST') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
-      const scenes = await readFlowScenes(env);
-      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudKuro[1])
-        && item.id === decodeURIComponent(flowCloudKuro[2]));
-      if (!scene) return json({ error: 'not found' }, 404);
       const body = await req.json().catch(() => ({}));
       const note = cleanText(body?.note, 2000);
+      if (flowCloudKuro[3] === 'fail' && !note.trim()) {
+        return json({ error: 'note_required', message: 'Tulis alasan gagalnya.' }, 400);
+      }
       const now = new Date().toISOString();
+      const result = await mutateCollection(env, 'flowScenes', (scenes, { attempt }) => {
+      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudKuro[1])
+        && item.id === decodeURIComponent(flowCloudKuro[2]));
+      if (!scene) return { fail: [404, { error: 'not found' }] };
+      if (attempt > 0 && scene.updatedAt === now
+        && ((['start', 'resume'].includes(flowCloudKuro[3]) && scene.status === 'dikerjakan_cloud'
+            && scene.cloudRequest?.startedAt === now)
+          || (flowCloudKuro[3] === 'fail' && scene.cloudRequest?.status === 'gagal'
+            && scene.cloudRequest?.finishedAt === now))) {
+        return { changed: false, value: scene };
+      }
       if (flowCloudKuro[3] === 'start') {
         if (scene.status !== 'diminta_cloud' || scene.cloudRequest?.status !== 'diminta') {
-          return json({ error: 'not_requested', message: 'Tidak ada perintah cloud aktif untuk adegan ini.' }, 409);
+          return { fail: [409, { error: 'not_requested', message: 'Tidak ada perintah cloud aktif untuk adegan ini.' }] };
         }
         scene.cloudRequest = { ...scene.cloudRequest, status: 'dikerjakan', startedAt: now };
         scene.status = 'dikerjakan_cloud';
@@ -2157,10 +2652,10 @@ export default {
           || scene.cloudRequest?.status !== 'gagal'
           || scene.cloudRequest?.requestedBy !== 'dashboard'
           || scene.clip) {
-          return json({
+          return { fail: [409, {
             error: 'not_resumable',
             message: 'Hanya perintah cloud gagal dari dashboard yang belum punya klip yang bisa dipulihkan.',
-          }, 409);
+          }] };
         }
         scene.cloudRequest = {
           ...scene.cloudRequest, status: 'dikerjakan', startedAt: now,
@@ -2175,9 +2670,8 @@ export default {
       } else {
         if (!['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
           || !['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status)) {
-          return json({ error: 'not_active', message: 'Tidak ada perintah cloud aktif untuk adegan ini.' }, 409);
+          return { fail: [409, { error: 'not_active', message: 'Tidak ada perintah cloud aktif untuk adegan ini.' }] };
         }
-        if (!note.trim()) return json({ error: 'note_required', message: 'Tulis alasan gagalnya.' }, 400);
         scene.cloudRequest = {
           ...scene.cloudRequest, status: 'gagal', finishedAt: now, failureNote: note,
         };
@@ -2187,7 +2681,10 @@ export default {
         }].slice(-100);
       }
       scene.updatedAt = now;
-      await writeFlowScenes(env, scenes);
+      return { value: scene };
+      });
+      if (result.response) return result.response;
+      const scene = result.value;
       await audit(env, {
         event: flowCloudKuro[3] === 'start' ? 'flow_cloud_start'
           : flowCloudKuro[3] === 'resume' ? 'flow_cloud_resumed' : 'flow_cloud_failed',
@@ -2205,7 +2702,7 @@ export default {
           : `Kuro generate adegan ${scene.id} di Google Flow dari browser cloud, estimasi ${scene.cloudRequest.creditEstimate} kredit.`,
         status: flowCloudKuro[3] === 'fail' ? 'bermasalah' : 'dikerjakan',
       });
-      return json({ scene });
+      return json({ scene, revision: result.revision });
     }
     const flowKuroUpload = url.pathname.match(/^\/kuro\/flow-scenes\/([^/]+)\/([^/]+)\/clip-upload$/);
     if (flowKuroUpload && req.method === 'POST') {
@@ -2240,63 +2737,90 @@ export default {
         key, name, contentType: 'video/mp4', kind: 'video',
         size: bytes.byteLength, uploadedAt: now,
       };
-      const oldKey = scene.clip?.key;
       await env.TASKS_KV.put(`attachment:${key}`, bytes);
       await env.TASKS_KV.put(`attachment-meta:${key}`, JSON.stringify(clip));
-      scene.clip = clip;
-      scene.cloudRequest = { ...scene.cloudRequest, status: 'selesai', finishedAt: now };
-      scene.status = 'terupload';
-      scene.uploadedAt = now;
-      scene.approvedAt = null;
-      scene.decisions = [...(scene.decisions || []), {
-        decision: 'cloud_upload', note: name, at: now,
-      }].slice(-100);
-      scene.updatedAt = now;
-      await writeFlowScenes(env, scenes);
+      const result = await mutateCollection(env, 'flowScenes', (current, { attempt }) => {
+        const target = current.find((item) => item.episodeId === scene.episodeId && item.id === scene.id);
+        if (!target) return { fail: [404, { error: 'not found' }] };
+        if (attempt > 0 && target.clip?.key === key) {
+          return { changed: false, value: { scene: target, oldKey: null } };
+        }
+        // Perintah user bisa saja dibatalkan selama klip diunggah:
+        // validasi ulang di data terbaru sebelum menerima klip.
+        if (!['diminta_cloud', 'dikerjakan_cloud'].includes(target.status)
+          || !['diminta', 'dikerjakan'].includes(target.cloudRequest?.status)) {
+          return { fail: [409, {
+            error: 'not_requested',
+            message: 'Klip cloud hanya diterima untuk adegan yang diperintah user dari dashboard.',
+          }] };
+        }
+        const oldKey = target.clip?.key;
+        target.clip = clip;
+        target.cloudRequest = { ...target.cloudRequest, status: 'selesai', finishedAt: now };
+        target.status = 'terupload';
+        target.uploadedAt = now;
+        target.approvedAt = null;
+        target.decisions = [...(target.decisions || []), {
+          decision: 'cloud_upload', note: name, at: now,
+        }].slice(-100);
+        target.updatedAt = now;
+        return { value: { scene: target, oldKey } };
+      });
+      if (result.response) {
+        await env.TASKS_KV.delete(`attachment:${key}`);
+        await env.TASKS_KV.delete(`attachment-meta:${key}`);
+        return result.response;
+      }
+      const { scene: uploadedScene, oldKey } = result.value;
       if (oldKey && oldKey !== key) {
         await env.TASKS_KV.delete(`attachment:${oldKey}`);
         await env.TASKS_KV.delete(`attachment-meta:${oldKey}`);
       }
       await audit(env, {
-        event: 'flow_cloud_clip_upload', episodeId: scene.episodeId,
-        sceneId: scene.id, size: bytes.byteLength,
+        event: 'flow_cloud_clip_upload', episodeId: uploadedScene.episodeId,
+        sceneId: uploadedScene.id, size: bytes.byteLength,
       });
       await appendActivity(env, {
-        employeeId: 'animator', scope: 'longform', refId: scene.episodeId,
-        title: `Klip hasil generate cloud terupload: ${scene.title}`.slice(0, 120),
-        detail: `Adegan ${scene.id} menunggu QC dan keputusan Setujui / Minta generate ulang.`,
+        employeeId: 'animator', scope: 'longform', refId: uploadedScene.episodeId,
+        title: `Klip hasil generate cloud terupload: ${uploadedScene.title}`.slice(0, 120),
+        detail: `Adegan ${uploadedScene.id} menunggu QC dan keputusan Setujui / Minta generate ulang.`,
         status: 'menunggu_konfirmasi',
         attachments: [clip],
       });
-      return json({ scene });
+      return json({ scene: uploadedScene, revision: result.revision });
     }
     const flowPatch = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)$/);
     if (flowPatch && req.method === 'PATCH') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const body = await req.json().catch(() => null);
       if (!body || typeof body !== 'object') return json({ error: 'invalid patch' }, 400);
-      const scenes = await readFlowScenes(env);
-      const index = scenes.findIndex((item) => item.episodeId === decodeURIComponent(flowPatch[1])
-        && item.id === decodeURIComponent(flowPatch[2]));
-      if (index < 0) return json({ error: 'not found' }, 404);
-      const existing = scenes[index];
       const now = new Date().toISOString();
-      const cleaned = cleanFlowScene({
-        ...existing, ...body, id: existing.id, episodeId: existing.episodeId,
-      }, now);
-      if (!cleaned) return json({ error: 'invalid flow scene item' }, 400);
-      // Kuro hanya boleh mengembalikan adegan ke menunggu_generate setelah
-      // QC, misalnya prompt diperbaiki. Menyetujui tetap milik user.
-      const merged = mergeFlowScene(cleaned, existing, now);
-      if (body.status === 'menunggu_generate'
-        && !['disetujui', 'diminta_cloud', 'dikerjakan_cloud'].includes(existing.status)) {
-        merged.status = 'menunggu_generate';
-        merged.cloudRequest = null;
-      }
-      scenes[index] = merged;
-      await writeFlowScenes(env, scenes);
+      const result = await mutateCollection(env, 'flowScenes', (scenes) => {
+        const index = scenes.findIndex((item) => item.episodeId === decodeURIComponent(flowPatch[1])
+          && item.id === decodeURIComponent(flowPatch[2]));
+        if (index < 0) return { fail: [404, { error: 'not found' }] };
+        const existing = scenes[index];
+        const cleaned = cleanFlowScene({
+          ...existing, ...body, id: existing.id, episodeId: existing.episodeId,
+        }, now);
+        if (!cleaned) return { fail: [400, { error: 'invalid flow scene item' }] };
+        // Keputusan/antrean user dipertahankan dari server. Kuro hanya
+        // boleh mengembalikan adegan ke menunggu_generate setelah QC,
+        // misalnya prompt diperbaiki. Menyetujui tetap milik user.
+        const merged = mergeFlowScene(cleaned, existing, now);
+        if (body.status === 'menunggu_generate'
+          && !['disetujui', 'diminta_cloud', 'dikerjakan_cloud'].includes(existing.status)) {
+          merged.status = 'menunggu_generate';
+          merged.cloudRequest = null;
+          merged.approvedAt = null;
+        }
+        scenes[index] = merged;
+        return { value: merged };
+      });
+      if (result.response) return result.response;
+      const merged = result.value;
       await audit(env, { event: 'flow_scene_update', episodeId: merged.episodeId, sceneId: merged.id });
-      return json({ scene: merged });
+      return json({ scene: merged, revision: result.revision });
     }
     const attachmentMatch = url.pathname.match(/^\/attachments\/([A-Za-z0-9._-]{1,120})$/);
     if (attachmentMatch && ['PUT', 'GET', 'DELETE'].includes(req.method)) {
@@ -2370,15 +2894,15 @@ export default {
     }
     if (url.pathname === '/audit' && req.method === 'GET') {
       if (!session) return json({ error: 'unauthorized' }, 401);
-      const raw = await env.TASKS_KV.get('audit');
-      const log = raw ? JSON.parse(raw) : [];
-      return json({ audit: log.slice(-100).reverse() });
+      const { list, revision } = await readCollection(env, 'audit');
+      return json({ audit: list.slice(-100).reverse(), revision });
     }
     if (url.pathname === '/tasks' && req.method === 'GET') {
       if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
       const episodes = await readLongform(env);
-      const tasks = (await readTasks(env)).map((task) => annotateLongformTask(task, episodes));
-      return json({ tasks });
+      const { list, revision } = await readCollection(env, 'tasks');
+      const tasks = list.map((task) => annotateLongformTask(task, episodes));
+      return json({ tasks, revision });
     }
     if (url.pathname === '/tasks' && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
@@ -2398,7 +2922,6 @@ export default {
       // Tugas terhubung episode keputusannya di gerbang Long-form saja,
       // jadi kata sensitif tidak lagi membuatnya menunggu persetujuan kedua.
       const sensitive = !linkedEpisode && SENSITIVE.some((word) => text.includes(word));
-      const tasks = await readTasks(env);
       const task = {
         id: String(body.id), employeeId: String(body.employeeId),
         title: String(body.title).slice(0, 200),
@@ -2413,85 +2936,123 @@ export default {
         createdAt: body.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      const existing = tasks.findIndex((t) => t.id === task.id);
-      if (existing >= 0) tasks[existing] = { ...tasks[existing], ...task };
-      else tasks.push(task);
-      await writeTasks(env, tasks);
+      const result = await mutateCollection(env, 'tasks', (tasks) => {
+        const incoming = JSON.parse(JSON.stringify(task));
+        const existing = tasks.findIndex((t) => t.id === incoming.id);
+        if (existing >= 0) tasks[existing] = { ...tasks[existing], ...incoming };
+        else tasks.push(incoming);
+        return { value: tasks.find((t) => t.id === incoming.id) };
+      });
+      if (result.response) return result.response;
       await env.TASKS_KV.put(hourKey, String(count + 1), { expirationTtl: 3600 });
       await audit(env, {
         event: 'tugas_dibuat', ip: clientIp(req), taskId: task.id,
         employeeId: task.employeeId, sensitive,
       });
       await bumpWakeVersion(env);
-      return json({ task }, 201);
+      return json({ task: result.value, revision: result.revision }, 201);
     }
 
     const decisionMatch = url.pathname.match(/^\/tasks\/(.+)\/(approve|reject)$/);
     if (decisionMatch && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
-      const tasks = await readTasks(env);
-      const task = tasks.find((t) => t.id === decodeURIComponent(decisionMatch[1]));
-      if (!task) return json({ error: 'not found' }, 404);
-      const linkedEpisode = matchLongformEpisode(task, await readLongform(env));
-      if (linkedEpisode) {
-        return json({ error: 'gate_managed', longformEpisodeId: linkedEpisode.id }, 409);
-      }
-      if (task.status !== 'persetujuan') return json({ error: 'not_pending_approval', status: task.status }, 409);
+      const episodes = await readLongform(env);
       const approve = decisionMatch[2] === 'approve';
-      task.status = approve ? 'menunggu' : 'gagal';
-      if (approve) {
-        task.approvedAt = new Date().toISOString();
-        task.approvedBy = { ip: clientIp(req), ua: clientUa(req) };
-        task.result = 'Disetujui dari dashboard, menunggu dikerjakan Kuro.';
-      } else {
-        task.result = 'Ditolak dari dashboard.';
-      }
-      task.updatedAt = new Date().toISOString();
-      await writeTasks(env, tasks);
+      const now = new Date().toISOString();
+      const result = await mutateCollection(env, 'tasks', (tasks, { attempt }) => {
+        const task = tasks.find((t) => t.id === decodeURIComponent(decisionMatch[1]));
+        if (!task) return { fail: [404, { error: 'not found' }] };
+        if (attempt > 0 && task.updatedAt === now
+          && ((approve && task.approvedAt === now) || (!approve && task.status === 'gagal'))) {
+          return { changed: false, value: task };
+        }
+        const linkedEpisode = matchLongformEpisode(task, episodes);
+        if (linkedEpisode) {
+          return { fail: [409, { error: 'gate_managed', longformEpisodeId: linkedEpisode.id }] };
+        }
+        if (task.status !== 'persetujuan') {
+          return { fail: [409, { error: 'not_pending_approval', status: task.status }] };
+        }
+        task.status = approve ? 'menunggu' : 'gagal';
+        if (approve) {
+          task.approvedAt = now;
+          task.approvedBy = { ip: clientIp(req), ua: clientUa(req) };
+          task.result = 'Disetujui dari dashboard, menunggu dikerjakan Kuro.';
+        } else {
+          task.result = 'Ditolak dari dashboard.';
+        }
+        task.updatedAt = now;
+        return { value: task };
+      });
+      if (result.response) return result.response;
+      const task = result.value;
       await audit(env, {
         event: approve ? 'tugas_disetujui' : 'tugas_ditolak',
         ip: clientIp(req), taskId: task.id,
       });
       await bumpWakeVersion(env);
-      return json({ task });
+      return json({ task, revision: result.revision });
     }
     const match = url.pathname.match(/^\/tasks\/(.+)$/);
     if (match && req.method === 'PATCH') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const body = await req.json().catch(() => ({}));
-      const tasks = await readTasks(env);
-      const task = tasks.find((t) => t.id === decodeURIComponent(match[1]));
-      if (!task) return json({ error: 'not found' }, 404);
-      const before = task.status;
-      if (typeof body.longformEpisodeId === 'string' && body.longformEpisodeId) {
-        task.longformEpisodeId = body.longformEpisodeId.slice(0, 80);
-        task.gateManaged = true;
-      }
-      const linkedEpisode = matchLongformEpisode(task, await readLongform(env));
-      if (linkedEpisode) {
-        task.longformEpisodeId = linkedEpisode.id;
-        task.gateManaged = true;
-      }
-      if (['menunggu', 'dikerjakan', 'persetujuan', 'selesai', 'gagal'].includes(body.status)) {
-        // Tugas terhubung episode tidak boleh kembali menunggu persetujuan
-        // kedua; gerbang Long-form satu-satunya tempat keputusan.
-        task.status = linkedEpisode && body.status === 'persetujuan' ? 'dikerjakan' : body.status;
-      }
-      if (typeof body.result === 'string') task.result = body.result.slice(0, 8000);
+      let attachments;
       if (body.resultAttachments !== undefined || body.resultAttachment !== undefined) {
         const list = body.resultAttachments !== undefined
           ? body.resultAttachments
           : (body.resultAttachment ? [body.resultAttachment] : []);
-        const attachments = cleanAttachments(list);
+        attachments = cleanAttachments(list);
         if (!attachments) return json({ error: 'invalid resultAttachments' }, 400);
-        task.resultAttachments = attachments;
       }
-      task.updatedAt = new Date().toISOString();
-      await writeTasks(env, tasks);
+      const episodes = await readLongform(env);
+      const now = new Date().toISOString();
+      const result = await mutateCollection(env, 'tasks', (tasks) => {
+        const task = tasks.find((t) => t.id === decodeURIComponent(match[1]));
+        if (!task) return { fail: [404, { error: 'not found' }] };
+        const before = task.status;
+        if (typeof body.longformEpisodeId === 'string' && body.longformEpisodeId) {
+          task.longformEpisodeId = body.longformEpisodeId.slice(0, 80);
+          task.gateManaged = true;
+        }
+        const linkedEpisode = matchLongformEpisode(task, episodes);
+        if (linkedEpisode) {
+          task.longformEpisodeId = linkedEpisode.id;
+          task.gateManaged = true;
+        }
+        // Persetujuan tugas sensitif hanya sesi dashboard: Kuro tidak
+        // bisa mengeluarkan tugas dari 'persetujuan' sendiri (termasuk
+        // dengan menautkannya ke episode di patch yang sama), dan tidak
+        // bisa memasukkan tugas ke 'persetujuan' (status itu hanya
+        // dibuat server saat tugas sensitif dibuat). Tugas terhubung
+        // episode keluar dari status ini hanya lewat sinkronisasi
+        // keputusan gerbang Long-form oleh server.
+        if (before === 'persetujuan'
+          && body.status && body.status !== 'persetujuan') {
+          return { fail: [409, {
+            error: 'approval_required',
+            message: 'Tugas sensitif menunggu persetujuan user di dashboard.',
+            status: before,
+          }] };
+        }
+        if (['menunggu', 'dikerjakan', 'persetujuan', 'selesai', 'gagal'].includes(body.status)) {
+          if (body.status === 'persetujuan' && before !== 'persetujuan') {
+            task.status = linkedEpisode ? 'dikerjakan' : before;
+          } else {
+            task.status = body.status;
+          }
+        }
+        if (typeof body.result === 'string') task.result = body.result.slice(0, 8000);
+        if (attachments !== undefined) task.resultAttachments = attachments;
+        task.updatedAt = now;
+        return { value: { task, before } };
+      });
+      if (result.response) return result.response;
+      const { task, before } = result.value;
       if (task.status !== before) {
         await audit(env, { event: 'status_berubah', taskId: task.id, from: before, to: task.status });
       }
-      return json({ task });
+      return json({ task, revision: result.revision });
     }
     return json({ error: 'not found' }, 404);
   },

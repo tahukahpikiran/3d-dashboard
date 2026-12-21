@@ -4,6 +4,7 @@ import { Activity, ArrowRight, Check, ClipboardList, ListTodo, LoaderCircle, Pac
 import { STATUS_LABEL, formatUpdated } from './ProductionPanel.jsx';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
 import { ActivityEntryList, CurrentWorkLine } from './ActivityLogPanel.jsx';
+import { deriveCurrentWork } from '../statusDerivation.js';
 
 const ROUTINE_ORDER = { bermasalah: 0, revisi: 0, dikerjakan: 1, menunggu_konfirmasi: 2, menunggu: 3, terjadwal: 4, tayang: 5, selesai: 6 };
 
@@ -138,7 +139,7 @@ function RoleGuide({ employee }) {
   );
 }
 
-export default function EmployeePanel({ employee, status, tasks, routine, backendConfig, employees = [], activityEntries = [], activityBackendActive = false, onLoadActivity, onCreateTask }) {
+export default function EmployeePanel({ employee, status, currentWork, currentWorkCount, tasks, routine, backendConfig, employees = [], activityEntries = [], activityBackendActive = false, onLoadActivity, onCreateTask }) {
   const [title, setTitle] = useState('');
   const [instruction, setInstruction] = useState('');
   const [priority, setPriority] = useState('normal');
@@ -177,7 +178,11 @@ export default function EmployeePanel({ employee, status, tasks, routine, backen
   }
 
   const employeeLog = activityEntries.filter((entry) => entry.employeeId === employee.id);
-  const currentEntry = employeeLog.find((entry) => entry.status === 'dikerjakan') || null;
+  // Baris sedang dikerjakan + badge Log dari derivasi bersama App:
+  // entri dikerjakan yang sudah ditutup selesai tidak tampil lagi.
+  const openWork = deriveCurrentWork(employeeLog, { employeeId: employee.id });
+  const currentEntry = currentWork !== undefined ? currentWork : (openWork[0] || null);
+  const openWorkCount = currentWorkCount !== undefined ? currentWorkCount : openWork.length;
   const routineCount = routine.loggedIn ? routine.schedules.length + routine.stages.length + (routine.longformStages?.length || 0) : 0;
   const totalCount = tasks.length + routineCount;
 
@@ -197,7 +202,7 @@ export default function EmployeePanel({ employee, status, tasks, routine, backen
           <button type="button" role="tab" aria-selected={tab === 'task'} className={`tab-button ${tab === 'task' ? 'active' : ''}`} onClick={() => setTab('task')}><Send aria-hidden="true" />Beri tugas</button>
           <button type="button" role="tab" aria-selected={tab === 'role'} className={`tab-button ${tab === 'role' ? 'active' : ''}`} onClick={() => setTab('role')}><ClipboardList aria-hidden="true" />Tanggung jawab</button>
           <button type="button" role="tab" aria-selected={tab === 'tasks'} className={`tab-button ${tab === 'tasks' ? 'active' : ''}`} onClick={() => setTab('tasks')}><ListTodo aria-hidden="true" />Tugas ({totalCount})</button>
-          <button type="button" role="tab" aria-selected={tab === 'log'} className={`tab-button ${tab === 'log' ? 'active' : ''}`} onClick={() => setTab('log')}><Activity aria-hidden="true" />Log{currentEntry ? <span className="queue-count-badge" aria-label="sedang dikerjakan">1</span> : null}</button>
+          <button type="button" role="tab" aria-selected={tab === 'log'} className={`tab-button ${tab === 'log' ? 'active' : ''}`} onClick={() => setTab('log')}><Activity aria-hidden="true" />Log{openWorkCount ? <span className="queue-count-badge" aria-label={`${openWorkCount} pekerjaan berjalan`}>{openWorkCount}</span> : null}</button>
         </div>
       {tab === 'task' ? <div className="tab-panel" role="tabpanel">
           <div className="templates">
@@ -252,7 +257,7 @@ export default function EmployeePanel({ employee, status, tasks, routine, backen
                       {task.result ? <small>{task.result}</small> : null}
                       <AttachmentButtons task={task} onOpen={(attachment, item) => setAttachmentSelection({ attachment, task: item })} />
                     </div>
-                    <span className={`status status-${task.status}`}>{STATUS[task.status]}</span>
+                    <span className={`status status-${task.status}`}>{STATUS[task.status] || STATUS_LABEL[task.status] || task.status}</span>
                   </li>
                 ))}
               </ul>

@@ -18,7 +18,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "sync:channels": "node scripts/fetch-channel-data.mjs --out public/channel-data.json",
-    "test": "node scripts/test-integration-status.mjs && node scripts/test-batch-selection.mjs",
+    "test": "node scripts/test-integration-status.mjs && node scripts/test-batch-selection.mjs && node --test src/statusDerivation.test.mjs src/adapters/liveChannel.test.mjs backend/cloudflare-worker.test.mjs",
     "test:batch-selection": "node scripts/test-batch-selection.mjs",
     "test:integration-status": "node scripts/test-integration-status.mjs",
     "tiktok:exchange": "node scripts/tiktok-exchange-code.mjs"

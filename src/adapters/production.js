@@ -485,44 +485,12 @@ export function mergeActivityLog(backendEntries = [], derivedEntries = []) {
     .sort((a, b) => new Date(b.at) - new Date(a.at));
 }
 
-/** Entri dikerjakan terbaru untuk satu scope/ref, untuk baris ringkas. */
-export function latestCurrentWork(entries = [], scope, refId) {
-  return entries.find(
-    (entry) => entry.scope === scope && entry.status === 'dikerjakan'
-      && (!refId || entry.refId === refId),
-  ) || null;
-}
-
 export async function fetchActivitySummary(config) {
   if (!backendReady(config)) return null;
   return productionFetch(config, '/activity?summary=1');
 }
 
-/** Potong status singkat label karakter agar rapi dan terbaca di HP. */
-export function shortActivityLabel(title) {
-  let text = String(title || '').replace(/\s+/g, ' ').trim();
-  // "Episode 1 · Tes adegan" / "H28-H32 · Produksi" -> bagian prosesnya.
-  if (text.includes(' · ')) text = text.split(' · ').slice(1).join(' · ');
-  text = text.replace(/\.$/, '');
-  return text.length > 32 ? `${text.slice(0, 31).trimEnd()}…` : text;
-}
-
-/**
- * Label status realtime per employee: ringkasan backend menang,
- * sisanya diturunkan dari entri dikerjakan terbaru log gabungan
- * (tugas/tahap/bab yang sudah terpolling sebelum Worker baru aktif).
- */
-export function activityLabelByEmployee(entries = [], summary = {}) {
-  const labels = {};
-  for (const entry of entries) {
-    if (entry.status !== 'dikerjakan' || labels[entry.employeeId]) continue;
-    // Entri yang lebih baru bukan dikerjakan berarti proses selesai.
-    const newer = entries.find((item) => item.employeeId === entry.employeeId);
-    if (newer && newer !== entry) { labels[entry.employeeId] = ''; continue; }
-    labels[entry.employeeId] = shortActivityLabel(entry.title);
-  }
-  for (const [employeeId, item] of Object.entries(summary || {})) {
-    if (item?.title) labels[employeeId] = shortActivityLabel(item.title);
-  }
-  return Object.fromEntries(Object.entries(labels).filter(([, v]) => v));
-}
+// Label karakter, pekerjaan berjalan, dan status employee kini
+// satu derivasi bersama di statusDerivation.js; re-export di sini
+// hanya agar pemanggil lama tidak putus.
+export { activityLabelByEmployee, latestCurrentWork, shortActivityLabel } from '../statusDerivation.js';

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Activity, ChevronDown, LoaderCircle } from 'lucide-react';
 import { STATUS_LABEL, employeeName, formatUpdated } from './ProductionPanel.jsx';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
+import { deriveCurrentWork } from '../statusDerivation.js';
 
 const FILTERS = [
   { id: 'semua', label: 'Semua' },
@@ -152,8 +153,10 @@ export default function ActivityLogPanel({
       .slice(0, 200),
     [entries, filter],
   );
+  // Hanya pekerjaan yang belum ditutup entri terminal lebih baru,
+  // didedupe per pekerjaan unik (derivasi bersama).
   const current = useMemo(
-    () => (entries || []).filter((entry) => entry.status === 'dikerjakan').slice(0, 5),
+    () => deriveCurrentWork(entries || []).slice(0, 5),
     [entries],
   );
 

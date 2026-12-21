@@ -1,5 +1,7 @@
 export const STATUS = {
+  siap: 'Siap',
   menunggu: 'Menunggu',
+  menunggu_konfirmasi: 'Menunggu konfirmasi',
   dikerjakan: 'Dikerjakan',
   persetujuan: 'Butuh persetujuan',
   selesai: 'Selesai',

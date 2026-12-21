@@ -7,6 +7,7 @@ import { BatchSummary, ConfirmationQueue } from './ProductionPanel.jsx';
 import { windowBatches } from '../batchSelection.js';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
 import LongFormPanel from './LongFormPanel.jsx';
+import { currentWorkCount } from '../statusDerivation.js';
 
 const ORDER = ['persetujuan', 'dikerjakan', 'menunggu', 'gagal', 'selesai'];
 
@@ -38,7 +39,7 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
   }, [batches, pickedBatchId]);
 
   const mergedActivity = activityEntries;
-  const currentWorkCount = mergedActivity.filter((entry) => entry.status === 'dikerjakan').length;
+  const openWorkCount = currentWorkCount(mergedActivity);
   // Ambil log backend hanya selama tab Log proses terbuka dan tab
   // browser aktif; refresh mengikuti polling rutin 30 detik.
   useEffect(() => {
@@ -54,7 +55,7 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
     { id: 'batch', label: 'Batch', Icon: Layers, badge: 0, badgeLabel: '' },
     { id: 'konfirmasi', label: 'Konfirmasi', Icon: BadgeCheck, badge: pendingCount, badgeLabel: `${pendingCount} final siap ditinjau` },
     { id: 'longform', label: 'Long-form', Icon: Clapperboard, badge: longformGateCount, badgeLabel: `${longformGateCount} gerbang perlu keputusan` },
-    { id: 'log', label: 'Log proses', Icon: Activity, badge: currentWorkCount, badgeLabel: `${currentWorkCount} pekerjaan berjalan` },
+    { id: 'log', label: 'Log proses', Icon: Activity, badge: openWorkCount, badgeLabel: `${openWorkCount} pekerjaan berjalan` },
     { id: 'papan', label: 'Papan tugas', Icon: ListTodo, badge: decisionCount, badgeLabel: `${decisionCount} perlu keputusan` },
   ];
 

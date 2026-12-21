@@ -13,32 +13,12 @@ const DataPanel = lazy(() => import('./components/SidePanels.jsx').then((module)
 const EvaluationPanel = lazy(() => import('./components/EvaluationPanel.jsx'));
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
-import { fetchChannelData } from './adapters/channelData.js';
-import { fetchLiveChannel, fetchWorkSchedules, fetchYouTubeQueue, mergeLiveChannelData } from './adapters/liveChannel.js';
-import { activityLabelByEmployee, deriveActivityLog, fetchActivity, fetchActivitySummary, fetchBatches, fetchLongform, isGateManagedTask, mergeActivityLog, pendingConfirmationCount, pendingLongformGateCount } from './adapters/production.js';
+import { fetchWorkSchedules, liveChannelStore, mergeLiveChannelData, useLiveChannelStore } from './adapters/liveChannel.js';
+import { deriveActivityLog, fetchActivity, fetchActivitySummary, fetchBatches, fetchLongform, isGateManagedTask, mergeActivityLog, pendingConfirmationCount, pendingLongformGateCount } from './adapters/production.js';
+import { deriveEmployeeStates } from './statusDerivation.js';
 import { windowBatches, windowSchedules } from './batchSelection.js';
 import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
-function employeeStatus(tasks, employeeId, routineStatuses = []) {
-  const statuses = [
-    ...tasks.filter((task) => task.employeeId === employeeId).map((task) => task.status),
-    ...routineStatuses,
-  ];
-  for (const status of ['gagal', 'persetujuan', 'dikerjakan', 'menunggu']) {
-    if (statuses.includes(status)) return status;
-  }
-  return 'siap';
-}
-
-/** Status pekerjaan rutin yang ikut memengaruhi perilaku 3D employee. */
-function routineBehaviorStatuses(routine) {
-  const statuses = [];
-  for (const item of [...routine.schedules, ...routine.stages, ...(routine.longformStages || [])]) {
-    if (item.status === 'bermasalah' || item.status === 'revisi') statuses.push('gagal');
-    else if (item.status === 'dikerjakan') statuses.push('dikerjakan');
-  }
-  return statuses;
-}
 
 const TOAST_ICON = { success: CheckCircle2, error: XCircle, warn: TriangleAlert, info: Info };
 
@@ -84,13 +64,17 @@ export default function App() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(employees[0].id);
   const [activeModal, setActiveModal] = useState(null);
   const [toast, setToast] = useState(null);
-  const [channelData, setChannelData] = useState(null);
-  const [channelDataLoading, setChannelDataLoading] = useState(true);
   const [remoteTasks, setRemoteTasks] = useState([]);
-  const [liveChannel, setLiveChannel] = useState(null);
-  const [youtubeQueue, setYoutubeQueue] = useState(null);
-  const [queueMessage, setQueueMessage] = useState('');
-  const [liveLoading, setLiveLoading] = useState(false);
+  // Satu store bersama data channel (sinkronisasi + langsung +
+  // antrean YouTube) untuk Evaluasi, Data, dan Jadwal: refresh di
+  // satu tempat memperbarui tempat lain, pesan statusnya satu.
+  const liveState = useLiveChannelStore();
+  const channelData = liveState.channelData;
+  const liveChannel = liveState.live;
+  const youtubeQueue = liveState.queue;
+  const queueMessage = liveState.queueMessage;
+  const channelDataLoading = liveState.refreshing.synced || liveState.syncedStatus === 'idle';
+  const liveLoading = liveState.refreshing.live;
   const [backendConfig, setBackendConfig] = useState(loadBackendConfig);
   const [batches, setBatches] = useState([]);
   const [longformEpisodes, setLongformEpisodes] = useState([]);
@@ -123,50 +107,17 @@ export default function App() {
     });
   }, []);
 
-  const loadChannelData = useCallback(async () => {
-    setChannelDataLoading(true);
-    try {
-      setChannelData(await fetchChannelData());
-    } catch (error) {
-      setChannelData({ status: 'error', generatedAt: null, sources: {}, channels: [], posts: [], message: error.message });
-    } finally {
-      setChannelDataLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { loadChannelData(); }, [loadChannelData]);
-  const loadLiveChannel = useCallback(async (force = false) => {
-    if (!backendReady(backendConfig)) return;
-    setLiveLoading(true);
-    try {
-      setLiveChannel(await fetchLiveChannel(backendConfig, { force }));
-    } catch (error) {
-      if (force) {
-        showToast(error.status === 429
-          ? `Data segar baru saja dimuat. Coba lagi dalam ${error.retryAfterSeconds || 120} detik.`
-          : 'Data langsung belum bisa dimuat. Menampilkan data sinkronisasi terakhir.', 'warn');
-      }
-    } finally {
-      setLiveLoading(false);
-    }
-  }, [backendConfig]);
+  useEffect(() => { liveChannelStore.refreshSynced(); }, []);
+  useEffect(() => { liveChannelStore.setConfig(backendConfig); }, [backendConfig]);
+  // Modal dibuka: muat yang belum ada/lewat cache saja, tanpa
+  // polling baru. Refresh paksa hanya dari tombol bersama.
   useEffect(() => {
-    if (activeModal === 'evaluation') loadLiveChannel(false);
-  }, [activeModal, loadLiveChannel]);
-  // Antrean YouTube Studio satu sumber untuk Jadwal, Evaluasi, dan Data.
-  const loadYouTubeQueue = useCallback(async (force = false) => {
-    if (!backendReady(backendConfig)) { setYoutubeQueue(null); setQueueMessage(''); return; }
-    try {
-      setYoutubeQueue(await fetchYouTubeQueue(backendConfig, { force }));
-      setQueueMessage('');
-    } catch {
-      setQueueMessage('Antrean YouTube belum bisa dibaca. Worker mungkin belum diperbarui.');
+    if (activeModal === 'evaluation' || activeModal === 'data') {
+      liveChannelStore.ensureLoaded({ synced: true, announceOnError: true });
+    } else if (activeModal === 'schedule') {
+      liveChannelStore.ensureLoaded({ live: false });
     }
-  }, [backendConfig]);
-  useEffect(() => {
-    if (!backendReady(backendConfig)) { setYoutubeQueue(null); setQueueMessage(''); return; }
-    if (['schedule', 'evaluation', 'data'].includes(activeModal)) loadYouTubeQueue(false);
-  }, [activeModal, backendConfig, loadYouTubeQueue]);
+  }, [activeModal, backendConfig]);
   const mergedChannelData = useMemo(
     () => mergeLiveChannelData(channelData, liveChannel),
     [channelData, liveChannel],
@@ -291,10 +242,6 @@ export default function App() {
     })),
     [activityEntries, allTasks, batches, longformEpisodes, workSchedules],
   );
-  const activityLabels = useMemo(
-    () => activityLabelByEmployee(mergedActivity, activitySummary),
-    [mergedActivity, activitySummary],
-  );
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const showToast = useCallback((message, tone = 'info') => {
@@ -334,18 +281,33 @@ export default function App() {
     loading: routineLoading,
     message: routineMessage,
   }])), [workSchedules, batches, longformEpisodes, backendConfig, routineLoading, routineMessage]);
-  const routineCountByEmployee = useMemo(() => Object.fromEntries(employees.map((employee) => {
-    const routine = routineByEmployee[employee.id];
-    const active = [...routine.schedules, ...routine.stages, ...(routine.longformStages || [])]
-      .filter((item) => !['selesai', 'terjadwal', 'tayang'].includes(item.status)).length;
-    return [employee.id, active];
-  })), [routineByEmployee]);
+  // Satu derivasi bersama untuk dock, label/cincin 3D, dan panel
+  // employee: status tidak basi dua arah, menunggu_konfirmasi
+  // terpetakan ke persetujuan, hitungan tidak dobel.
+  const employeeStates = useMemo(
+    () => deriveEmployeeStates({
+      employeeIds: employees.map((employee) => employee.id),
+      tasks: allTasks,
+      routineByEmployee,
+      activityEntries: mergedActivity,
+      activitySummary,
+    }),
+    [allTasks, routineByEmployee, mergedActivity, activitySummary],
+  );
   const statusByEmployee = useMemo(
-    () => Object.fromEntries(employees.map((employee) => [
-      employee.id,
-      employeeStatus(allTasks, employee.id, routineBehaviorStatuses(routineByEmployee[employee.id])),
-    ])),
-    [allTasks, routineByEmployee],
+    () => Object.fromEntries(employees.map((employee) => [employee.id, employeeStates[employee.id].status])),
+    [employeeStates],
+  );
+  const activityLabels = useMemo(
+    () => Object.fromEntries(
+      employees.map((employee) => [employee.id, employeeStates[employee.id].label])
+        .filter(([, label]) => label),
+    ),
+    [employeeStates],
+  );
+  const routineCountByEmployee = useMemo(
+    () => Object.fromEntries(employees.map((employee) => [employee.id, employeeStates[employee.id].routineActiveCount])),
+    [employeeStates],
   );
   const activeCount = allTasks.filter((task) => ['menunggu', 'dikerjakan'].includes(task.status)).length;
   const approvalCount = allTasks.filter(
@@ -460,6 +422,8 @@ export default function App() {
         <EmployeePanel
           employee={selectedEmployee}
           status={statusByEmployee[selectedEmployee.id]}
+          currentWork={employeeStates[selectedEmployee.id].currentWork}
+          currentWorkCount={employeeStates[selectedEmployee.id].currentWorkCount}
           tasks={allTasks.filter((task) => task.employeeId === selectedEmployee.id)}
           routine={routineByEmployee[selectedEmployee.id]}
           backendConfig={backendConfig}
@@ -524,10 +488,11 @@ export default function App() {
       >
         <EvaluationPanel
           channelData={mergedChannelData}
-          channelDataLoading={channelDataLoading || liveLoading}
+          channelDataLoading={channelDataLoading || liveLoading || liveState.refreshing.queue}
           liveChannel={liveChannel}
           backendLoggedIn={backendReady(backendConfig)}
-          onRefreshChannelData={() => { loadChannelData(); loadLiveChannel(true); loadYouTubeQueue(true); }}
+          refreshMessage={liveState.refreshMessage}
+          onRefreshChannelData={() => liveChannelStore.refreshAll({ force: true })}
           youtubeQueue={youtubeQueue}
           queueMessage={queueMessage}
           batches={batches}
@@ -563,11 +528,8 @@ export default function App() {
         wide
       >
         <DataPanel
-          channelData={channelData}
           integrations={integrations}
           backendConfig={backendConfig}
-          youtubeQueue={youtubeQueue}
-          setYoutubeQueue={setYoutubeQueue}
           showToast={showToast}
           onSaveBackend={(config) => { saveBackendConfig(config); setBackendConfig(config); }}
         />

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Cable, ChevronDown, Plug } from 'lucide-react';
+import { Cable, ChevronDown, Plug, RefreshCw } from 'lucide-react';
 import { ChannelQueueList, PlatformIcon, formatWib, queueByChannel } from './ChannelDataPanel.jsx';
 import { integrationStatus } from '../integrationStatus.js';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
-import { connectFacebook, connectTikTok, connectYouTube, fetchLiveChannel, fetchYouTubeQueue } from '../adapters/liveChannel.js';
+import { connectFacebook, connectTikTok, connectYouTube, liveChannelStore, useLiveChannelStore } from '../adapters/liveChannel.js';
 
 function nextScheduleIndex(schedule) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -194,11 +194,16 @@ function numberOrDash(value) {
   return value == null ? '—' : Number(value).toLocaleString('id-ID');
 }
 
-function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQueue, setYoutubeQueue, showToast }) {
+function BackendSettings({ config, onSave, channelData, liveState, showToast }) {
+  // Data langsung + antrean dari store bersama yang sama dengan
+  // Evaluasi/Jadwal; refresh di sini memperbarui tempat lain.
+  const live = liveState.live;
+  const youtubeQueue = liveState.queue;
+  const refreshingAny = liveState.refreshing.live || liveState.refreshing.queue || liveState.refreshing.synced;
   const [url, setUrl] = useState(config?.url || '');
   const [passphrase, setPassphrase] = useState('');
   const [message, setMessage] = useState('');
-  const [liveMessage, setLiveMessage] = useState('');
+  const [tiktokMessage, setTiktokMessage] = useState('');
   const [tiktokCode, setTiktokCode] = useState('');
   const [youtubeCode, setYoutubeCode] = useState('');
   const [youtubeMessage, setYoutubeMessage] = useState('');
@@ -212,37 +217,31 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
   const facebookChannel = channelData?.channels?.find((channel) => channel.platform === 'facebook');
   const facebookConnected = Boolean(['ok', 'partial'].includes(live?.facebook?.status) || live?.facebookConnected);
 
+  const liveChecked = Boolean(live) || liveState.liveStatus === 'error';
+  const queueChecked = Boolean(youtubeQueue) || liveState.queueStatus === 'error';
   useEffect(() => {
     if (openChannel !== undefined) return;
     if (!loggedIn) { setOpenChannel(null); return; }
-    if (youtubeQueue && !youtubeConnected) setOpenChannel('youtube');
-    else if (live && !tiktokConnected) setOpenChannel('tiktok');
-    else if (live && !facebookConnected) setOpenChannel('facebook');
-    else if (live && youtubeQueue) setOpenChannel(null);
-  }, [loggedIn, live, youtubeQueue, youtubeConnected, tiktokConnected, facebookConnected, openChannel]);
+    if (queueChecked && !youtubeConnected) setOpenChannel('youtube');
+    else if (liveChecked && !tiktokConnected) setOpenChannel('tiktok');
+    else if (liveChecked && !facebookConnected) setOpenChannel('facebook');
+    else if (liveChecked && queueChecked) setOpenChannel(null);
+  }, [loggedIn, liveChecked, queueChecked, youtubeConnected, tiktokConnected, facebookConnected, openChannel]);
 
   const toggleChannel = (id) => setOpenChannel((current) => (current === id ? null : id));
 
-  async function loadFresh() {
-    try {
-      setLive(await fetchLiveChannel(config, { force: true }));
-      setLiveMessage('Data segar dimuat dari YouTube, TikTok, dan Facebook.');
-    } catch (error) {
-      setLiveMessage(error.status === 429
-        ? `Baru saja dimuat. Coba lagi dalam ${error.retryAfterSeconds || 120} detik.`
-        : error.message);
-    }
-  }
   async function saveTikTokCode(event) {
     event.preventDefault();
     try {
       await connectTikTok(config, tiktokCode);
       setTiktokCode('');
       showToast?.('Kode TikTok tersimpan. TikTok terhubung ke backend.', 'success');
-      setLiveMessage('TikTok terhubung ke backend. Memuat data segar…');
-      setLive(await fetchLiveChannel(config, { force: true }).catch(() => null));
+      liveChannelStore.refreshLive({
+        force: true, announce: true,
+        successMessage: 'TikTok terhubung ke backend. Data segar dimuat dari YouTube, TikTok, dan Facebook.',
+      });
     } catch (error) {
-      setLiveMessage(error.message);
+      setTiktokMessage(error.message);
       showToast?.(`Kode TikTok gagal disimpan. ${error.message}`, 'error');
     }
   }
@@ -252,8 +251,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
       await connectYouTube(config, youtubeCode);
       setYoutubeCode('');
       showToast?.('Kode YouTube tersimpan. YouTube terhubung ke backend.', 'success');
-      setYoutubeMessage('YouTube terhubung ke backend. Memuat antrean terjadwal…');
-      setYoutubeQueue(await fetchYouTubeQueue(config, { force: true }).catch(() => null));
+      liveChannelStore.refreshAll({ force: true });
     } catch (error) {
       setYoutubeMessage(error.message);
       showToast?.(`Kode YouTube gagal disimpan. ${error.message}`, 'error');
@@ -265,22 +263,22 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
       await connectFacebook(config, facebookCode);
       setFacebookCode('');
       showToast?.('Kode Facebook tersimpan. Facebook terhubung ke backend.', 'success');
-      setFacebookMessage('Facebook terhubung ke backend. Memuat data segar…');
-      setLive(await fetchLiveChannel(config, { force: true }).catch(() => null));
+      liveChannelStore.refreshLive({
+        force: true, announce: true,
+        successMessage: 'Facebook terhubung ke backend. Data segar dimuat dari YouTube, TikTok, dan Facebook.',
+      });
     } catch (error) {
       setFacebookMessage(error.message);
       showToast?.(`Kode Facebook gagal disimpan. ${error.message}`, 'error');
     }
   }
-  async function loadFreshQueue() {
-    try {
-      setYoutubeQueue(await fetchYouTubeQueue(config, { force: true }));
-      setYoutubeMessage('Antrean YouTube segar dimuat dari YouTube Studio.');
-    } catch (error) {
-      setYoutubeMessage(error.status === 429
-        ? `Baru saja dimuat. Coba lagi dalam ${error.retryAfterSeconds || 120} detik.`
-        : error.message);
-    }
+  // Refresh per kebutuhan yang jelas: antrean YouTube saja, beda
+  // dari tombol bersama Muat data segar di atas accordion.
+  function loadFreshQueue() {
+    liveChannelStore.refreshQueue({
+      force: true, announce: true,
+      successMessage: 'Antrean YouTube segar dimuat dari YouTube Studio.',
+    });
   }
   async function login(event) {
     event.preventDefault();
@@ -298,9 +296,9 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
     setMessage(all ? 'Keluar dari semua perangkat. Login lagi untuk memakai backend.' : 'Sudah keluar. Login lagi untuk memakai backend.');
   }
 
-  const youtubeBadge = !loggedIn ? 'Belum login' : youtubeConnected ? 'Terhubung' : youtubeQueue || live ? 'Belum terhubung' : 'Memeriksa…';
-  const tiktokBadge = !loggedIn ? 'Belum login' : tiktokConnected ? 'Terhubung' : live ? 'Belum terhubung' : 'Memeriksa…';
-  const facebookBadge = !loggedIn ? 'Lewat Buffer' : live?.facebook?.status === 'partial' ? 'Sebagian terhubung' : live?.facebook?.status === 'error' ? 'Gagal dibaca' : live?.facebook?.status === 'reconnect' ? 'Perlu hubungkan ulang' : facebookConnected ? 'Terhubung' : live ? 'Belum terhubung' : 'Memeriksa…';
+  const youtubeBadge = !loggedIn ? 'Belum login' : youtubeConnected ? 'Terhubung' : queueChecked || liveChecked ? 'Belum terhubung' : 'Memeriksa…';
+  const tiktokBadge = !loggedIn ? 'Belum login' : tiktokConnected ? 'Terhubung' : liveChecked ? 'Belum terhubung' : 'Memeriksa…';
+  const facebookBadge = !loggedIn ? 'Lewat Buffer' : live?.facebook?.status === 'partial' ? 'Sebagian terhubung' : live?.facebook?.status === 'error' ? 'Gagal dibaca' : live?.facebook?.status === 'reconnect' ? 'Perlu hubungkan ulang' : facebookConnected ? 'Terhubung' : liveChecked ? 'Belum terhubung' : 'Memeriksa…';
 
   return (
       <div className="data-panel-body">
@@ -325,6 +323,28 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
         )}
         {message ? <p className="panel-note" role="status">{message}</p> : null}
 
+        {loggedIn ? (
+          <div className="live-refresh-bar">
+            <div>
+              <strong>Data channel langsung</strong>
+              <span>
+                {live?.fetchedAt
+                  ? `YouTube, TikTok, dan Facebook terakhir diperbarui ${formatWib(live.fetchedAt)}${live.cached ? ' (cache backend, maks 10 menit)' : ''}.`
+                  : 'Satu tombol untuk YouTube, TikTok, Facebook, dan antrean YouTube Studio. Hasilnya sama di menu Evaluasi dan Jadwal.'}
+              </span>
+              {liveState.refreshMessage ? <span role="status">{liveState.refreshMessage}</span> : null}
+            </div>
+            <button
+              className="button"
+              type="button"
+              disabled={refreshingAny}
+              onClick={() => liveChannelStore.refreshAll({ force: true })}
+            >
+              <RefreshCw aria-hidden="true" /> {refreshingAny ? 'Memuat…' : 'Muat data segar'}
+            </button>
+          </div>
+        ) : null}
+
         <div className="channel-accordions">
           <ChannelAccordion
             id="youtube" platform="youtube" name="YouTube"
@@ -336,7 +356,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
                 <p className="panel-note" role="status">
                   {youtubeQueue?.connected
                     ? `Terhubung${youtubeQueue.channelTitle ? ` (${youtubeQueue.channelTitle})` : ''}, ${youtubeQueue.scheduled?.length ?? 0} video terjadwal, ${youtubeQueue.drafts?.length ?? 0} draft.`
-                    : youtubeQueue?.message || live?.youtube?.message || 'Memeriksa status YouTube…'}
+                    : youtubeQueue?.message || live?.youtube?.message || (liveState.queueStatus === 'error' ? 'Antrean YouTube belum bisa dibaca.' : 'Memeriksa status YouTube…')}
                   {live?.youtube?.status === 'ok'
                     ? ` Subscriber ${numberOrDash(live.youtube.subscriberCount)}, ${numberOrDash(live.youtube.videoCount)} video.`
                     : ''}
@@ -347,7 +367,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
                   masukkan Client ID OAuth Google, login akun pemilik channel, salin kode dari
                   halaman callback, lalu tempel di sini. Kode hanya berlaku sekali dan cepat kedaluwarsa.
                 </p>
-                <button className="button wide" type="button" onClick={loadFreshQueue}>Muat antrean segar</button>
+                <button className="button wide" type="button" onClick={loadFreshQueue} disabled={liveState.refreshing.queue}>{liveState.refreshing.queue ? 'Memuat antrean…' : 'Muat antrean YouTube segar'}</button>
                 <a className="button wide" href={`${import.meta.env.BASE_URL}youtube-auth.html`} target="_blank" rel="noreferrer">
                   {youtubeConnected ? 'Hubungkan ulang YouTube' : 'Hubungkan YouTube'}
                 </a>
@@ -357,6 +377,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
                   </label>
                   <button className="button primary wide" type="submit" disabled={!youtubeCode.trim()}>Simpan kode</button>
                 </form>
+                {liveState.queueMessage ? <p className="panel-note" role="status">{liveState.queueMessage}</p> : null}
                 {youtubeMessage ? <p className="panel-note" role="status">{youtubeMessage}</p> : null}
               </>
             ) : (
@@ -374,7 +395,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
                 <p className="panel-note" role="status">
                   {live?.tiktok?.status === 'ok'
                     ? `Terhubung${live.tiktok.name ? ` (${live.tiktok.name})` : ''}, follower ${numberOrDash(live.tiktok.followerCount)}, ${numberOrDash(live.tiktok.videoCount)} video, ${numberOrDash(live.tiktok.likesCount)} likes.`
-                    : live?.tiktok?.message || 'Memeriksa status TikTok…'}
+                    : live?.tiktok?.message || (liveState.liveStatus === 'error' ? 'Status TikTok langsung belum bisa dibaca.' : 'Memeriksa status TikTok…')}
                 </p>
                 <p className="panel-note">
                   Data langsung ditarik saat diminta dan di-cache backend 10 menit.
@@ -382,7 +403,6 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
                   salin kode otorisasi dari halaman callback, lalu tempel di sini.
                   Kode hanya berlaku sekali dan cepat kedaluwarsa.
                 </p>
-                <button className="button wide" type="button" onClick={loadFresh}>Muat data segar</button>
                 <a className="button wide" href={`${import.meta.env.BASE_URL}tiktok-auth.html`} target="_blank" rel="noreferrer">
                   {tiktokConnected ? 'Hubungkan ulang TikTok' : 'Hubungkan TikTok'}
                 </a>
@@ -392,7 +412,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
                   </label>
                   <button className="button primary wide" type="submit" disabled={!tiktokCode.trim()}>Simpan kode</button>
                 </form>
-                {liveMessage ? <p className="panel-note" role="status">{liveMessage}</p> : null}
+                {tiktokMessage ? <p className="panel-note" role="status">{tiktokMessage}</p> : null}
               </>
             ) : (
               <p className="panel-note">Login dulu untuk melihat data TikTok langsung dan menghubungkan akun channel.</p>
@@ -409,6 +429,8 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
                 ? `Terhubung langsung (${live.facebook.name || 'Page Tahukah Pikiran'}), follower ${numberOrDash(live.facebook.followerCount)}.${live.facebook.message ? ` ${live.facebook.message}` : ''}`
                 : loggedIn && live?.facebook?.message
                   ? live.facebook.message
+                  : loggedIn && liveState.liveStatus === 'error'
+                    ? 'Status Facebook langsung belum bisa dibaca.'
                   : facebookChannel
                     ? `${facebookChannel.name || 'Page Tahukah Pikiran'}, ${numberOrDash(facebookChannel.postCount)} posting, ${numberOrDash(facebookChannel.scheduledCount)} antrean Buffer.`
                     : 'Data Facebook belum terbaca dari sinkronisasi Buffer.'}
@@ -422,7 +444,6 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
                   Tahukah Pikiran, izinkan, salin kode dari halaman callback,
                   lalu tempel di sini. Kode hanya berlaku sekali dan cepat kedaluwarsa.
                 </p>
-                <button className="button wide" type="button" onClick={loadFresh}>Muat data segar</button>
                 <a className="button wide" href={`${import.meta.env.BASE_URL}facebook-auth.html`} target="_blank" rel="noreferrer">
                   {facebookConnected ? 'Hubungkan ulang Facebook' : 'Hubungkan Facebook'}
                 </a>
@@ -433,7 +454,6 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
                   <button className="button primary wide" type="submit" disabled={!facebookCode.trim()}>Simpan kode</button>
                 </form>
                 {facebookMessage ? <p className="panel-note" role="status">{facebookMessage}</p> : null}
-                {liveMessage ? <p className="panel-note" role="status">{liveMessage}</p> : null}
               </>
             ) : (
               <p className="panel-note">
@@ -455,20 +475,19 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
   );
 }
 
-export function DataPanel({ channelData, integrations, backendConfig, onSaveBackend, youtubeQueue, setYoutubeQueue, showToast }) {
+export function DataPanel({ integrations, backendConfig, onSaveBackend, showToast }) {
   const [tab, setTab] = useState('connection');
-  const [live, setLive] = useState(null);
+  // Sumber yang sama dengan Evaluasi/Jadwal; pemuatan awal dan
+  // cache diatur App + store, bukan fetch salinan di panel ini.
+  const liveState = useLiveChannelStore();
+  const channelData = liveState.channelData;
+  const live = liveState.live;
+  const youtubeQueue = liveState.queue;
   const loggedIn = backendReady(backendConfig);
 
-  useEffect(() => {
-    if (!loggedIn) { setLive(null); return; }
-    let cancelled = false;
-    fetchLiveChannel(backendConfig)
-      .then((data) => { if (!cancelled) setLive(data); })
-      .catch(() => { if (!cancelled) setLive({ youtube: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' }, tiktok: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' }, facebook: { status: 'error', message: 'Status data langsung belum bisa dibaca. Worker mungkin belum diperbarui.' } }); });
-    return () => { cancelled = true; };
-  }, [backendConfig, loggedIn]);
-
+  const displayLive = live ?? (liveState.liveStatus === 'error'
+    ? { youtube: { status: 'error' }, tiktok: { status: 'error' }, facebook: { status: 'error' } }
+    : null);
   const syncedPlatforms = new Set((channelData?.channels ?? []).map((channel) => channel.platform));
   const connectedCount = loggedIn
     ? Number(Boolean(youtubeQueue?.connected || live?.youtube?.status === 'ok'))
@@ -510,15 +529,12 @@ export function DataPanel({ channelData, integrations, backendConfig, onSaveBack
           config={backendConfig}
           onSave={onSaveBackend}
           channelData={channelData}
-          live={live}
-          setLive={setLive}
-          youtubeQueue={youtubeQueue}
-          setYoutubeQueue={setYoutubeQueue}
+          liveState={liveState}
           showToast={showToast}
         />
       </div> : null}
       {tab === 'integrations' ? <div className="tab-panel" role="tabpanel">
-        <IntegrationPanel integrations={integrations} channelData={channelData} live={live} youtubeQueue={youtubeQueue} loggedIn={loggedIn} />
+        <IntegrationPanel integrations={integrations} channelData={channelData} live={displayLive} youtubeQueue={youtubeQueue} loggedIn={loggedIn} />
       </div> : null}
     </div>
   );

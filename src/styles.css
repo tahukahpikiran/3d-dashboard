@@ -788,6 +788,23 @@ a.button { text-decoration: none; }
   .data-status-strip { grid-template-columns: 1fr 1fr; }
   .data-status-strip > div:nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
 }
+/* Satu aksi + satu pesan refresh bersama di menu Data, sama dengan
+   tombol Muat data segar di Evaluasi (store yang sama). */
+.live-refresh-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid var(--line-dark);
+  background: var(--paper-strong);
+  padding: 0.85rem 0.95rem;
+}
+.live-refresh-bar strong, .live-refresh-bar span { display: block; }
+.live-refresh-bar span { color: var(--ink-soft); font-size: 0.88rem; line-height: 1.4; }
+.live-refresh-bar .button { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .live-refresh-bar { flex-direction: column; align-items: stretch; }
+}
 .channel-accordions { display: grid; gap: 0.7rem; }
 .channel-accordion { border: 1px solid var(--line-dark); background: var(--paper-strong); }
 .channel-accordion-heading { margin: 0; font-size: 1rem; }

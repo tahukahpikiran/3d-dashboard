@@ -8,10 +8,11 @@ import {
   FLOW_CLOUD_CREDIT_PER_SCENE, FLOW_CLOUD_DAILY_CREDIT_CAP, GOOGLE_FLOW_URL,
   LONGFORM_GATE_KEYS, cancelFlowCloudGenerate, decideFlowScene, decideLongformGate,
   fetchFlowScenes, flowCreditOrderedToday, flowNextBatchScenes, flowSceneDisplayStatus,
-  hasActiveFlowCloudRequest, latestCurrentWork,
+  hasActiveFlowCloudRequest,
   requestFlowCloudGenerate,
   requestFlowCloudNextBatch, saveFlowShareLink, uploadFlowClip,
 } from '../adapters/production.js';
+import { latestCurrentWork } from '../statusDerivation.js';
 import { CurrentWorkLine } from './ActivityLogPanel.jsx';
 import { extractFlowZip } from '../adapters/flowZip.js';
 import { STATUS_LABEL, employeeName, formatDate, formatUpdated } from './ProductionPanel.jsx';
