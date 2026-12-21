@@ -3,7 +3,8 @@
 // atau lisensi pihak ketiga. Hanya mulai setelah klik user.
 //
 // Arsitektur stabil untuk HP: satu loop 16 bar dirender sekali secara
-// offline dengan OfflineAudioContext, lalu diputar oleh satu
+// offline dengan OfflineAudioContext, hasilnya disimpan di IndexedDB
+// browser yang sama agar refresh tidak generate ulang, lalu diputar oleh satu
 // AudioBufferSourceNode loop. Selama pemutaran tidak ada scheduler,
 // interval, oscillator baru, atau convolver live yang bisa tersendat
 // oleh render 3D dan membuat bunyi sret/putus di Android.
@@ -15,6 +16,11 @@ const BARS = 16;
 const LOOP_SECONDS = BAR * BARS; // 40 detik
 const MASTER_GAIN = 0.3;
 const NORMALIZED_PEAK = 0.8;
+// Naikkan versi ini bila komposisi loop berubah; cache lama diabaikan.
+const COMPOSITION_VERSION = 1;
+const CACHE_DB = 'tahukah-pikiran-ambience';
+const CACHE_STORE = 'buffers';
+const CACHE_KEY = 'ambience-loop';
 
 // Akor dalam MIDI: bass, nada akor piano, dan nada pad lembut.
 // Progresi hangat I-vi-IV-V dengan warna add9/maj7 dan variasi frasa.
@@ -331,17 +337,119 @@ function ensureContext() {
   return ctx;
 }
 
+
+// Cache hasil render di IndexedDB browser yang sama, supaya refresh
+// tidak perlu generate ulang puluhan detik. localStorage tidak dipakai:
+// kuotanya kecil dan hanya teks, PCM harus jadi base64 yang membengkak.
+// Isi cache: PCM Int16 interleaved + sampleRate/channel/durasi/versi.
+// Kegagalan IndexedDB (diblokir, penuh, mode privat) tidak pernah
+// menggagalkan musik; render offline tetap jadi jalur cadangan.
+function openCacheDb() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('IndexedDB tidak tersedia')); return; }
+    const request = window.indexedDB.open(CACHE_DB, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(CACHE_STORE)) {
+        request.result.createObjectStore(CACHE_STORE);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('IndexedDB gagal dibuka'));
+    request.onblocked = () => reject(new Error('IndexedDB terblokir'));
+  });
+}
+
+function cacheRequest(mode, run) {
+  return openCacheDb().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(CACHE_STORE, mode);
+    const request = run(tx.objectStore(CACHE_STORE));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('IndexedDB gagal'));
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('Transaksi IndexedDB gagal')); };
+  }));
+}
+
+async function loadCachedBuffer() {
+  try {
+    const record = await cacheRequest('readonly', (store) => store.get(CACHE_KEY));
+    if (!record || record.version !== COMPOSITION_VERSION) return null;
+    const { sampleRate, channels, frames, pcm } = record;
+    if (!sampleRate || !channels || !frames || !(pcm instanceof ArrayBuffer)) return null;
+    if (pcm.byteLength !== frames * channels * 2) return null;
+    const int16 = new Int16Array(pcm);
+    // Rekonstruksi dengan sampleRate tersimpan agar nada/tempo persis
+    // seperti hasil render, berapa pun sample rate context pemutaran.
+    const buffer = ensureContext().createBuffer(channels, frames, sampleRate);
+    for (let channel = 0; channel < channels; channel += 1) {
+      const data = buffer.getChannelData(channel);
+      for (let i = 0; i < frames; i += 1) data[i] = int16[i * channels + channel] / 32768;
+    }
+    return buffer;
+  } catch {
+    return null;
+  }
+}
+
+async function saveCachedBuffer(buffer) {
+  try {
+    const channels = buffer.numberOfChannels;
+    const frames = buffer.length;
+    const int16 = new Int16Array(frames * channels);
+    const channelData = [];
+    for (let channel = 0; channel < channels; channel += 1) channelData.push(buffer.getChannelData(channel));
+    for (let i = 0; i < frames; i += 1) {
+      for (let channel = 0; channel < channels; channel += 1) {
+        const value = Math.max(-1, Math.min(1, channelData[channel][i]));
+        int16[i * channels + channel] = Math.round(value * 32767);
+      }
+    }
+    await cacheRequest('readwrite', (store) => store.put({
+      version: COMPOSITION_VERSION,
+      sampleRate: buffer.sampleRate,
+      channels,
+      frames,
+      duration: buffer.duration,
+      pcm: int16.buffer,
+    }, CACHE_KEY));
+  } catch { /* cache gagal tidak boleh mengganggu pemutaran */ }
+}
+
+/** Info cache untuk QA/diagnostik: ukuran PCM tersimpan dan versinya. */
+export async function ambienceCacheInfo() {
+  try {
+    const record = await cacheRequest('readonly', (store) => store.get(CACHE_KEY));
+    if (!record) return null;
+    return {
+      version: record.version,
+      sampleRate: record.sampleRate,
+      channels: record.channels,
+      duration: record.duration,
+      bytes: record.pcm?.byteLength ?? 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function ensureBuffer() {
   if (bufferCache) return bufferCache;
   if (!renderPromise) {
     // 32 kHz cukup untuk musik yang di-lowpass 4,2 kHz dan membuat
     // render offline pertama jauh lebih ringan di HP Android.
     const sampleRate = Math.min(ensureContext().sampleRate || 44100, 32000);
-    renderPromise = renderAmbienceLoop(sampleRate)
-      .then((buffer) => {
-        bufferCache = buffer;
-        return buffer;
-      })
+    renderPromise = (async () => {
+      const cached = await loadCachedBuffer();
+      if (cached) {
+        bufferCache = cached;
+        return cached;
+      }
+      const buffer = await renderAmbienceLoop(sampleRate);
+      bufferCache = buffer;
+      // Simpan di latar belakang; pemutaran tidak menunggu tulis cache.
+      saveCachedBuffer(buffer);
+      return buffer;
+    })()
       .finally(() => { renderPromise = null; });
   }
   return renderPromise;

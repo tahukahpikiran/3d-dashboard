@@ -243,7 +243,7 @@ export default function App() {
   async function createTask({ title, instruction, priority }) {
     if (!backendReady(backendConfig)) {
       showToast('Login dulu di menu Data untuk memberi tugas.');
-      return;
+      return false;
     }
     const task = {
       id: createId('task'),
@@ -260,9 +260,11 @@ export default function App() {
     try {
       await postBackendTask(backendConfig, task);
       showToast(`Tugas terkirim ke Kuro untuk ${selectedEmployee.name}.`);
+      return true;
     } catch {
       updateTask(task.id, { status: 'gagal', result: 'Backend tidak terjangkau. Coba lagi setelah login.' });
       showToast('Backend tidak terjangkau. Tugas ditandai gagal, coba lagi setelah login.');
+      return false;
     }
   }
 

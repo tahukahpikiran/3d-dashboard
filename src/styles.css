@@ -1029,3 +1029,14 @@ a.button { text-decoration: none; }
   .history-batch-list { grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); }
   .history-videos li, .history-checks li { flex-direction: column; gap: 0.4rem; }
 }
+
+
+/* Keadaan mengirim tugas: cegah klik berulang selama request berjalan. */
+.button:disabled { cursor: wait; background: var(--surface-muted, var(--paper)); border-color: var(--line-dark); color: var(--ink-soft); transform: none; }
+.templates button:disabled, .task-form input:disabled,
+.task-form textarea:disabled, .task-form select:disabled { cursor: wait; background: var(--paper); border-color: var(--line); color: var(--ink-soft); }
+.send-spinner { animation: send-spin 0.9s linear infinite; }
+@keyframes send-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .send-spinner { animation: none; }
+}

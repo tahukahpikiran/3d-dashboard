@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PRIORITY, STATUS } from '../constants.js';
-import { ClipboardList, ListTodo, Send } from 'lucide-react';
+import { ClipboardList, ListTodo, LoaderCircle, Send } from 'lucide-react';
 import { STATUS_LABEL, formatUpdated } from './ProductionPanel.jsx';
 
 const ROUTINE_ORDER = { bermasalah: 0, revisi: 0, dikerjakan: 1, menunggu_konfirmasi: 2, menunggu: 3, terjadwal: 4, tayang: 5, selesai: 6 };
@@ -77,15 +77,26 @@ export default function EmployeePanel({ employee, status, tasks, routine, onCrea
   const [instruction, setInstruction] = useState('');
   const [priority, setPriority] = useState('normal');
   const [tab, setTab] = useState('task');
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   const titleRef = useRef(null);
 
   useEffect(() => { setTitle(''); setInstruction(''); setPriority('normal'); setTab('task'); }, [employee.id]);
 
   async function submit(event) {
     event.preventDefault();
-    if (!title.trim()) return;
-    await onCreateTask({ title: title.trim(), instruction: instruction.trim(), priority });
-    setTitle(''); setInstruction(''); setPriority('normal');
+    if (!title.trim() || sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    try {
+      const sent = await onCreateTask({ title: title.trim(), instruction: instruction.trim(), priority });
+      if (sent) {
+        setTitle(''); setInstruction(''); setPriority('normal');
+      }
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
   }
 
   const routineCount = routine.loggedIn ? routine.schedules.length + routine.stages.length : 0;
@@ -110,26 +121,26 @@ export default function EmployeePanel({ employee, status, tasks, routine, onCrea
       {tab === 'task' ? <div className="tab-panel" role="tabpanel">
           <div className="templates">
             {employee.templates.map((template) => (
-              <button type="button" key={template} onClick={() => { setTitle(template); titleRef.current?.focus(); }}>
+              <button type="button" key={template} disabled={sending} onClick={() => { setTitle(template); titleRef.current?.focus(); }}>
                 {template}
               </button>
             ))}
           </div>
-          <form className="task-form" onSubmit={submit}>
+          <form className="task-form" onSubmit={submit} aria-busy={sending}>
             <label>Judul tugas
-              <input ref={titleRef} required maxLength="120" placeholder="Apa yang harus dikerjakan?" value={title} onChange={(e) => setTitle(e.target.value)} />
+              <input ref={titleRef} disabled={sending} required maxLength="120" placeholder="Apa yang harus dikerjakan?" value={title} onChange={(e) => setTitle(e.target.value)} />
             </label>
             <label>Instruksi
-              <textarea rows="4" placeholder="Konteks, batasan, dan hasil yang kamu harapkan." value={instruction} onChange={(e) => setInstruction(e.target.value)} />
+              <textarea disabled={sending} rows="4" placeholder="Konteks, batasan, dan hasil yang kamu harapkan." value={instruction} onChange={(e) => setInstruction(e.target.value)} />
             </label>
             <label>Prioritas
-              <select value={priority} onChange={(e) => setPriority(e.target.value)}>
+              <select disabled={sending} value={priority} onChange={(e) => setPriority(e.target.value)}>
                 <option value="rendah">Rendah</option>
                 <option value="normal">Normal</option>
                 <option value="tinggi">Tinggi</option>
               </select>
             </label>
-            <button className="button primary wide" type="submit"><Send aria-hidden="true" />Kirim ke {employee.name}</button>
+            <button className="button primary wide" type="submit" disabled={sending} aria-busy={sending}>{sending ? <><LoaderCircle className="send-spinner" aria-hidden="true" />Mengirim…</> : <><Send aria-hidden="true" />Kirim ke {employee.name}</>}</button>
           </form>
       </div> : null}
       {tab === 'role' ? <div className="tab-panel" role="tabpanel">
