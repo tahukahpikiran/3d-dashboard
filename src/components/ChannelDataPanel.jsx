@@ -247,9 +247,3 @@ export function ChannelQueueList({ platform, posts, drafts = [], emptyCopy }) {
     </div>
   );
 }
-
-export function integrationStatus(channelData, integrationId) {
-  const source = channelData?.sources?.[integrationId];
-  if (!source) return null;
-  return SOURCE_LABEL[source.status] ?? source.status;
-}

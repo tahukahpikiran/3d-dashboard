@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Cable, ChevronDown, Plug } from 'lucide-react';
-import { ChannelQueueList, PlatformIcon, formatWib, integrationStatus, queueByChannel } from './ChannelDataPanel.jsx';
+import { ChannelQueueList, PlatformIcon, formatWib, queueByChannel } from './ChannelDataPanel.jsx';
+import { integrationStatus } from '../integrationStatus.js';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
 import { connectFacebook, connectTikTok, connectYouTube, fetchLiveChannel, fetchYouTubeQueue } from '../adapters/liveChannel.js';
 
@@ -138,15 +139,18 @@ export function SchedulePanel({ schedule, channelData, backendConfig, youtubeQue
   );
 }
 
-function IntegrationPanel({ integrations, channelData }) {
+function IntegrationPanel({ integrations, channelData, live, youtubeQueue, loggedIn }) {
   return (
       <div className="integration-list">
-        {integrations.map((item) => (
-          <div className="integration" key={item.id}>
-            <div><strong>{item.name}</strong><p>{item.note}</p></div>
-            <span>{integrationStatus(channelData, item.id) ?? item.status}</span>
-          </div>
-        ))}
+        {integrations.map((item) => {
+          const status = integrationStatus(channelData, item.id, { live, youtubeQueue, loggedIn });
+          return (
+            <div className="integration" key={item.id}>
+              <div><strong>{item.name}</strong><p>{item.note}</p></div>
+              <span className={`integration-status ${status?.tone || 'info'}`}>{status?.label ?? item.status}</span>
+            </div>
+          );
+        })}
       </div>
   );
 }
@@ -184,7 +188,7 @@ function numberOrDash(value) {
   return value == null ? '—' : Number(value).toLocaleString('id-ID');
 }
 
-function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQueue, setYoutubeQueue }) {
+function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQueue, setYoutubeQueue, showToast }) {
   const [url, setUrl] = useState(config?.url || '');
   const [passphrase, setPassphrase] = useState('');
   const [message, setMessage] = useState('');
@@ -228,10 +232,12 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
     try {
       await connectTikTok(config, tiktokCode);
       setTiktokCode('');
+      showToast?.('Kode TikTok tersimpan. TikTok terhubung ke backend.', 'success');
       setLiveMessage('TikTok terhubung ke backend. Memuat data segar…');
       setLive(await fetchLiveChannel(config, { force: true }).catch(() => null));
     } catch (error) {
       setLiveMessage(error.message);
+      showToast?.(`Kode TikTok gagal disimpan. ${error.message}`, 'error');
     }
   }
   async function saveYouTubeCode(event) {
@@ -239,10 +245,12 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
     try {
       await connectYouTube(config, youtubeCode);
       setYoutubeCode('');
+      showToast?.('Kode YouTube tersimpan. YouTube terhubung ke backend.', 'success');
       setYoutubeMessage('YouTube terhubung ke backend. Memuat antrean terjadwal…');
       setYoutubeQueue(await fetchYouTubeQueue(config, { force: true }).catch(() => null));
     } catch (error) {
       setYoutubeMessage(error.message);
+      showToast?.(`Kode YouTube gagal disimpan. ${error.message}`, 'error');
     }
   }
   async function saveFacebookCode(event) {
@@ -250,10 +258,12 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
     try {
       await connectFacebook(config, facebookCode);
       setFacebookCode('');
+      showToast?.('Kode Facebook tersimpan. Facebook terhubung ke backend.', 'success');
       setFacebookMessage('Facebook terhubung ke backend. Memuat data segar…');
       setLive(await fetchLiveChannel(config, { force: true }).catch(() => null));
     } catch (error) {
       setFacebookMessage(error.message);
+      showToast?.(`Kode Facebook gagal disimpan. ${error.message}`, 'error');
     }
   }
   async function loadFreshQueue() {
@@ -439,7 +449,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
   );
 }
 
-export function DataPanel({ channelData, integrations, backendConfig, onSaveBackend, youtubeQueue, setYoutubeQueue }) {
+export function DataPanel({ channelData, integrations, backendConfig, onSaveBackend, youtubeQueue, setYoutubeQueue, showToast }) {
   const [tab, setTab] = useState('connection');
   const [live, setLive] = useState(null);
   const loggedIn = backendReady(backendConfig);
@@ -498,10 +508,11 @@ export function DataPanel({ channelData, integrations, backendConfig, onSaveBack
           setLive={setLive}
           youtubeQueue={youtubeQueue}
           setYoutubeQueue={setYoutubeQueue}
+          showToast={showToast}
         />
       </div> : null}
       {tab === 'integrations' ? <div className="tab-panel" role="tabpanel">
-        <IntegrationPanel integrations={integrations} channelData={channelData} />
+        <IntegrationPanel integrations={integrations} channelData={channelData} live={live} youtubeQueue={youtubeQueue} loggedIn={loggedIn} />
       </div> : null}
     </div>
   );

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Clapperboard, ListChecks, Search } from 'lucide-react';
 import { STATUS_LABEL, employeeName, formatDate, formatUpdated } from './ProductionPanel.jsx';
 
 function wibDate(value) {
@@ -168,7 +168,12 @@ export default function ProcessHistory({ batches, schedules, employees, loggedIn
                 ))}
               </ol>
 
-              <h4 className="history-heading">Video ({(selected.videos || []).length})</h4>
+              <section className="history-group history-group-videos" aria-label="Video batch ini">
+              <h4 className="history-group-heading">
+                <Clapperboard aria-hidden="true" />
+                <span>Video</span>
+                <span className="task-group-count" aria-label={`${(selected.videos || []).length} video`}>{(selected.videos || []).length}</span>
+              </h4>
               <ul className="history-videos">
                 {(selected.videos || []).map((video) => (
                   <li key={video.id}>
@@ -187,8 +192,14 @@ export default function ProcessHistory({ batches, schedules, employees, loggedIn
                   </li>
                 ))}
               </ul>
+              </section>
 
-              <h4 className="history-heading">Log cek periode ini ({selectedChecks.length})</h4>
+              <section className="history-group history-group-checks" aria-label="Log cek periode ini">
+              <h4 className="history-group-heading">
+                <ListChecks aria-hidden="true" />
+                <span>Log cek periode ini</span>
+                <span className="task-group-count" aria-label={`${selectedChecks.length} log cek`}>{selectedChecks.length}</span>
+              </h4>
               {selectedChecks.length ? (
                 <ul className="history-checks">
                   {selectedChecks.map((item) => (
@@ -205,6 +216,7 @@ export default function ProcessHistory({ batches, schedules, employees, loggedIn
               ) : (
                 <p className="empty-copy">Belum ada log cek pada rentang tayang batch ini.</p>
               )}
+              </section>
             </section>
           ) : null}
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PRIORITY, STATUS } from '../constants.js';
-import { ClipboardList, ListTodo, LoaderCircle, Send } from 'lucide-react';
+import { ClipboardList, ListTodo, LoaderCircle, Repeat, Send, UserRound } from 'lucide-react';
 import { STATUS_LABEL, formatUpdated } from './ProductionPanel.jsx';
 
 const ROUTINE_ORDER = { bermasalah: 0, revisi: 0, dikerjakan: 1, menunggu_konfirmasi: 2, menunggu: 3, terjadwal: 4, tayang: 5, selesai: 6 };
@@ -148,20 +148,32 @@ export default function EmployeePanel({ employee, status, tasks, routine, onCrea
             {employee.responsibilities.map((item) => <li key={item}>{item}</li>)}
           </ul>
       </div> : null}
-      {tab === 'tasks' ? <div className="tab-panel" role="tabpanel">
-          <h3 className="employee-task-heading">Pekerjaan rutin</h3>
-          <RoutineWork employee={employee} routine={routine} />
-          <h3 className="employee-task-heading">Tugas dari kamu</h3>
-          {tasks.length ? (
-            <ul className="employee-tasks">
-              {tasks.slice().reverse().map((task) => (
-                <li key={task.id}>
-                  <div><strong>{task.title}</strong><small>Prioritas {PRIORITY[task.priority] ?? task.priority}</small>{task.result ? <small>{task.result}</small> : null}</div>
-                  <span className={`status status-${task.status}`}>{STATUS[task.status]}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="empty-copy">Belum ada tugas manual untuk {employee.name}.</p>}
+      {tab === 'tasks' ? <div className="tab-panel task-groups" role="tabpanel">
+          <section className="task-group task-group-routine" aria-label="Pekerjaan rutin">
+            <h3 className="task-group-heading">
+              <Repeat aria-hidden="true" />
+              <span>Pekerjaan rutin</span>
+              <span className="task-group-count" aria-label={`${routineCount} pekerjaan rutin`}>{routineCount}</span>
+            </h3>
+            <RoutineWork employee={employee} routine={routine} />
+          </section>
+          <section className="task-group task-group-user" aria-label="Tugas dari kamu">
+            <h3 className="task-group-heading">
+              <UserRound aria-hidden="true" />
+              <span>Tugas dari kamu</span>
+              <span className="task-group-count" aria-label={`${tasks.length} tugas dari kamu`}>{tasks.length}</span>
+            </h3>
+            {tasks.length ? (
+              <ul className="employee-tasks">
+                {tasks.slice().reverse().map((task) => (
+                  <li key={task.id}>
+                    <div><strong>{task.title}</strong><small>Prioritas {PRIORITY[task.priority] ?? task.priority}</small>{task.result ? <small>{task.result}</small> : null}</div>
+                    <span className={`status status-${task.status}`}>{STATUS[task.status]}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="empty-copy">Belum ada tugas manual untuk {employee.name}.</p>}
+          </section>
       </div> : null}
       </div>
     </div>

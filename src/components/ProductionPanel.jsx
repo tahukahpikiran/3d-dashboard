@@ -94,9 +94,9 @@ function VideoRow({ batch, video, backendConfig, employees, onBatchChange, showT
       onBatchChange(data.batch);
       showToast(decision === 'approve'
         ? `${video.code} disetujui.`
-        : `Revisi ${video.code} terkirim ke Kuro.`);
+        : `Revisi ${video.code} terkirim ke Kuro.`, 'success');
     } catch {
-      showToast('Keputusan belum terkirim. Worker mungkin belum diperbarui, coba lagi setelah login.');
+      showToast('Keputusan belum terkirim. Worker mungkin belum diperbarui, coba lagi setelah login.', 'error');
     } finally {
       setBusy(false);
     }

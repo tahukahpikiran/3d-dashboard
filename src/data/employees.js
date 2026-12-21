@@ -136,11 +136,13 @@ export const schedule = [
   { label: 'Facebook Part 2', time: '20.30', route: 'Buffer Reels' },
 ];
 
+// Status di sini hanya cadangan; status tampil diturunkan dari data
+// langsung backend dan sinkronisasi (lihat src/integrationStatus.js).
 export const integrations = [
-  { id: 'muse', name: 'Resource Muse', status: 'Mode antrean lokal', note: 'Tugas dicatat di dashboard untuk dieksekusi Kuro/orchestrator.' },
+  { id: 'muse', name: 'Resource Muse', status: 'Login untuk status langsung', note: 'Perintah dashboard masuk antrean backend dan dikerjakan Kuro; penjaga memeriksa perubahan tiap menit.' },
   { id: 'external-ai', name: 'API model AI lain', status: 'Belum terhubung', note: 'Tambahkan lewat backend; API key tidak boleh berada di frontend.' },
-  { id: 'buffer', name: 'Buffer API', status: 'Menunggu API key', note: 'Satu personal API key untuk antrean, posting terkirim, error, dan metrik tiga channel.' },
-  { id: 'youtube', name: 'YouTube API', status: 'Menunggu kredensial', note: 'Data API untuk video publik dan statistik channel, termasuk upload manual Studio.' },
-  { id: 'tiktok', name: 'TikTok API', status: 'Menunggu OAuth', note: 'Display API untuk profil, follower, dan metrik video publik setelah aplikasi disetujui.' },
-  { id: 'facebook', name: 'Facebook API', status: 'Menunggu otorisasi Page', note: 'Graph API baca saja untuk Page, Reels, follower, dan insights; antrean tetap Buffer.' },
+  { id: 'buffer', name: 'Buffer API', status: 'Belum terbaca', note: 'Antrean TikTok dan Facebook, posting terkirim, error, dan metrik posting; sinkronisasi 4 jam sekali.' },
+  { id: 'youtube', name: 'YouTube API', status: 'Login untuk status langsung', note: 'Data API untuk statistik channel dan OAuth baca saja untuk antrean terjadwal Studio.' },
+  { id: 'tiktok', name: 'TikTok API', status: 'Login untuk status langsung', note: 'Display API untuk profil, follower, dan metrik video; token di backend, antrean tetap Buffer.' },
+  { id: 'facebook', name: 'Facebook API', status: 'Login untuk status langsung', note: 'Graph API baca saja untuk Page, Reels, follower, dan insights; antrean tetap Buffer.' },
 ];

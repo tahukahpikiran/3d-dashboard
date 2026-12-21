@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Info, TriangleAlert, X, XCircle } from 'lucide-react';
 import Header from './components/Header.jsx';
 import OfficePanel from './components/OfficePanel.jsx';
 import EmployeePanel from './components/EmployeePanel.jsx';
@@ -35,11 +36,50 @@ function routineBehaviorStatuses(routine) {
   return statuses;
 }
 
+const TOAST_ICON = { success: CheckCircle2, error: XCircle, warn: TriangleAlert, info: Info };
+
+/**
+ * Notifikasi status. Memakai popover manual agar berada di top layer
+ * yang sama dengan dialog modal; toast biasa tertutup panel employee
+ * dan modal karena dialog selalu di atas z-index berapa pun.
+ */
+function Toast({ toast, onDismiss }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    try {
+      if (toast && !element.matches(':popover-open')) element.showPopover();
+      if (!toast && element.matches(':popover-open')) element.hidePopover();
+    } catch { /* browser lama: toast tetap tampil lewat CSS */ }
+  }, [toast]);
+  const Icon = TOAST_ICON[toast?.tone] || Info;
+  return (
+    <div
+      ref={ref}
+      popover="manual"
+      className={`toast toast-${toast?.tone || 'info'} ${toast ? 'show' : ''}`}
+      role={toast?.tone === 'error' ? 'alert' : 'status'}
+      aria-live={toast?.tone === 'error' ? 'assertive' : 'polite'}
+    >
+      {toast ? (
+        <>
+          <Icon className="toast-icon" aria-hidden="true" />
+          <span className="toast-message">{toast.message}</span>
+          <button type="button" className="toast-close" onClick={onDismiss} aria-label="Tutup notifikasi">
+            <X aria-hidden="true" />
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export default function App() {
   const [state, setState] = useState(loadState);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(employees[0].id);
   const [activeModal, setActiveModal] = useState(null);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState(null);
   const [channelData, setChannelData] = useState(null);
   const [channelDataLoading, setChannelDataLoading] = useState(true);
   const [remoteTasks, setRemoteTasks] = useState([]);
@@ -84,7 +124,7 @@ export default function App() {
       if (force) {
         showToast(error.status === 429
           ? `Data segar baru saja dimuat. Coba lagi dalam ${error.retryAfterSeconds || 120} detik.`
-          : 'Data langsung belum bisa dimuat. Menampilkan data sinkronisasi terakhir.');
+          : 'Data langsung belum bisa dimuat. Menampilkan data sinkronisasi terakhir.', 'warn');
       }
     } finally {
       setLiveLoading(false);
@@ -165,10 +205,14 @@ export default function App() {
   }, [remoteTasks, state.tasks]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const showToast = useCallback((message) => {
-    setToast(message);
+  const showToast = useCallback((message, tone = 'info') => {
+    setToast({ message, tone, key: Date.now() });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(''), 3200);
+    toastTimer.current = setTimeout(() => setToast(null), tone === 'error' ? 7000 : 5000);
+  }, []);
+  const dismissToast = useCallback(() => {
+    clearTimeout(toastTimer.current);
+    setToast(null);
   }, []);
 
   const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId) ?? employees[0];
@@ -223,16 +267,16 @@ export default function App() {
         setRemoteTasks((current) => current.map((item) => (item.id === task.id ? data.task : item)));
         showToast(decision === 'approve'
           ? 'Tugas disetujui. Kuro akan mengerjakannya.'
-          : 'Tugas ditolak dari dashboard.');
+          : 'Tugas ditolak dari dashboard.', 'success');
       } catch {
-        showToast('Keputusan belum terkirim. Worker mungkin belum diperbarui, coba lagi setelah login.');
+        showToast('Keputusan belum terkirim. Worker mungkin belum diperbarui, coba lagi setelah login.', 'error');
       }
       return;
     }
     updateTask(task.id, decision === 'approve'
       ? { status: 'menunggu', result: 'Disetujui dari dashboard.' }
       : { status: 'gagal', result: 'Ditolak dari dashboard.' });
-    showToast(decision === 'approve' ? 'Tugas disetujui.' : 'Tugas ditolak dari dashboard.');
+    showToast(decision === 'approve' ? 'Tugas disetujui.' : 'Tugas ditolak dari dashboard.', 'success');
   }
 
   function openEmployee(employeeId) {
@@ -242,7 +286,7 @@ export default function App() {
 
   async function createTask({ title, instruction, priority }) {
     if (!backendReady(backendConfig)) {
-      showToast('Login dulu di menu Data untuk memberi tugas.');
+      showToast('Login dulu di menu Data untuk memberi tugas.', 'warn');
       return false;
     }
     const task = {
@@ -258,12 +302,17 @@ export default function App() {
     };
     setState((current) => ({ ...current, tasks: [...current.tasks, task] }));
     try {
-      await postBackendTask(backendConfig, task);
-      showToast(`Tugas terkirim ke Kuro untuk ${selectedEmployee.name}.`);
+      const data = await postBackendTask(backendConfig, task);
+      if (data?.task?.status === 'persetujuan' || data?.task?.sensitive) {
+        updateTask(task.id, { status: 'persetujuan' });
+        showToast(`Tugas terkirim ke ${selectedEmployee.name}, menunggu persetujuanmu di Papan tugas.`, 'warn');
+      } else {
+        showToast(`Tugas terkirim ke ${selectedEmployee.name}. Kuro akan mengerjakannya.`, 'success');
+      }
       return true;
-    } catch {
+    } catch (error) {
       updateTask(task.id, { status: 'gagal', result: 'Backend tidak terjangkau. Coba lagi setelah login.' });
-      showToast('Backend tidak terjangkau. Tugas ditandai gagal, coba lagi setelah login.');
+      showToast(`Tugas gagal terkirim ke ${selectedEmployee.name}. ${error.message || 'Backend tidak terjangkau.'}`, 'error');
       return false;
     }
   }
@@ -366,7 +415,7 @@ export default function App() {
               ...current,
               metrics: [...current.metrics, { ...metric, id: createId('metric'), createdAt: new Date().toISOString() }],
             }));
-            showToast('Metrik tersimpan.');
+            showToast('Metrik tersimpan.', 'success');
           }}
           onDeleteMetric={(metricId) => {
             if (confirm('Hapus catatan metrik ini?')) {
@@ -379,7 +428,7 @@ export default function App() {
       <Modal
         open={activeModal === 'data'}
         title="Data"
-        description={channelData?.generatedAt ? 'Data channel dibaca dari hasil sinkronisasi API.' : 'Tugas tersimpan lokal. Data channel menunggu kredensial API.'}
+        description={channelData?.generatedAt ? 'Data channel dibaca dari hasil sinkronisasi API.' : 'Login untuk data channel langsung dari backend.'}
         onClose={closeModal}
         wide
       >
@@ -389,11 +438,12 @@ export default function App() {
           backendConfig={backendConfig}
           youtubeQueue={youtubeQueue}
           setYoutubeQueue={setYoutubeQueue}
+          showToast={showToast}
           onSaveBackend={(config) => { saveBackendConfig(config); setBackendConfig(config); }}
         />
       </Modal>
 
-      <div className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">{toast}</div>
+      <Toast toast={toast} onDismiss={dismissToast} />
     </div>
   );
 }

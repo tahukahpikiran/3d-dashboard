@@ -51,6 +51,9 @@
   --focus-ring: rgb(94 234 212 / 0.42);
   --backdrop: rgb(6 8 12 / 0.72);
   --backdrop-soft: rgb(6 8 12 / 0.18);
+  --warn: var(--warn);
+  --sky-soft: rgb(125 211 252 / 0.06);
+  --mint-soft: rgb(94 234 212 / 0.06);
 }
 
 * { box-sizing: border-box; }
@@ -444,6 +447,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--rust); outline: 
   font-weight: 700;
   white-space: nowrap;
 }
+.integration > .integration-status.ok { border-color: var(--accent); color: var(--accent); background: var(--approve-bg); }
+.integration > .integration-status.warn { border-color: var(--warn); color: var(--warn); background: var(--status-waiting); }
+.integration > .integration-status.error { border-color: var(--reject-line); color: var(--reject-ink); background: var(--reject-bg); }
+.integration > .integration-status.info { border-color: var(--accent-secondary); color: var(--accent-secondary); background: var(--status-working); }
 
 .metric-form { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
 .metric-form label:first-child, .metric-form button { grid-column: 1 / -1; }
@@ -494,22 +501,52 @@ input:focus, select:focus, textarea:focus { border-color: var(--rust); outline: 
 .stats dt { color: var(--ink-soft); font-size: 0.82rem; font-weight: 700; }
 .stats dd { margin: 0.18rem 0 0; font-family: var(--font-display); font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* Notifikasi status: popover manual supaya di top layer di atas
+   dialog modal/panel employee, bukan tertutup di belakangnya. */
 .toast {
   position: fixed;
-  right: 1rem;
-  bottom: 6.2rem;
-  z-index: 80;
+  inset: auto 1rem calc(6.2rem + env(safe-area-inset-bottom, 0px)) auto;
+  z-index: 200;
+  display: none;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: max-content;
   max-width: min(26rem, calc(100vw - 2rem));
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--ochre);
+  margin: 0;
+  padding: 0.85rem 0.7rem 0.85rem 1rem;
+  border: 1px solid var(--accent-secondary);
   background: var(--studio);
   color: var(--heading);
   opacity: 0;
-  pointer-events: none;
   transform: translateY(0.75rem);
   transition: opacity 180ms ease, transform 180ms ease;
 }
-.toast.show { opacity: 1; transform: translateY(0); }
+.toast.show { display: flex; opacity: 1; transform: translateY(0); }
+.toast-success { border-color: var(--accent); }
+.toast-success .toast-icon { color: var(--accent); }
+.toast-warn { border-color: var(--warn); }
+.toast-warn .toast-icon { color: var(--warn); }
+.toast-error { border-color: var(--reject-line); }
+.toast-error .toast-icon { color: var(--reject-line); }
+.toast-info .toast-icon { color: var(--accent-secondary); }
+.toast-icon { width: 1.35rem; height: 1.35rem; flex: 0 0 auto; margin-top: 0.05rem; }
+.toast-message { min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  margin: -0.25rem -0.15rem -0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+}
+.toast-close svg { width: 1.1rem; height: 1.1rem; }
+.toast-close:hover { color: var(--heading); }
+@media (max-width: 760px) {
+  .toast { inset-inline: 0.75rem; width: auto; max-width: none; }
+}
 
 @keyframes slide-down {
   from { opacity: 0; transform: translateY(-0.7rem); }
@@ -814,6 +851,54 @@ a.button { text-decoration: none; }
 .confirmation-queue h3 { margin: 0; font-size: 1.08rem; }
 .employee-task-heading { margin: 1rem 0 0.35rem; font-size: 0.98rem; }
 .employee-task-heading:first-child { margin-top: 0; }
+/* Kelompok tugas employee dan riwayat: aksen kiri + latar tipis
+   membedakan rutin (Soft Sky) dari tugas user (Mint Breeze),
+   video (Mint) dari log cek (Soft Sky), tanpa kartu membulat. */
+.task-groups { display: grid; gap: 1rem; }
+.task-group, .history-group {
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent-secondary);
+  padding: 0.75rem 0.85rem;
+}
+.task-group-routine, .history-group-checks {
+  border-top-color: var(--accent-secondary);
+  background: var(--sky-soft);
+}
+.task-group-user, .history-group-videos {
+  border-top-color: var(--accent);
+  background: var(--mint-soft);
+}
+.task-group-heading, .history-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--heading);
+  font-size: 0.98rem;
+}
+.history-group-heading { font-size: 0.95rem; }
+.task-group-heading svg, .history-group-heading svg { width: 1.2rem; height: 1.2rem; flex: 0 0 auto; }
+.task-group-routine .task-group-heading svg,
+.history-group-checks .history-group-heading svg { color: var(--accent-secondary); }
+.task-group-user .task-group-heading svg,
+.history-group-videos .history-group-heading svg { color: var(--accent); }
+.task-group-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--line-dark);
+  background: var(--paper-strong);
+  color: var(--heading);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.task-group .employee-tasks li:last-child { border-bottom: 0; padding-bottom: 0.1rem; }
+.history-group { margin-top: 1rem; }
+.history-group .history-videos li:last-child,
+.history-group .history-checks li:last-child { border-bottom: 0; padding-bottom: 0.1rem; }
 .routine-tasks li > div { min-width: 0; }
 .employee-chip { position: relative; }
 .dock-routine-badge {
