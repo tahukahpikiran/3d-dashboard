@@ -171,11 +171,47 @@ export async function cancelFlowCloudGenerate(config, episodeId, sceneId) {
   return productionFetch(config, path, { method: 'POST', body: JSON.stringify({}) });
 }
 
-/** Perintah batch adegan prioritas 1-5 yang masih menunggu generate. */
-export async function requestFlowCloudPriorityBatch(config, episodeId) {
+/**
+ * Perintah cloud dianggap aktif dari status adegan ATAU status
+ * cloudRequest-nya, supaya upload manual tidak diam-diam membatalkan
+ * perintah yang masih diminta/dikerjakan walau salah satu field belum
+ * sinkron. Dipakai UI untuk konfirmasi eksplisit sebelum upload.
+ */
+export function hasActiveFlowCloudRequest(scene) {
+  return ['diminta_cloud', 'dikerjakan_cloud'].includes(scene?.status)
+    || ['diminta', 'dikerjakan'].includes(scene?.cloudRequest?.status);
+}
+
+/**
+ * Adegan yang diambil batch berikutnya: hanya yang masih
+ * menunggu_generate dan belum punya klip, berurutan dari order
+ * terkecil (tidak melompati adegan order kecil), sebanyak yang muat
+ * dalam sisa batas kredit hari ini.
+ */
+export function flowNextBatchScenes(scenes, remainingCredit = FLOW_CLOUD_DAILY_CREDIT_CAP) {
+  const maxScenes = Math.floor(
+    Math.max(0, Number(remainingCredit) || 0) / FLOW_CLOUD_CREDIT_PER_SCENE,
+  );
+  if (!maxScenes) return [];
+  return [...(scenes || [])]
+    .filter((scene) => scene?.status === 'menunggu_generate' && !scene.clip)
+    .sort((a, b) => ((a.order ?? 999) - (b.order ?? 999))
+      || String(a.id || '').localeCompare(String(b.id || '')))
+    .slice(0, maxScenes);
+}
+
+/**
+ * Perintah batch adegan berikutnya berurutan yang masih menunggu
+ * generate tanpa klip, dalam sisa batas kredit. Endpoint sama dengan
+ * batch lama; semantik pemilihannya yang berubah di backend.
+ */
+export async function requestFlowCloudNextBatch(config, episodeId) {
   const path = `/flow-scenes/${encodeURIComponent(episodeId)}/generate-cloud-priority`;
   return productionFetch(config, path, { method: 'POST', body: JSON.stringify({}) });
 }
+
+/** Alias nama lama agar pemanggil lama tidak putus; endpoint sama. */
+export const requestFlowCloudPriorityBatch = requestFlowCloudNextBatch;
 
 /**
  * Satu label status turunan per adegan dari status + cloudRequest,

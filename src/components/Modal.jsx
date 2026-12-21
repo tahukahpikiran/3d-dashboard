@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { Suspense, useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
 export default function Modal({ open, title, description, onClose, children, wide = false, side = null, className = '' }) {
@@ -41,7 +41,11 @@ export default function Modal({ open, title, description, onClose, children, wid
             <X aria-hidden="true" />
           </button>
         </header>
-        <div className="modal-body">{children}</div>
+        <div className="modal-body">
+          {/* Panel modal di-lazy (React.lazy di App.jsx); fallback hanya
+              tampil sesaat saat chunk panel pertama kali diunduh. */}
+          <Suspense fallback={<p className="empty-copy">Memuat panel…</p>}>{children}</Suspense>
+        </div>
       </div>
     </dialog>
   );

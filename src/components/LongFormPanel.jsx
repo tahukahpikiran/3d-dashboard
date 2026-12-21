@@ -7,9 +7,10 @@ import { backendReady } from '../adapters/taskBridge.js';
 import {
   FLOW_CLOUD_CREDIT_PER_SCENE, FLOW_CLOUD_DAILY_CREDIT_CAP, GOOGLE_FLOW_URL,
   LONGFORM_GATE_KEYS, cancelFlowCloudGenerate, decideFlowScene, decideLongformGate,
-  fetchFlowScenes, flowCreditOrderedToday, flowSceneDisplayStatus, latestCurrentWork,
+  fetchFlowScenes, flowCreditOrderedToday, flowNextBatchScenes, flowSceneDisplayStatus,
+  hasActiveFlowCloudRequest, latestCurrentWork,
   requestFlowCloudGenerate,
-  requestFlowCloudPriorityBatch, saveFlowShareLink, uploadFlowClip,
+  requestFlowCloudNextBatch, saveFlowShareLink, uploadFlowClip,
 } from '../adapters/production.js';
 import { CurrentWorkLine } from './ActivityLogPanel.jsx';
 import { extractFlowZip } from '../adapters/flowZip.js';
@@ -162,6 +163,11 @@ function FlowSceneCard({
       showToast('Klip melewati 24 MB. Unduh versi 720p dari Flow lalu upload lagi.', 'warn');
       return;
     }
+    if (hasActiveFlowCloudRequest(scene) && !confirm(
+      `Adegan ${scene.order}. "${scene.title}" masih punya perintah generate cloud aktif.\n\n`
+      + 'Upload manual klip ini akan membatalkan perintah cloud adegan itu. '
+      + 'Lanjutkan upload dan batalkan perintah cloud-nya?',
+    )) return;
     setBusy('upload');
     try {
       const data = await uploadFlowClip(backendConfig, episode.id, scene.id, file);
@@ -257,7 +263,6 @@ function FlowSceneCard({
           <strong>{scene.order}. {scene.title}</strong>
           <small>
             {scene.durationSeconds} detik
-            {scene.priority ? ` · Prioritas ${scene.priority}` : ''}
             {scene.uploadedAt ? ` · Terupload ${formatUpdated(scene.uploadedAt)} WIB` : ''}
           </small>
         </div>
@@ -488,11 +493,12 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
         showToast('Tidak ada MP4 valid di ZIP itu. Pastikan ZIP hasil Download project/collection Flow.', 'warn');
         return;
       }
-      // Pasangan awal: klip urut nama file ke adegan menunggu urut
-      // prioritas hari pertama lalu urutan adegan. User memeriksa dan
-      // bisa mengubah pasangan sebelum apa pun diupload.
+      // Pasangan awal: klip urut nama file ke adegan menunggu berurutan
+      // dari order terkecil. User memeriksa dan bisa mengubah pasangan
+      // sebelum apa pun diupload.
       const targets = [...waitingScenes].sort(
-        (a, b) => ((a.priority || 999) - (b.priority || 999)) || (a.order - b.order),
+        (a, b) => ((a.order ?? 999) - (b.order ?? 999))
+          || String(a.id || '').localeCompare(String(b.id || '')),
       );
       const initial = {};
       clips.forEach((clip, index) => { initial[clip.name] = targets[index]?.id || ''; });
@@ -519,6 +525,18 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       showToast('Ada dua klip dipasangkan ke adegan yang sama. Perbaiki pasangannya dulu.', 'warn');
       return;
     }
+    const sceneById = new Map((scenes || []).map((scene) => [scene.id, scene]));
+    const cloudAffected = chosen
+      .map((clip) => ({ clip, scene: sceneById.get(pairing[clip.name]) }))
+      .filter(({ scene }) => scene && hasActiveFlowCloudRequest(scene));
+    if (cloudAffected.length && !confirm(
+      'Adegan tujuan berikut masih punya perintah generate cloud aktif:\n'
+      + cloudAffected
+        .map(({ clip, scene }) => `- ${scene.order}. "${scene.title}" (klip ${clip.name})`)
+        .join('\n')
+      + '\n\nUpload ZIP ini akan membatalkan perintah cloud adegan-adegan itu. '
+      + 'Lanjutkan upload dan batalkan perintah cloud-nya?',
+    )) return;
     setZipBusy(true);
     let done = 0;
     try {
@@ -538,37 +556,40 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
     }
   }
 
-  const priorityWaiting = (scenes || []).filter(
-    (scene) => scene.priority >= 1 && scene.priority <= 5
-      && ['menunggu_generate', 'generate_ulang'].includes(scene.status) && !scene.clip,
+  const creditToday = flowCreditOrderedToday(scenes || []);
+  const remainingCredit = Math.max(0, FLOW_CLOUD_DAILY_CREDIT_CAP - creditToday);
+  const waitingWithoutClip = (scenes || []).filter(
+    (scene) => scene.status === 'menunggu_generate' && !scene.clip,
   );
-  const priorityActive = (scenes || []).filter(
-    (scene) => scene.priority >= 1 && scene.priority <= 5
-      && ['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status),
-  );
-  const priorityCreditEstimate = Math.min(
-    priorityWaiting.length * FLOW_CLOUD_CREDIT_PER_SCENE,
-    FLOW_CLOUD_DAILY_CREDIT_CAP,
-  );
+  const nextBatchScenes = flowNextBatchScenes(scenes || [], remainingCredit);
+  const nextBatchCreditEstimate = nextBatchScenes.length * FLOW_CLOUD_CREDIT_PER_SCENE;
+  const nextBatchList = nextBatchScenes
+    .map((scene) => `${scene.order}. ${scene.title}`)
+    .join(' · ');
 
-  async function requestPriorityBatch() {
-    if (cloudBusy || zipBusy || busySceneIds.size || !priorityWaiting.length) return;
+  async function requestNextBatch() {
+    if (cloudBusy || zipBusy || busySceneIds.size || !nextBatchScenes.length) return;
     if (!confirm(
-      `Perintahkan Kuro generate ${priorityWaiting.length} adegan prioritas yang masih menunggu `
+      `Perintahkan Kuro generate ${nextBatchScenes.length} adegan berikutnya berurutan `
       + 'di Google Flow dari browser cloud?\n\n'
-      + `Estimasi total: ${priorityCreditEstimate} kredit gratis `
-      + `(Veo 3.1 Lite 8 detik = ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit per adegan, `
-      + `maksimal ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit perintah per hari). `
-      + 'Adegan yang sudah diminta, terupload, atau disetujui tidak diperintah ulang. '
+      + `Adegan yang diambil (order terkecil dulu, tanpa melompati):\n`
+      + nextBatchScenes.map((scene) => `- ${scene.order}. ${scene.title}`).join('\n')
+      + `\n\nEstimasi total: ${nextBatchCreditEstimate} kredit gratis `
+      + `(Veo 3.1 Lite 8 detik = ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit per adegan; `
+      + `sisa batas hari ini ${remainingCredit} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit). `
+      + 'Hanya adegan yang masih menunggu generate dan belum punya klip yang diambil; '
+      + 'adegan yang sudah diminta, terupload, atau disetujui tidak diperintah ulang. '
       + 'Tidak ada file yang diunduh ke perangkatmu.',
     )) return;
     setCloudBusy(true);
     try {
-      const data = await requestFlowCloudPriorityBatch(backendConfig, episode.id);
-      const updated = new Map((data.scenes || []).map((scene) => [scene.id, scene]));
+      const data = await requestFlowCloudNextBatch(backendConfig, episode.id);
+      const updatedScenes = data.scenes || [];
+      const updated = new Map(updatedScenes.map((scene) => [scene.id, scene]));
       setScenes((current) => (current || []).map((scene) => updated.get(scene.id) || scene));
       showToast(
-        `Perintah batch terkirim: ${data.scenes.length} adegan, estimasi ${data.creditEstimate} kredit. `
+        `Perintah batch terkirim: ${updatedScenes.length} adegan berikutnya berurutan, `
+        + `estimasi ${data.creditEstimate ?? nextBatchCreditEstimate} kredit. `
         + 'Kuro mengerjakannya dari browser cloud.',
         'success',
       );
@@ -583,17 +604,18 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
 
   const uploaded = (scenes || []).filter((scene) => scene.clip).length;
   const approved = (scenes || []).filter((scene) => scene.status === 'disetujui').length;
-  const creditToday = flowCreditOrderedToday(scenes || []);
   const awaitingDecision = (scenes || []).filter((scene) => scene.status === 'terupload').length;
   const nextStep = hasActiveScene
     ? 'Tunggu Kuro selesai generate; status adegan terupdate otomatis di sini.'
     : awaitingDecision
       ? `Preview ${awaitingDecision} klip yang terupload, lalu Setujui atau Minta generate ulang di Detail adegannya.`
-      : priorityWaiting.length
-        ? 'Perintahkan generate adegan prioritas yang masih menunggu, per adegan atau batch.'
-        : approved === (scenes || []).length && scenes?.length
-          ? 'Semua adegan disetujui. Kuro lanjut perakitan episode.'
-          : 'Perintahkan generate adegan berikutnya yang masih menunggu.';
+      : nextBatchScenes.length
+        ? 'Perintahkan generate adegan berikutnya berurutan yang masih menunggu, per adegan atau batch.'
+        : waitingWithoutClip.length
+          ? 'Sisa batas kredit hari ini belum cukup untuk batch berikutnya; tunggu batas hari berikutnya atau generate per adegan setelah kredit tersedia.'
+          : approved === (scenes || []).length && scenes?.length
+            ? 'Semua adegan disetujui. Kuro lanjut perakitan episode.'
+            : 'Perintahkan generate adegan berikutnya yang masih menunggu.';
   const chapterTitle = (chapterId) => (episode.chapters || [])
     .find((chapter) => chapter.id === chapterId)?.title || chapterId;
   const grouped = useMemo(() => {
@@ -653,25 +675,28 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       {state === 'ready' && scenes.length && !readOnly ? (
         <div className="flow-batch-row">
           <p className="longform-note">
-            Batch prioritas 1-5 yang masih menunggu.
-            {priorityActive.length
-              ? ` ${priorityActive.length} adegan prioritas sudah diminta/sedang dikerjakan dan tidak diperintah ulang.`
-              : ''}
-            {priorityWaiting.length
-              ? ` Tersisa ${priorityWaiting.length} adegan, estimasi ${priorityCreditEstimate} kredit.`
-              : ' Tidak ada adegan prioritas yang menunggu generate.'}
+            Batch adegan berikutnya berurutan: yang masih menunggu generate tanpa klip,
+            mulai order terkecil tanpa melompati.
+            {nextBatchScenes.length
+              ? ` Batch ini mengambil ${nextBatchList} — estimasi ${nextBatchCreditEstimate} kredit `
+                + `dari sisa batas hari ini ${remainingCredit} kredit.`
+              : waitingWithoutClip.length
+                ? ` Masih ada ${waitingWithoutClip.length} adegan menunggu, tapi sisa batas `
+                  + `hari ini ${remainingCredit} kredit belum cukup untuk `
+                  + `${FLOW_CLOUD_CREDIT_PER_SCENE} kredit per adegan.`
+                : ' Tidak ada adegan menunggu generate tanpa klip.'}
           </p>
           <div className="task-actions flow-scene-actions">
             <button
               className="button approve"
               type="button"
-              disabled={cloudBusy || zipBusy || busySceneIds.size > 0 || !priorityWaiting.length}
-              onClick={requestPriorityBatch}
+              disabled={cloudBusy || zipBusy || busySceneIds.size > 0 || !nextBatchScenes.length}
+              onClick={requestNextBatch}
             >
               <Cloud aria-hidden="true" />
               {cloudBusy
                 ? 'Mengirim perintah…'
-                : `Generate ${priorityWaiting.length} prioritas hari ini via Kuro · ${priorityCreditEstimate} kredit`}
+                : `Generate ${nextBatchScenes.length} adegan berikutnya via Kuro · ${nextBatchCreditEstimate} kredit`}
             </button>
           </div>
         </div>

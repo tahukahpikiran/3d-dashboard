@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Info, TriangleAlert, X, XCircle } from 'lucide-react';
 import Header from './components/Header.jsx';
 import OfficePanel from './components/OfficePanel.jsx';
-import EmployeePanel from './components/EmployeePanel.jsx';
-import TaskBoard from './components/TaskBoard.jsx';
-import { DataPanel, SchedulePanel } from './components/SidePanels.jsx';
-import EvaluationPanel from './components/EvaluationPanel.jsx';
 import Modal from './components/Modal.jsx';
+
+// Panel modal hanya tampil saat modalnya dibuka, jadi kodenya di-lazy:
+// chunk panel baru diunduh saat modal pertama dibuka, bukan saat load awal.
+const EmployeePanel = lazy(() => import('./components/EmployeePanel.jsx'));
+const TaskBoard = lazy(() => import('./components/TaskBoard.jsx'));
+const SchedulePanel = lazy(() => import('./components/SidePanels.jsx').then((module) => ({ default: module.SchedulePanel })));
+const DataPanel = lazy(() => import('./components/SidePanels.jsx').then((module) => ({ default: module.DataPanel })));
+const EvaluationPanel = lazy(() => import('./components/EvaluationPanel.jsx'));
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';

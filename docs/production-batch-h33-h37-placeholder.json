@@ -1,0 +1,212 @@
+{
+  "batch": {
+    "id": "batch-h33-h37",
+    "label": "Batch H33–H37",
+    "airStart": "2026-12-31T12:30:00+07:00",
+    "airEnd": "2027-01-04T20:30:00+07:00",
+    "stage": "naskah",
+    "stages": [
+      {
+        "key": "naskah",
+        "label": "Naskah",
+        "employeeId": "riset-naskah",
+        "status": "menunggu",
+        "note": "Produksi rutin mulai 28 Des 2026 pukul 08.00 WIB.",
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "key": "produksi",
+        "label": "Produksi",
+        "employeeId": "animator",
+        "status": "menunggu",
+        "note": "",
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "key": "qc",
+        "label": "QC",
+        "employeeId": "qc",
+        "status": "menunggu",
+        "note": "",
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "key": "konfirmasi",
+        "label": "Konfirmasi akhir",
+        "employeeId": "user",
+        "status": "menunggu",
+        "note": "Final siap ditinjau paling lambat 29 Des 2026.",
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "key": "penjadwalan",
+        "label": "Penjadwalan",
+        "employeeId": "scheduler",
+        "status": "menunggu",
+        "note": "30 Des 2026 malam setelah antrean Buffer kosong.",
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "key": "tayang",
+        "label": "Tayang",
+        "employeeId": "monitor",
+        "status": "menunggu",
+        "note": "",
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "key": "evaluasi",
+        "label": "Evaluasi",
+        "employeeId": "analis",
+        "status": "menunggu",
+        "note": "",
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      }
+    ],
+    "videos": [
+      {
+        "id": "h33",
+        "code": "H33",
+        "title": "",
+        "part": 1,
+        "topic": "",
+        "airDate": "2026-12-31T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "id": "h33-p2",
+        "code": "H33",
+        "title": "",
+        "part": 2,
+        "topic": "",
+        "airDate": "2026-12-31T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "id": "h34",
+        "code": "H34",
+        "title": "",
+        "part": 1,
+        "topic": "",
+        "airDate": "2027-01-01T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "id": "h34-p2",
+        "code": "H34",
+        "title": "",
+        "part": 2,
+        "topic": "",
+        "airDate": "2027-01-01T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "id": "h35",
+        "code": "H35",
+        "title": "",
+        "part": 1,
+        "topic": "",
+        "airDate": "2027-01-02T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "id": "h35-p2",
+        "code": "H35",
+        "title": "",
+        "part": 2,
+        "topic": "",
+        "airDate": "2027-01-02T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "id": "h36",
+        "code": "H36",
+        "title": "",
+        "part": 1,
+        "topic": "",
+        "airDate": "2027-01-03T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "id": "h36-p2",
+        "code": "H36",
+        "title": "",
+        "part": 2,
+        "topic": "",
+        "airDate": "2027-01-03T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "id": "h37",
+        "code": "H37",
+        "title": "",
+        "part": 1,
+        "topic": "",
+        "airDate": "2027-01-04T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      },
+      {
+        "id": "h37-p2",
+        "code": "H37",
+        "title": "",
+        "part": 2,
+        "topic": "",
+        "airDate": "2027-01-04T12:30:00+07:00",
+        "status": "menunggu",
+        "previewKey": "",
+        "previewSize": 0,
+        "revisionNote": "",
+        "approvedAt": null,
+        "updatedAt": "2026-12-21T22:23:00+07:00"
+      }
+    ],
+    "notify": false,
+    "createdAt": "2026-12-21T01:30:00+07:00",
+    "updatedAt": "2026-12-21T01:30:00+07:00"
+  }
+}

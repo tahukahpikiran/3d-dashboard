@@ -1526,6 +1526,25 @@ export default {
       await audit(env, { event: 'batch_sync', count: batches.length });
       return json({ batches });
     }
+    if (url.pathname === '/batches' && req.method === 'POST') {
+      // Tambah satu batch (mis. placeholder periode berikutnya) tanpa
+      // mengganti seluruh daftar, supaya riwayat dan keputusan live tidak
+      // mundur oleh sinkronisasi seed lama. Idempoten per id.
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => null);
+      const now = new Date().toISOString();
+      const batch = cleanBatch(body?.batch || body, now);
+      if (!batch) return json({ error: 'invalid batch item' }, 400);
+      const batches = await readBatches(env);
+      const existing = batches.find((item) => item.id === batch.id);
+      if (existing) return json({ batch: existing, created: false });
+      if (batches.length >= 24) return json({ error: 'batch_limit' }, 409);
+      batches.push(batch);
+      batches.sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
+      await writeBatches(env, batches);
+      await audit(env, { event: 'batch_add', batchId: batch.id, count: batches.length });
+      return json({ batch, created: true }, 201);
+    }
     const videoDecision = url.pathname.match(/^\/batches\/(.+)\/videos\/(.+)\/(approve|revise)$/);
     if (videoDecision && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
@@ -1957,16 +1976,20 @@ export default {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
       const episodeId = decodeURIComponent(flowCloudBatch[1]);
       const scenes = await readFlowScenes(env);
+      // Batch mengambil adegan menunggu berurutan order terkecil yang
+      // belum ada klipnya, dalam batas kredit hari ini. Angka priority
+      // lama tidak lagi menentukan urutan, supaya adegan awal tidak
+      // dilompati adegan belakangan.
       const eligible = scenes
         .filter((scene) => scene.episodeId === episodeId
-          && scene.priority >= 1 && scene.priority <= 5
-          && ['menunggu_generate', 'generate_ulang'].includes(scene.status)
-          && !scene.clip)
-        .sort((a, b) => a.priority - b.priority);
+          && scene.status === 'menunggu_generate'
+          && !scene.clip
+          && !['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status))
+        .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
       if (!eligible.length) {
         return json({
           error: 'no_eligible_scenes',
-          message: 'Tidak ada adegan prioritas 1-5 yang menunggu generate. Yang sudah diminta, terupload, atau disetujui tidak diperintah ulang.',
+          message: 'Tidak ada adegan menunggu generate tanpa klip. Yang sudah diminta, terupload, atau disetujui tidak diperintah ulang.',
         }, 409);
       }
       const used = flowCloudCreditsUsedToday(scenes);
@@ -1986,7 +2009,7 @@ export default {
         scene.status = 'diminta_cloud';
         scene.decisions = [...(scene.decisions || []), {
           decision: 'cloud_request',
-          note: `Batch prioritas via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
+          note: `Batch adegan berikutnya berurutan via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
           at: now,
           creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
         }].slice(-100);
@@ -2000,7 +2023,7 @@ export default {
       });
       await appendActivity(env, {
         employeeId: 'user', scope: 'longform', refId: episodeId,
-        title: `Perintah generate cloud: ${chosen.length} adegan prioritas`.slice(0, 120),
+        title: `Perintah generate cloud: ${chosen.length} adegan berikutnya`.slice(0, 120),
         detail: `Kuro diminta generate ${chosen.map((scene) => scene.title).join('; ')} di Google Flow dari browser cloud. Estimasi total ${creditEstimate} kredit gratis.`,
         status: 'dikerjakan',
       });
