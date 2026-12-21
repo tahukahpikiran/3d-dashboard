@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { PRIORITY, STATUS } from '../constants.js';
-import { ArrowRight, Check, ClipboardList, ListTodo, LoaderCircle, PackageCheck, Repeat, Send, UserCheck, UserRound, Workflow } from 'lucide-react';
+import { Activity, ArrowRight, Check, ClipboardList, ListTodo, LoaderCircle, PackageCheck, Repeat, Send, UserCheck, UserRound, Workflow } from 'lucide-react';
 import { STATUS_LABEL, formatUpdated } from './ProductionPanel.jsx';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
+import { ActivityEntryList, CurrentWorkLine } from './ActivityLogPanel.jsx';
 
 const ROUTINE_ORDER = { bermasalah: 0, revisi: 0, dikerjakan: 1, menunggu_konfirmasi: 2, menunggu: 3, terjadwal: 4, tayang: 5, selesai: 6 };
 
@@ -137,7 +138,7 @@ function RoleGuide({ employee }) {
   );
 }
 
-export default function EmployeePanel({ employee, status, tasks, routine, backendConfig, onCreateTask }) {
+export default function EmployeePanel({ employee, status, tasks, routine, backendConfig, employees = [], activityEntries = [], activityBackendActive = false, onLoadActivity, onCreateTask }) {
   const [title, setTitle] = useState('');
   const [instruction, setInstruction] = useState('');
   const [priority, setPriority] = useState('normal');
@@ -148,6 +149,16 @@ export default function EmployeePanel({ employee, status, tasks, routine, backen
   const titleRef = useRef(null);
 
   useEffect(() => { setTitle(''); setInstruction(''); setPriority('normal'); setTab('task'); }, [employee.id]);
+  // Log backend pekerja ini hanya diambil selama tab Log terbuka dan
+  // tab browser aktif; refresh 30 detik mengikuti polling rutin.
+  useEffect(() => {
+    if (tab !== 'log' || !onLoadActivity) return undefined;
+    onLoadActivity(employee.id);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') onLoadActivity(employee.id);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [tab, employee.id, onLoadActivity]);
 
   async function submit(event) {
     event.preventDefault();
@@ -165,6 +176,8 @@ export default function EmployeePanel({ employee, status, tasks, routine, backen
     }
   }
 
+  const employeeLog = activityEntries.filter((entry) => entry.employeeId === employee.id);
+  const currentEntry = employeeLog.find((entry) => entry.status === 'dikerjakan') || null;
   const routineCount = routine.loggedIn ? routine.schedules.length + routine.stages.length + (routine.longformStages?.length || 0) : 0;
   const totalCount = tasks.length + routineCount;
 
@@ -177,12 +190,14 @@ export default function EmployeePanel({ employee, status, tasks, routine, backen
           <span className={`status status-${status}`}>{status === 'siap' ? 'Siap menerima tugas' : STATUS[status]}</span>
         </div>
       </div>
+      <CurrentWorkLine entry={currentEntry} employees={employees} />
 
       <div className="tabs">
         <div className="tab-list" role="tablist" aria-label={`Menu ${employee.name}`}>
           <button type="button" role="tab" aria-selected={tab === 'task'} className={`tab-button ${tab === 'task' ? 'active' : ''}`} onClick={() => setTab('task')}><Send aria-hidden="true" />Beri tugas</button>
           <button type="button" role="tab" aria-selected={tab === 'role'} className={`tab-button ${tab === 'role' ? 'active' : ''}`} onClick={() => setTab('role')}><ClipboardList aria-hidden="true" />Tanggung jawab</button>
           <button type="button" role="tab" aria-selected={tab === 'tasks'} className={`tab-button ${tab === 'tasks' ? 'active' : ''}`} onClick={() => setTab('tasks')}><ListTodo aria-hidden="true" />Tugas ({totalCount})</button>
+          <button type="button" role="tab" aria-selected={tab === 'log'} className={`tab-button ${tab === 'log' ? 'active' : ''}`} onClick={() => setTab('log')}><Activity aria-hidden="true" />Log{currentEntry ? <span className="queue-count-badge" aria-label="sedang dikerjakan">1</span> : null}</button>
         </div>
       {tab === 'task' ? <div className="tab-panel" role="tabpanel">
           <div className="templates">
@@ -243,6 +258,27 @@ export default function EmployeePanel({ employee, status, tasks, routine, backen
               </ul>
             ) : <p className="empty-copy">Belum ada tugas manual untuk {employee.name}.</p>}
           </section>
+      </div> : null}
+      {tab === 'log' ? <div className="tab-panel" role="tabpanel">
+          {!routine.loggedIn ? (
+            <p className="panel-note" role="status">Login di menu Data untuk melihat log proses {employee.name}.</p>
+          ) : (
+            <>
+              {!activityBackendActive ? (
+                <p className="panel-note">
+                  Log {employee.name} disusun dari status tugas, tahap produksi, dan jadwal yang sudah ada.
+                  Entri rinci per langkah aktif setelah Worker backend diperbarui.
+                </p>
+              ) : null}
+              <ActivityEntryList
+                entries={employeeLog.slice(0, 200)}
+                employees={employees}
+                backendConfig={backendConfig}
+                emptyTitle={`Belum ada log proses untuk ${employee.name}.`}
+                emptyCopy="Entri muncul saat pekerja ini mulai dan selesai mengerjakan tugas, tahap produksi, atau jadwal cek. Klik entri untuk melihat detailnya."
+              />
+            </>
+          )}
       </div> : null}
       </div>
       <AttachmentPreviewModal

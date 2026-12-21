@@ -622,12 +622,17 @@ function makeLabel(employee) {
     ctx.font = '900 58px "Comfortaa", Arial, sans-serif';
     ctx.fillText(employee.name, 320, 80);
     ctx.fillStyle = employee.accent;
-    ctx.font = '650 36px "Comfortaa", Arial, sans-serif';
+    let size = 36;
+    ctx.font = `650 ${size}px "Comfortaa", Arial, sans-serif`;
+    while (ctx.measureText(activity).width > 540 && size > 24) {
+      size -= 2;
+      ctx.font = `650 ${size}px "Comfortaa", Arial, sans-serif`;
+    }
     ctx.fillText(activity, 320, 126);
     texture.needsUpdate = true;
   }
 
-  redraw(employee.activities.desk);
+  redraw(employee.role);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: texture,
     transparent: true,
@@ -1319,11 +1324,18 @@ export function createOffice(container, employees, onSelect) {
       walkPhase: index * 0.9,
       poseBlend: initialType === 'desk' ? 1 : 0,
       status: 'siap',
+      activityLabel: '',
       facing: initialStop.facing,
     };
-    person.label.redraw(employee.activities[initialType]);
+    redrawLabel(view);
     employeeViews.set(employee.id, view);
   });
+
+  // Label karakter: status singkat log proses yang sedang dikerjakan
+  // menang atas teks animasi; tanpa proses aktif kembali ke peran.
+  function redrawLabel(view) {
+    view.person.label.redraw(view.activityLabel || view.employee.role);
+  }
 
   function chooseNextType(view) {
     let type = view.sequence[view.sequenceIndex % view.sequence.length];
@@ -1346,7 +1358,7 @@ export function createOffice(container, employees, onSelect) {
     view.nextStop = stop;
     view.walking = view.route.length > 0;
     view.destination = stop.destination;
-    view.person.label.redraw(`Ke ${stop.destination}`);
+    redrawLabel(view);
     if (!view.walking) arrive(view);
   }
 
@@ -1364,7 +1376,7 @@ export function createOffice(container, employees, onSelect) {
     if (view.status === 'menunggu' && stop.type === 'pantry') duration *= 1.35;
     view.activityRemaining = Math.max(3.5, duration);
     if (stop.type === 'desk') view.returningToSeat = false;
-    view.person.label.redraw(view.employee.activities[stop.type]);
+    redrawLabel(view);
   }
 
   for (const view of employeeViews.values()) {
@@ -1599,7 +1611,7 @@ export function createOffice(container, employees, onSelect) {
           view.walking = view.route.length > 0;
           view.returningToSeat = true;
           view.destination = stop.destination;
-          view.person.label.redraw('Kembali ke meja');
+          redrawLabel(view);
           if (!view.walking) { arrive(view); view.returningToSeat = false; }
         }
         return;
@@ -1610,6 +1622,14 @@ export function createOffice(container, employees, onSelect) {
         for (const view of employeeViews.values()) {
           if (startWalking.has(view.index)) startNextActivity(view);
         }
+      }
+    },
+    setActivityLabels(labelByEmployee) {
+      for (const [employeeId, view] of employeeViews) {
+        const label = labelByEmployee?.[employeeId] || '';
+        if (label === view.activityLabel) continue;
+        view.activityLabel = label;
+        redrawLabel(view);
       }
     },
     setStatuses(statusByEmployee) {

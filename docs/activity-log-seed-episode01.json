@@ -1,0 +1,18 @@
+[
+  {
+    "employeeId": "long-form",
+    "scope": "longform",
+    "refId": "longform-episode-01",
+    "title": "Episode 1 · Struktur narasi selesai",
+    "detail": "Naskah terstruktur hook dan tes adegan selesai, terlampir di tahap Struktur narasi.",
+    "status": "selesai"
+  },
+  {
+    "employeeId": "animator",
+    "scope": "longform",
+    "refId": "longform-episode-01",
+    "title": "Episode 1 · Tes adegan hook dikerjakan",
+    "detail": "Perintah user dari dashboard: Produksi Episode 1 sampai selesai. Tes adegan hook 0:00-0:30 gaya stickman v12 sedang dikerjakan; rentetan berhenti di gerbang Persetujuan gaya.",
+    "status": "dikerjakan"
+  }
+]

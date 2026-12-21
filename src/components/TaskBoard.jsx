@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, Clapperboard, Layers, ListTodo, Trash2 } from 'lucide-react';
+import { Activity, BadgeCheck, Clapperboard, Layers, ListTodo, Trash2 } from 'lucide-react';
 import { PRIORITY, STATUS } from '../constants.js';
 import { pendingConfirmationCount, pendingLongformGateCount } from '../adapters/production.js';
+import ActivityLogPanel from './ActivityLogPanel.jsx';
 import { BatchSummary, ConfirmationQueue } from './ProductionPanel.jsx';
 import { windowBatches } from '../batchSelection.js';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
@@ -9,7 +10,7 @@ import LongFormPanel from './LongFormPanel.jsx';
 
 const ORDER = ['persetujuan', 'dikerjakan', 'menunggu', 'gagal', 'selesai'];
 
-export default function TaskBoard({ tasks, employees, batches, batchesLoading, batchesMessage, longformEpisodes, longformMessage, backendConfig, loggedIn, onBatchChange, onLongformEpisodeChange, showToast, onStatusChange, onApprove, onReject, onDelete }) {
+export default function TaskBoard({ tasks, employees, batches, batchesLoading, batchesMessage, longformEpisodes, longformMessage, activityEntries = [], activityBackendActive = false, onLoadActivity, backendConfig, loggedIn, onBatchChange, onLongformEpisodeChange, showToast, onStatusChange, onApprove, onReject, onDelete }) {
   const employeeById = (id) => employees.find((employee) => employee.id === id) ?? employees[0];
   const pendingCount = pendingConfirmationCount(batches);
   const longformGateCount = pendingLongformGateCount(longformEpisodes);
@@ -32,10 +33,24 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
     }
   }, [batches, pickedBatchId]);
 
+  const mergedActivity = activityEntries;
+  const currentWorkCount = mergedActivity.filter((entry) => entry.status === 'dikerjakan').length;
+  // Ambil log backend hanya selama tab Log proses terbuka dan tab
+  // browser aktif; refresh mengikuti polling rutin 30 detik.
+  useEffect(() => {
+    if (tab !== 'log' || !onLoadActivity) return undefined;
+    onLoadActivity('');
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') onLoadActivity('');
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [tab, onLoadActivity]);
+
   const tabs = [
     { id: 'batch', label: 'Batch', Icon: Layers, badge: 0 },
     { id: 'konfirmasi', label: 'Konfirmasi', Icon: BadgeCheck, badge: pendingCount },
     { id: 'longform', label: 'Long-form', Icon: Clapperboard, badge: longformGateCount },
+    { id: 'log', label: 'Log proses', Icon: Activity, badge: currentWorkCount },
     { id: 'papan', label: 'Papan tugas', Icon: ListTodo, badge: decisionCount },
   ];
 
@@ -68,6 +83,7 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
             loggedIn={loggedIn}
             pickedBatchId={pickedBatchId}
             onPickBatch={setPickedBatchId}
+            activityEntries={mergedActivity}
           />
         </div>
       ) : null}
@@ -96,6 +112,20 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
             loggedIn={loggedIn}
             onEpisodeChange={onLongformEpisodeChange}
             showToast={showToast}
+            activityEntries={mergedActivity}
+          />
+        </div>
+      ) : null}
+
+      {tab === 'log' ? (
+        <div className="tab-panel" role="tabpanel">
+          <ActivityLogPanel
+            entries={mergedActivity}
+            employees={employees}
+            loggedIn={loggedIn}
+            loading={batchesLoading}
+            backendActive={activityBackendActive}
+            backendConfig={backendConfig}
           />
         </div>
       ) : null}

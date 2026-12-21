@@ -45,6 +45,13 @@
 // POST /longform/:id/gates/:stageKey/approve|revise. Lampiran tahap/bab
 // memakai sistem attachments KV yang sama.
 //
+// Log proses live: GET /activity (sesi) menampilkan entri terbaru dulu
+// dari KV privat 'activity-log' (maks 500 entri). Kuro menambah entri
+// lewat POST /activity (KURO_TOKEN) setiap mulai/selesai tahap, bab,
+// tugas, cek, dan penjadwalan. Keputusan user di gerbang long-form dan
+// konfirmasi batch otomatis menambah entri dari Worker. Aksi Kuro di
+// sini tidak menaikkan penanda wake-version.
+//
 // Lampiran hasil tugas: PUT/DELETE /attachments/:key hanya KURO_TOKEN,
 // GET hanya sesi dashboard. Isi di KV 'attachment:<key>' dan metadata
 // (nama, tipe, ukuran, waktu) di 'attachment-meta:<key>'. Tugas menunjuk
@@ -895,6 +902,49 @@ function cleanLongformEpisode(episode, now) {
 }
 
 
+const ACTIVITY_SCOPES = ['longform', 'batch', 'task', 'schedule', 'system'];
+const ACTIVITY_STATUSES = ['dikerjakan', 'selesai', 'menunggu_konfirmasi', 'revisi', 'bermasalah', 'info'];
+const ACTIVITY_LIMIT = 500;
+async function readActivity(env) {
+  const raw = await env.TASKS_KV.get('activity-log');
+  const list = raw ? JSON.parse(raw) : [];
+  return Array.isArray(list) ? list : [];
+}
+function cleanActivityEntry(entry, now) {
+  if (!entry || typeof entry !== 'object') return null;
+  const title = cleanText(entry.title, 120).trim();
+  if (!title) return null;
+  if (!ACTIVITY_SCOPES.includes(entry.scope)) return null;
+  if (!ACTIVITY_STATUSES.includes(entry.status)) return null;
+  const employeeId = cleanText(entry.employeeId, 40).trim();
+  if (!/^[a-z][a-z0-9-]{0,39}$/.test(employeeId)) return null;
+  const refId = cleanText(entry.refId, 120).trim();
+  if (refId && !/^[A-Za-z0-9._:-]{1,120}$/.test(refId)) return null;
+  const id = cleanText(entry.id, 80).trim();
+  const attachments = entry.attachments === undefined ? [] : cleanAttachments(entry.attachments);
+  if (!attachments) return null;
+  return {
+    id: /^[A-Za-z0-9._-]{1,80}$/.test(id) ? id : `act-${now.replace(/[^0-9]/g, '')}-${Math.random().toString(36).slice(2, 8)}`,
+    at: cleanDate(entry.at, now),
+    employeeId,
+    scope: entry.scope,
+    refId,
+    title,
+    detail: cleanText(entry.detail, 1000),
+    status: entry.status,
+    attachments,
+  };
+}
+async function appendActivity(env, entry) {
+  const now = new Date().toISOString();
+  const cleaned = cleanActivityEntry(entry, now);
+  if (!cleaned) return null;
+  const list = await readActivity(env);
+  list.push(cleaned);
+  await env.TASKS_KV.put('activity-log', JSON.stringify(list.slice(-ACTIVITY_LIMIT)));
+  return cleaned;
+}
+
 const ATTACHMENT_TYPES = {
   md: { contentType: 'text/markdown', kind: 'markdown', maxBytes: 2 * 1024 * 1024, accepted: ['text/markdown', 'text/plain', 'text/x-markdown'] },
   txt: { contentType: 'text/plain', kind: 'text', maxBytes: 2 * 1024 * 1024, accepted: ['text/plain'] },
@@ -1099,6 +1149,45 @@ export default {
       return json({ schedule: item });
     }
 
+    if (url.pathname === '/activity' && req.method === 'GET') {
+      if (!session) return json({ error: 'unauthorized' }, 401);
+      // Ringkasan label karakter: satu entri terbaru per employee,
+      // hanya bila statusnya dikerjakan. Payload kecil untuk polling
+      // dashboard yang sudah ada; entri selesai/revisi tidak ikut.
+      if (url.searchParams.get('summary') === '1') {
+        const latest = new Map();
+        for (const entry of (await readActivity(env))
+          .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))) {
+          if (!latest.has(entry.employeeId)) latest.set(entry.employeeId, entry);
+        }
+        const summary = {};
+        for (const [employeeId, entry] of latest) {
+          if (entry.status !== 'dikerjakan') continue;
+          summary[employeeId] = {
+            title: cleanText(entry.title, 60), at: entry.at,
+            scope: entry.scope, refId: entry.refId || '',
+          };
+        }
+        return json({ summary });
+      }
+      const limitParam = Number(url.searchParams.get('limit'));
+      const limit = Number.isFinite(limitParam) && limitParam > 0
+        ? Math.min(Math.floor(limitParam), 200) : 100;
+      const employeeId = cleanText(url.searchParams.get('employeeId'), 40).trim();
+      const entries = (await readActivity(env))
+        .filter((entry) => !employeeId || entry.employeeId === employeeId)
+        .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))
+        .slice(0, limit);
+      return json({ entries });
+    }
+    if (url.pathname === '/activity' && req.method === 'POST') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => null);
+      const entry = await appendActivity(env, body);
+      if (!entry) return json({ error: 'invalid activity entry' }, 400);
+      await audit(env, { event: 'activity_add', scope: entry.scope, refId: entry.refId, status: entry.status });
+      return json({ entry }, 201);
+    }
     if (url.pathname === '/batches' && req.method === 'GET') {
       if (!session) return json({ error: 'unauthorized' }, 401);
       const batches = (await readBatches(env))
@@ -1156,6 +1245,16 @@ export default {
       await audit(env, {
         event: videoDecision[3] === 'approve' ? 'video_disetujui' : 'video_revisi',
         ip: clientIp(req), batchId: batch.id, videoId: video.id,
+      });
+      await appendActivity(env, {
+        employeeId: 'user', scope: 'batch', refId: batch.id,
+        title: videoDecision[3] === 'approve'
+          ? `Video ${video.code} disetujui`
+          : `Revisi diminta untuk video ${video.code}`,
+        detail: videoDecision[3] === 'approve'
+          ? `${batch.label} · ${video.title || video.topic || ''}`.trim()
+          : (video.revisionNote || `${batch.label} · ${video.title || video.topic || ''}`.trim()),
+        status: videoDecision[3] === 'approve' ? 'selesai' : 'revisi',
       });
       await bumpWakeVersion(env);
       return json({ batch, video });
@@ -1269,6 +1368,14 @@ export default {
       await audit(env, {
         event: approve ? 'longform_gate_disetujui' : 'longform_gate_revisi',
         ip: clientIp(req), episodeId: episode.id, stageKey: stage.key,
+      });
+      await appendActivity(env, {
+        employeeId: 'user', scope: 'longform', refId: episode.id,
+        title: approve
+          ? `${stage.label} disetujui`
+          : `Revisi diminta pada ${stage.label}`,
+        detail: note || `${episode.code ? `${episode.code} · ` : ''}${episode.title}`,
+        status: approve ? 'selesai' : 'revisi',
       });
       await bumpWakeVersion(env);
       return json({ episode, stage });

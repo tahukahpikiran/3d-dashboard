@@ -81,3 +81,209 @@ export function pendingConfirmationCount(batches) {
     0,
   );
 }
+
+export async function fetchActivity(config, { limit = 100, employeeId = '' } = {}) {
+  if (!backendReady(config)) return null;
+  const params = new URLSearchParams({ limit: String(Math.min(limit, 200)) });
+  if (employeeId) params.set('employeeId', employeeId);
+  return productionFetch(config, `/activity?${params.toString()}`);
+}
+
+const derivedStatus = (status) => ({
+  dikerjakan: 'dikerjakan',
+  selesai: 'selesai',
+  menunggu_konfirmasi: 'menunggu_konfirmasi',
+  revisi: 'revisi',
+  bermasalah: 'bermasalah',
+  gagal: 'bermasalah',
+  terjadwal: 'info',
+  tayang: 'selesai',
+  menunggu: 'info',
+  persetujuan: 'menunggu_konfirmasi',
+}[status] || 'info');
+
+/**
+ * Log turunan dari data yang sudah terbaca dashboard (tugas, tahap
+ * batch/long-form, jadwal cek). Dipakai sebelum backend /activity
+ * aktif, dan digabung tanpa duplikat kasar sesudahnya.
+ */
+export function deriveActivityLog({ tasks = [], batches = [], episodes = [], schedules = [] }) {
+  const entries = [];
+  const push = (entry) => {
+    if (!entry.at || Number.isNaN(new Date(entry.at).getTime())) return;
+    entries.push({ detail: '', refId: '', ...entry, derived: true });
+  };
+  for (const task of tasks) {
+    if (!['dikerjakan', 'selesai', 'persetujuan', 'gagal'].includes(task.status)) continue;
+    push({
+      id: `derived-task-${task.id}`,
+      at: task.updatedAt || task.createdAt,
+      employeeId: task.employeeId,
+      scope: 'task',
+      refId: task.id,
+      title: task.title,
+      detail: task.result || task.instruction || '',
+      status: derivedStatus(task.status),
+      attachments: task.resultAttachments || [],
+    });
+  }
+  for (const batch of batches) {
+    for (const stage of batch.stages || []) {
+      if (stage.status === 'menunggu' && !stage.note) continue;
+      push({
+        id: `derived-batch-${batch.id}-${stage.key}`,
+        at: stage.updatedAt,
+        employeeId: stage.employeeId,
+        scope: 'batch',
+        refId: batch.id,
+        title: `${batch.label} · ${stage.label}`,
+        detail: stage.note || '',
+        status: derivedStatus(stage.status),
+      });
+    }
+    for (const video of batch.videos || []) {
+      if (!['menunggu_konfirmasi', 'revisi'].includes(video.status)) continue;
+      push({
+        id: `derived-batch-video-${batch.id}-${video.id}`,
+        at: video.updatedAt,
+        employeeId: 'qc',
+        scope: 'batch',
+        refId: batch.id,
+        title: `${batch.label} · Video ${video.code}${video.part === 2 ? ' Part 2' : ''}`,
+        detail: video.revisionNote || video.title || video.topic || '',
+        status: derivedStatus(video.status),
+      });
+    }
+  }
+  for (const episode of episodes) {
+    for (const stage of episode.stages || []) {
+      if (stage.status === 'menunggu' && !stage.note) continue;
+      push({
+        id: `derived-longform-${episode.id}-${stage.key}`,
+        at: stage.updatedAt,
+        employeeId: (stage.employeeIds || [stage.employeeId])[0],
+        scope: 'longform',
+        refId: episode.id,
+        title: `${episode.code || 'Long-form'} · ${stage.label}`,
+        detail: stage.revisionNote || stage.note || '',
+        status: derivedStatus(stage.status),
+        attachments: stage.attachments || [],
+      });
+      for (const decision of stage.decisions || []) {
+        push({
+          id: `derived-longform-decision-${episode.id}-${stage.key}-${decision.at}`,
+          at: decision.at,
+          employeeId: 'user',
+          scope: 'longform',
+          refId: episode.id,
+          title: decision.decision === 'approve'
+            ? `${stage.label} disetujui`
+            : `Revisi diminta pada ${stage.label}`,
+          detail: decision.note || episode.title || '',
+          status: decision.decision === 'approve' ? 'selesai' : 'revisi',
+        });
+      }
+    }
+    for (const chapter of episode.chapters || []) {
+      if (!['dikerjakan', 'revisi', 'bermasalah'].includes(chapter.status)) continue;
+      push({
+        id: `derived-longform-chapter-${episode.id}-${chapter.id}`,
+        at: chapter.updatedAt,
+        employeeId: 'animator',
+        scope: 'longform',
+        refId: episode.id,
+        title: `${episode.code || 'Long-form'} · Bab ${chapter.title}`,
+        detail: chapter.note || '',
+        status: derivedStatus(chapter.status),
+        attachments: chapter.attachments || [],
+      });
+    }
+  }
+  for (const schedule of schedules) {
+    if (schedule.status === 'menunggu' && !schedule.result) {
+      push({
+        id: `derived-schedule-${schedule.id}`,
+        at: schedule.runAt,
+        employeeId: schedule.employeeId,
+        scope: 'schedule',
+        refId: schedule.id,
+        title: schedule.title,
+        detail: 'Terjadwal, belum berjalan.',
+        status: 'info',
+      });
+      continue;
+    }
+    push({
+      id: `derived-schedule-${schedule.id}`,
+      at: schedule.updatedAt || schedule.runAt,
+      employeeId: schedule.employeeId,
+      scope: 'schedule',
+      refId: schedule.id,
+      title: schedule.title,
+      detail: schedule.result || '',
+      status: derivedStatus(schedule.status),
+    });
+  }
+  return entries;
+}
+
+/** Gabung log backend + turunan; entri backend menang atas duplikat kasar. */
+export function mergeActivityLog(backendEntries = [], derivedEntries = []) {
+  const keyOf = (entry) => [
+    entry.scope, entry.refId || '', entry.status,
+    String(entry.title || '').toLowerCase().replace(/\s+/g, ' ').trim(),
+  ].join('|');
+  const seen = new Set();
+  const merged = [];
+  for (const entry of [...backendEntries, ...derivedEntries]) {
+    const key = keyOf(entry);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(entry);
+  }
+  return merged
+    .filter((entry) => entry.at && !Number.isNaN(new Date(entry.at).getTime()))
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
+}
+
+/** Entri dikerjakan terbaru untuk satu scope/ref, untuk baris ringkas. */
+export function latestCurrentWork(entries = [], scope, refId) {
+  return entries.find(
+    (entry) => entry.scope === scope && entry.status === 'dikerjakan'
+      && (!refId || entry.refId === refId),
+  ) || null;
+}
+
+export async function fetchActivitySummary(config) {
+  if (!backendReady(config)) return null;
+  return productionFetch(config, '/activity?summary=1');
+}
+
+/** Potong status singkat label karakter agar rapi dan terbaca di HP. */
+export function shortActivityLabel(title) {
+  let text = String(title || '').replace(/\s+/g, ' ').trim();
+  // "Episode 1 · Tes adegan" / "H28-H32 · Produksi" -> bagian prosesnya.
+  if (text.includes(' · ')) text = text.split(' · ').slice(1).join(' · ');
+  text = text.replace(/\.$/, '');
+  return text.length > 32 ? `${text.slice(0, 31).trimEnd()}…` : text;
+}
+
+/**
+ * Label status realtime per employee: ringkasan backend menang,
+ * sisanya diturunkan dari entri dikerjakan terbaru log gabungan
+ * (tugas/tahap/bab yang sudah terpolling sebelum Worker baru aktif).
+ */
+export function activityLabelByEmployee(entries = [], summary = {}) {
+  const labels = {};
+  for (const entry of entries) {
+    if (entry.status !== 'dikerjakan' || labels[entry.employeeId]) continue;
+    // Entri yang lebih baru bukan dikerjakan berarti proses selesai.
+    const newer = entries.find((item) => item.employeeId === entry.employeeId);
+    if (newer && newer !== entry) { labels[entry.employeeId] = ''; continue; }
+    labels[entry.employeeId] = shortActivityLabel(entry.title);
+  }
+  for (const [employeeId, item] of Object.entries(summary || {})) {
+    if (item?.title) labels[employeeId] = shortActivityLabel(item.title);
+  }
+  return Object.fromEntries(Object.entries(labels).filter(([, v]) => v));
+}

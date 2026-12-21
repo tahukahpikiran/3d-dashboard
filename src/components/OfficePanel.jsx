@@ -14,7 +14,7 @@ const SHORT_ROLE = {
   'long-form': 'Long-Form',
 };
 
-export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, routineCountByEmployee = {}, motionEnabled, focusedEmployeeId, onSelect }) {
+export default function OfficePanel({ employees, selectedEmployeeId, statusByEmployee, activityLabelByEmployee = {}, routineCountByEmployee = {}, motionEnabled, focusedEmployeeId, onSelect }) {
   const officeRef = useRef(null);
   const officeApiRef = useRef(null);
   const stageRef = useRef(null);
@@ -33,6 +33,7 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
 
   useEffect(() => { officeApiRef.current?.select(selectedEmployeeId); }, [selectedEmployeeId]);
   useEffect(() => { officeApiRef.current?.setStatuses(statusByEmployee); }, [statusByEmployee]);
+  useEffect(() => { officeApiRef.current?.setActivityLabels(activityLabelByEmployee); }, [activityLabelByEmployee]);
   useEffect(() => { officeApiRef.current?.setMotionEnabled(motionEnabled); }, [motionEnabled]);
   useEffect(() => { officeApiRef.current?.setFocused(focusedEmployeeId); if (focusedEmployeeId) setCinematicOn(false); }, [focusedEmployeeId]);
   useEffect(() => {
@@ -85,7 +86,7 @@ export default function OfficePanel({ employees, selectedEmployeeId, statusByEmp
               <span className="employee-avatar" aria-hidden="true" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}avatars.svg)`, backgroundPosition: employee.avatarPosition }} />
               <span className="employee-chip-text">
                 <strong>{employee.name}</strong>
-                <small>{status === 'siap' ? SHORT_ROLE[employee.id] : STATUS[status]}</small>
+                <small title={activityLabelByEmployee[employee.id] || undefined}>{activityLabelByEmployee[employee.id] || (status === 'siap' ? SHORT_ROLE[employee.id] : STATUS[status])}</small>
               </span>
               {routineCountByEmployee[employee.id] ? (
                 <span className="dock-routine-badge" aria-label={`${routineCountByEmployee[employee.id]} pekerjaan rutin aktif`}>

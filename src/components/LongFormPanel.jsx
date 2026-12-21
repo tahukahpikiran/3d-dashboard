@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { BadgeCheck, Check, Clapperboard, ListChecks, RotateCcw } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
-import { LONGFORM_GATE_KEYS, decideLongformGate } from '../adapters/production.js';
+import { LONGFORM_GATE_KEYS, decideLongformGate, latestCurrentWork } from '../adapters/production.js';
+import { CurrentWorkLine } from './ActivityLogPanel.jsx';
 import { STATUS_LABEL, employeeName, formatDate, formatUpdated } from './ProductionPanel.jsx';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
 
@@ -118,7 +119,7 @@ function StageDetail({ episode, stage, employees, backendConfig, readOnly, onEpi
  */
 export default function LongFormPanel({
   episodes, loading, message, employees, backendConfig, loggedIn,
-  onEpisodeChange, showToast, readOnly = false,
+  onEpisodeChange, showToast, readOnly = false, activityEntries = [],
 }) {
   const [pickedEpisodeId, setPickedEpisodeId] = useState(null);
   const [attachmentSelection, setAttachmentSelection] = useState(null);
@@ -187,6 +188,7 @@ export default function LongFormPanel({
             ) ? <span className="status status-menunggu_konfirmasi">Menunggu keputusanmu</span> : null}
           </header>
           {selected.note ? <p className="longform-episode-note">{selected.note}</p> : null}
+          <CurrentWorkLine entry={latestCurrentWork(activityEntries, 'longform', selected.id)} employees={employees} />
 
           <ol className="batch-stepper longform-stepper">
             {(selected.stages || []).map((stage) => (

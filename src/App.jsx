@@ -11,7 +11,7 @@ import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
 import { fetchLiveChannel, fetchWorkSchedules, fetchYouTubeQueue, mergeLiveChannelData } from './adapters/liveChannel.js';
-import { fetchBatches, fetchLongform, pendingConfirmationCount, pendingLongformGateCount } from './adapters/production.js';
+import { activityLabelByEmployee, deriveActivityLog, fetchActivity, fetchActivitySummary, fetchBatches, fetchLongform, mergeActivityLog, pendingConfirmationCount, pendingLongformGateCount } from './adapters/production.js';
 import { windowBatches, windowSchedules } from './batchSelection.js';
 import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
@@ -92,6 +92,9 @@ export default function App() {
   const [longformEpisodes, setLongformEpisodes] = useState([]);
   const [longformMessage, setLongformMessage] = useState('');
   const [workSchedules, setWorkSchedules] = useState([]);
+  const [activityEntries, setActivityEntries] = useState([]);
+  const [activityBackendActive, setActivityBackendActive] = useState(false);
+  const [activitySummary, setActivitySummary] = useState({});
   const [routineLoading, setRoutineLoading] = useState(false);
   const [routineMessage, setRoutineMessage] = useState('');
   const [motionEnabled, setMotionEnabled] = useState(() => {
@@ -175,13 +178,20 @@ export default function App() {
     return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', schedule); };
   }, [backendConfig]);
   const loadRoutine = useCallback(async () => {
-    if (!backendReady(backendConfig)) { setBatches([]); setWorkSchedules([]); setLongformEpisodes([]); setLongformMessage(''); return; }
+    if (!backendReady(backendConfig)) { setBatches([]); setWorkSchedules([]); setLongformEpisodes([]); setLongformMessage(''); setActivityEntries([]); setActivityBackendActive(false); setActivitySummary({}); return; }
     setRoutineLoading(true);
-    const [batchResult, scheduleResult, longformResult] = await Promise.allSettled([
+    const [batchResult, scheduleResult, longformResult, summaryResult] = await Promise.allSettled([
       fetchBatches(backendConfig),
       fetchWorkSchedules(backendConfig),
       fetchLongform(backendConfig),
+      // Ringkasan label karakter ikut polling rutin 30 detik yang
+      // sudah ada; payload kecil, tanpa interval baru.
+      fetchActivitySummary(backendConfig),
     ]);
+    if (summaryResult.status === 'fulfilled') {
+      setActivitySummary(summaryResult.value?.summary || {});
+      setActivityBackendActive(true);
+    }
     if (batchResult.status === 'fulfilled') {
       setBatches(Array.isArray(batchResult.value?.batches) ? batchResult.value.batches : []);
     }
@@ -207,11 +217,39 @@ export default function App() {
   useEffect(() => {
     if (activeModal === 'tasks' || activeModal === 'employee' || activeModal === 'evaluation') loadRoutine();
   }, [activeModal, loadRoutine]);
+  // Log backend hanya diambil saat tab Log (panel karakter) atau tab
+  // Log proses (modal Tugas) terbuka, bukan polling global. Di luar itu
+  // dashboard memakai log turunan dari data yang sudah ada.
+  const loadActivity = useCallback(async (employeeId = '') => {
+    if (!backendReady(backendConfig)) return;
+    try {
+      const data = await fetchActivity(backendConfig, { limit: 100, employeeId });
+      const entries = Array.isArray(data?.entries) ? data.entries : [];
+      setActivityEntries((current) => {
+        const byId = new Map(current.map((entry) => [entry.id, entry]));
+        for (const entry of entries) byId.set(entry.id, entry);
+        return [...byId.values()].slice(-200);
+      });
+      setActivityBackendActive(true);
+    } catch {
+      setActivityBackendActive(false);
+    }
+  }, [backendConfig]);
   const allTasks = useMemo(() => {
     const remoteIds = new Set(remoteTasks.map((task) => task.id));
     return [...remoteTasks.map((task) => ({ ...task, source: 'kuro' })),
       ...state.tasks.filter((task) => !remoteIds.has(task.id))];
   }, [remoteTasks, state.tasks]);
+  const mergedActivity = useMemo(
+    () => mergeActivityLog(activityEntries, deriveActivityLog({
+      tasks: allTasks, batches, episodes: longformEpisodes, schedules: workSchedules,
+    })),
+    [activityEntries, allTasks, batches, longformEpisodes, workSchedules],
+  );
+  const activityLabels = useMemo(
+    () => activityLabelByEmployee(mergedActivity, activitySummary),
+    [mergedActivity, activitySummary],
+  );
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const showToast = useCallback((message, tone = 'info') => {
@@ -348,6 +386,7 @@ export default function App() {
           employees={employees}
           selectedEmployeeId={selectedEmployeeId}
           statusByEmployee={statusByEmployee}
+          activityLabelByEmployee={activityLabels}
           routineCountByEmployee={routineCountByEmployee}
           motionEnabled={motionEnabled}
           focusedEmployeeId={activeModal === 'employee' ? selectedEmployeeId : null}
@@ -368,6 +407,10 @@ export default function App() {
           tasks={allTasks.filter((task) => task.employeeId === selectedEmployee.id)}
           routine={routineByEmployee[selectedEmployee.id]}
           backendConfig={backendConfig}
+          employees={employees}
+          activityEntries={mergedActivity}
+          activityBackendActive={activityBackendActive}
+          onLoadActivity={loadActivity}
           onCreateTask={createTask}
         />
       </Modal>
@@ -375,7 +418,7 @@ export default function App() {
       <Modal
         open={activeModal === 'tasks'}
         title="Tugas"
-        description="Ringkasan batch, konfirmasi video final, papan long-form, dan antrean tugas."
+        description="Ringkasan batch, konfirmasi video final, papan long-form, log proses, dan antrean tugas."
         onClose={closeModal}
         wide
       >
@@ -387,6 +430,9 @@ export default function App() {
           batchesMessage={routineMessage}
           longformEpisodes={longformEpisodes}
           longformMessage={longformMessage}
+          activityEntries={mergedActivity}
+          activityBackendActive={activityBackendActive}
+          onLoadActivity={loadActivity}
           backendConfig={backendConfig}
           loggedIn={backendReady(backendConfig)}
           onBatchChange={(batch) => setBatches((current) => current.map((item) => (item.id === batch.id ? batch : item)))}

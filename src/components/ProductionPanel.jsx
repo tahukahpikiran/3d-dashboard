@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Play, RotateCcw } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
-import { decideBatchVideo, fetchPreviewObjectUrl } from '../adapters/production.js';
+import { decideBatchVideo, fetchPreviewObjectUrl, latestCurrentWork } from '../adapters/production.js';
+import { CurrentWorkLine } from './ActivityLogPanel.jsx';
 import { resolveSelectedBatchId, windowBatches } from '../batchSelection.js';
 import { duckLofi } from '../lofi.js';
 
@@ -147,7 +148,7 @@ function VideoRow({ batch, video, backendConfig, employees, onBatchChange, showT
  * dan daftar video. Pekerjaan rutin tiap tahap tampil di tab Tugas employee
  * penanggung jawabnya, bukan di menu tersendiri.
  */
-export function BatchSummary({ batches, loading, message, employees, loggedIn, pickedBatchId, onPickBatch }) {
+export function BatchSummary({ batches, loading, message, employees, loggedIn, pickedBatchId, onPickBatch, activityEntries = [] }) {
   // Nilai ulang tiap menit supaya sub-tab mengikuti pergantian hari/proses
   // walau data batch tidak berubah; polling batch juga memicu render ulang.
   const [now, setNow] = useState(() => new Date());
@@ -213,6 +214,7 @@ export function BatchSummary({ batches, loading, message, employees, loggedIn, p
             </div>
             {batch.notify ? <span className="status status-menunggu_konfirmasi">Final siap ditinjau</span> : null}
           </header>
+          <CurrentWorkLine entry={latestCurrentWork(activityEntries, 'batch', batch.id)} employees={employees} />
           <ol className="batch-stepper">
             {(batch.stages || []).map((stage) => (
               <li key={stage.key} className={batch.stage === stage.key ? 'current' : ''}>
