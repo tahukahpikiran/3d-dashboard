@@ -220,6 +220,7 @@ export function AttachmentPreviewModal({ selection, backendConfig, onClose }) {
     <Modal
       open
       wide
+      className="modal-attachment-preview"
       title="Hasil tugas"
       description={`${selection.task?.title || 'Lampiran hasil'} · ${attachment.name}${attachment.size ? ` · ${formatFileSize(attachment.size)}` : ''}`}
       onClose={onClose}

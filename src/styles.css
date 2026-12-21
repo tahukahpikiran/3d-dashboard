@@ -1132,16 +1132,29 @@ a.button { text-decoration: none; }
 .attachment-button svg { width: 1.05rem; height: 1.05rem; flex: 0 0 auto; color: var(--accent); }
 .attachment-button small { color: var(--ink-soft); font-weight: 600; overflow-wrap: anywhere; }
 .employee-tasks .attachment-buttons { margin-top: 0.55rem; }
-.attachment-preview { display: grid; gap: 0.9rem; min-width: 0; }
+/* Hierarki preview: header modal netral, toolbar file tenang, aksen warna hanya pada isi dokumen dan aksi unduh. */
+.modal-attachment-preview .modal-header {
+  padding: 1.3rem 1.5rem 1.15rem;
+  border-bottom: 1px solid var(--line-dark);
+  background: var(--surface);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.modal-attachment-preview .modal-header > div { flex: 1 1 auto; min-width: 0; }
+.modal-attachment-preview .modal-header h2 { font-size: 1.6rem; }
+.modal-attachment-preview .modal-header p { margin-top: 0.45rem; line-height: 1.55; overflow-wrap: anywhere; }
+.modal-attachment-preview .modal-body { padding: 1.35rem 1.5rem 1.6rem; }
+.attachment-preview { display: grid; gap: 1.15rem; min-width: 0; }
 .attachment-preview-actions {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.7rem 1rem;
-  padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-top: 3px solid var(--accent); background: var(--paper);
+  padding: 0.65rem 0.8rem; border: 1px solid var(--line); background: var(--paper-strong);
 }
 .attachment-preview-actions > span {
   display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0;
-  color: var(--heading); font-weight: 700; overflow-wrap: anywhere;
+  color: var(--ink-soft); font-size: 0.92rem; font-weight: 600; overflow-wrap: anywhere;
 }
-.attachment-preview-actions svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; color: var(--accent); }
+.attachment-preview-actions > span svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; color: var(--accent-secondary); }
+.attachment-preview-actions .button { border-color: var(--accent); color: var(--accent); background: var(--mint-soft); }
+.attachment-preview-actions .button:hover { background: var(--approve-bg); }
 .attachment-preview-state {
   display: flex; align-items: center; gap: 0.55rem; margin: 0; padding: 1rem;
   border: 1px solid var(--line); background: var(--paper); color: var(--ink-soft);
@@ -1150,26 +1163,29 @@ a.button { text-decoration: none; }
 .attachment-preview-error { display: block; border-color: var(--reject-line); background: var(--status-failed); }
 .attachment-preview-error strong { color: var(--heading); }
 .attachment-preview-error p { margin: 0.35rem 0 0; }
-.markdown-preview { color: var(--body); line-height: 1.65; overflow-wrap: anywhere; }
+.markdown-preview {
+  max-width: 46rem; margin-inline: auto; padding-top: 0.3rem; width: 100%;
+  color: var(--body); font-size: 1.02rem; line-height: 1.75; overflow-wrap: anywhere;
+}
 .markdown-preview > :first-child { margin-top: 0; }
 .markdown-preview > :last-child { margin-bottom: 0; }
 .markdown-preview h2, .markdown-preview h3, .markdown-preview h4,
-.markdown-preview h5, .markdown-preview h6 { color: var(--heading); line-height: 1.3; margin: 1.25rem 0 0.55rem; }
-.markdown-preview h2 { font-size: 1.45rem; }
-.markdown-preview h3 { font-size: 1.22rem; }
-.markdown-preview h4 { font-size: 1.05rem; }
-.markdown-preview p, .markdown-preview ul, .markdown-preview ol { margin: 0.65rem 0; }
-.markdown-preview li + li { margin-top: 0.3rem; }
+.markdown-preview h5, .markdown-preview h6 { line-height: 1.35; margin: 1.7rem 0 0.65rem; }
+.markdown-preview h2 { color: var(--heading); font-size: 1.55rem; }
+.markdown-preview h3 { color: var(--accent-secondary); font-size: 1.25rem; }
+.markdown-preview h4, .markdown-preview h5, .markdown-preview h6 { color: var(--heading); font-size: 1.08rem; }
+.markdown-preview p, .markdown-preview ul, .markdown-preview ol { margin: 0.8rem 0; }
+.markdown-preview li + li { margin-top: 0.4rem; }
 .markdown-preview a { color: var(--accent); font-weight: 700; }
 .markdown-preview code {
   padding: 0.08rem 0.32rem; border: 1px solid var(--line); background: var(--paper);
   color: var(--heading); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em;
 }
 .markdown-preview blockquote {
-  margin: 0.8rem 0; padding: 0.65rem 0.85rem; border-top: 3px solid var(--accent-secondary);
+  margin: 1rem 0; padding: 0.75rem 0.95rem; border: 1px solid var(--line-dark);
   background: var(--sky-soft); color: var(--body);
 }
-.markdown-preview hr { border: 0; border-top: 1px solid var(--line-dark); margin: 1.1rem 0; }
+.markdown-preview hr { border: 0; border-top: 1px solid var(--line-dark); margin: 1.4rem 0; }
 .markdown-code, .attachment-text-preview {
   margin: 0; padding: 0.9rem; overflow: auto; border: 1px solid var(--line);
   background: var(--studio-deep, var(--paper)); color: var(--heading);
@@ -1190,7 +1206,14 @@ a.button { text-decoration: none; }
 .attachment-pdf-preview { display: block; width: 100%; height: min(72dvh, 760px); border: 1px solid var(--line-dark); background: var(--paper); }
 @media (max-width: 640px) {
   .attachment-button { width: 100%; }
-  .attachment-preview-actions .button { width: 100%; }
+  .modal-attachment-preview .modal-header { padding: 1.1rem 1rem 1rem; }
+  .modal-attachment-preview .modal-header h2 { font-size: 1.4rem; }
+  .modal-attachment-preview .modal-body { padding: 1.1rem 1rem 1.3rem; }
+  .attachment-preview { gap: 1rem; }
+  .attachment-preview-actions .button { width: 100%; min-height: 3rem; }
+  .markdown-preview { font-size: 1rem; line-height: 1.7; }
+  .markdown-preview h2 { font-size: 1.35rem; }
+  .markdown-preview h3 { font-size: 1.16rem; }
   .markdown-table-wrap table { min-width: 26rem; }
   .attachment-pdf-preview { height: 62dvh; }
 }
