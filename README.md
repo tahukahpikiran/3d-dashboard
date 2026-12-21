@@ -69,15 +69,24 @@ jadwal kerja, papan produksi, preview video final, data channel langsung, dan
 penanda perubahan (`wake-version`) yang diperiksa penjaga ringan tiap menit
 agar agen hanya dibangunkan saat ada perintah, persetujuan, atau revisi baru.
 
-| Employee | Peran |
-| --- | --- |
-| Rara | Riset & Naskah |
-| Nino | Animator |
-| Qila | QC Visual & Audio |
-| Saka | Scheduler |
-| Mona | Monitor Tayang |
-| Arka | Analis Evaluasi |
-| Laras | Producer Long-Form |
+| Employee | Peran | Tanggung jawab | Hasil |
+| --- | --- | --- | --- |
+| Rara | Riset & Naskah | Cari topik, verifikasi studi, hook + naskah utama dan Part 2 dengan CTA pilihan biner | Naskah batch 5 topik |
+| Nino | Animator | Ilustrasi SVG terprogram dominan, aset pada kata yang diucapkan, transisi, caption kinetik, voice over, render final Shorts dan animasi stickman long-form | Video final |
+| Qila | QC Visual & Audio | Karakter utuh, tangan/leher, gelembung satu bentuk, overlap, caption maks. ±4 baris tanpa dash jeda, tempo/jeda, fade, tanpa teaser besok | Video lolos QC atau daftar temuan |
+| Saka | Scheduler | YouTube Studio 12.30/18.30, TikTok Buffer Automatic 14.00/19.30 (label AI + cover hook), Facebook Buffer 15.00/20.30 (label AI), verifikasi antrean | Antrean terjadwal terverifikasi |
+| Mona | Monitor Tayang | Cek pra-tayang 11.00 dan pasca-tayang 21.00 WIB, enam posting terbit, tidak duplikat, tidak terlambat, label AI | Laporan status tayang di dashboard |
+| Arka | Analis Evaluasi | Performa YouTube/TikTok/Facebook, utama vs Part 2, rekomendasi topik dan CTA batch berikut | Laporan evaluasi dan rekomendasi |
+| Laras | Producer Long-Form | Produser episode 5–7 menit (bukan merangkap semua): struktur bab/hook/storyboard, kebutuhan SFX dan background sound, koordinasi Rara, Nino, Qila, Saka, Mona, dan Arka | Rencana dan hasil akhir episode panjang |
+
+Alur produksinya: Rara → Nino → Qila → **Kamu (Konfirmasi)** → Saka → Mona →
+Arka. Tahap Konfirmasi milik pemilik channel: video final yang lolos QC
+ditonton, lalu disetujui atau diminta revisi, dan tidak ada yang dijadwalkan
+sebelum disetujui. Kuro mengorkestrasi di belakang layar dan membagi eksekusi
+ke pekerja yang sesuai, jadi pemilik cukup memberi perintah ke pekerja
+terkait — untuk episode panjang utuh, cukup ke Laras. Episode long-form full
+menunggu persetujuan gaya stickman sebelum dirender. Rincian tiap pekerja juga
+tampil di tab **Tanggung jawab** pada panel employee di dashboard.
 
 Arsitektur datanya:
 

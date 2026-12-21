@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PRIORITY, STATUS } from '../constants.js';
-import { ClipboardList, ListTodo, LoaderCircle, Repeat, Send, UserRound } from 'lucide-react';
+import { ArrowRight, Check, ClipboardList, ListTodo, LoaderCircle, PackageCheck, Repeat, Send, UserCheck, UserRound, Workflow } from 'lucide-react';
 import { STATUS_LABEL, formatUpdated } from './ProductionPanel.jsx';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
 
@@ -70,6 +70,61 @@ function RoutineWork({ employee, routine }) {
         </p>
       )}
     </>
+  );
+}
+
+const PRODUCTION_FLOW = ['Rara', 'Nino', 'Qila', 'Kamu', 'Saka', 'Mona', 'Arka'];
+
+function RoleGuide({ employee }) {
+  return (
+    <div className="role-guide">
+      <p className="role-summary">{employee.summary}</p>
+
+      <section className="role-group" aria-label="Tanggung jawab">
+        <h3 className="role-group-heading"><ClipboardList aria-hidden="true" />Tanggung jawab</h3>
+        <ul className="role-list">
+          {employee.responsibilities.map((item) => (
+            <li key={item}><Check aria-hidden="true" /><span>{item}</span></li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="role-group role-group-output" aria-label="Hasil">
+        <h3 className="role-group-heading"><PackageCheck aria-hidden="true" />Hasil</h3>
+        <p>{employee.output}</p>
+      </section>
+
+      <section className="role-group" aria-label="Beri tugas saat">
+        <h3 className="role-group-heading"><Send aria-hidden="true" />Beri tugas ke {employee.name} saat</h3>
+        <p>{employee.assignWhen}</p>
+      </section>
+
+      <section className="role-group" aria-label="Serah terima">
+        <h3 className="role-group-heading"><ArrowRight aria-hidden="true" />Serah terima</h3>
+        <p>{employee.handoff}</p>
+      </section>
+
+      <section className="role-flow" aria-label="Alur produksi">
+        <h3 className="role-group-heading"><Workflow aria-hidden="true" />Alur produksi</h3>
+        <ol className="role-flow-steps">
+          {PRODUCTION_FLOW.map((step) => (
+            <li key={step} className={step === employee.name ? 'current' : step === 'Kamu' ? 'owner' : ''}>
+              {step === 'Kamu' ? <UserCheck aria-hidden="true" /> : null}
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+        <p>
+          Tahap <strong>Konfirmasi</strong> milikmu: video final yang lolos QC kamu tonton,
+          lalu Setujui atau Minta revisi. Tidak ada yang dijadwalkan sebelum kamu setujui.
+        </p>
+        <p>
+          Kuro mengorkestrasi di belakang layar dan membagi eksekusi ke pekerja yang sesuai.
+          Kamu cukup memberi perintah ke pekerja terkait
+          {employee.id === 'long-form' ? ', dan untuk episode panjang utuh cukup ke Laras.' : '.'}
+        </p>
+      </section>
+    </div>
   );
 }
 
@@ -146,9 +201,7 @@ export default function EmployeePanel({ employee, status, tasks, routine, backen
           </form>
       </div> : null}
       {tab === 'role' ? <div className="tab-panel" role="tabpanel">
-          <ul className="responsibilities">
-            {employee.responsibilities.map((item) => <li key={item}>{item}</li>)}
-          </ul>
+          <RoleGuide employee={employee} />
       </div> : null}
       {tab === 'tasks' ? <div className="tab-panel task-groups" role="tabpanel">
           <section className="task-group task-group-routine" aria-label="Pekerjaan rutin">

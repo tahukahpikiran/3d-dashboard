@@ -351,8 +351,53 @@ p { margin-top: 0; }
 .status-dikerjakan { background: var(--status-working); }
 .status-persetujuan { background: var(--status-approval); }
 .status-gagal { background: var(--status-failed); }
-.responsibilities { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.responsibilities li { padding: 0.5rem 0; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+/* Tab Tanggung jawab: ringkasan peran, kelompok tanggung jawab/hasil/
+   beri tugas/serah terima, dan alur produksi. Aksen halus membedakan
+   kelompok tanpa kartu membulat; tahap Kamu ditandai khusus. */
+.role-guide { display: grid; gap: 0.85rem; }
+.role-summary { margin: 0; color: var(--heading); line-height: 1.65; }
+.role-group {
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent-secondary);
+  background: var(--sky-soft);
+  padding: 0.75rem 0.85rem;
+}
+.role-group-output { border-top-color: var(--accent); background: var(--mint-soft); }
+.role-group-heading {
+  display: flex; align-items: center; gap: 0.5rem;
+  margin: 0 0 0.55rem; color: var(--heading); font-size: 0.98rem;
+}
+.role-group-heading svg { width: 1.2rem; height: 1.2rem; flex: 0 0 auto; color: var(--accent-secondary); }
+.role-group-output .role-group-heading svg { color: var(--accent); }
+.role-group p, .role-flow p { margin: 0; color: var(--ink-soft); line-height: 1.6; }
+.role-list { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.role-list li { display: flex; align-items: flex-start; gap: 0.5rem; color: var(--ink-soft); line-height: 1.55; }
+.role-list svg { width: 1.05rem; height: 1.05rem; flex: 0 0 auto; margin-top: 0.18rem; color: var(--accent); }
+.role-flow {
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  padding: 0.75rem 0.85rem;
+  display: grid; gap: 0.6rem;
+}
+.role-flow .role-group-heading { margin-bottom: 0; }
+.role-flow .role-group-heading svg { color: var(--accent); }
+.role-flow-steps {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+  margin: 0; padding: 0; list-style: none;
+}
+.role-flow-steps li {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.28rem 0.55rem;
+  border: 1px solid var(--line-dark);
+  color: var(--ink-soft); font-size: 0.82rem; font-weight: 700;
+}
+.role-flow-steps li:not(:last-child)::after {
+  content: "→"; margin-left: 0.35rem; color: var(--accent-secondary); font-weight: 400;
+}
+.role-flow-steps li.current { border-color: var(--accent); color: var(--heading); background: var(--mint-soft); }
+.role-flow-steps li.owner { border-color: var(--accent-secondary); color: var(--accent-secondary); background: var(--sky-soft); }
+.role-flow-steps svg { width: 1rem; height: 1rem; flex: 0 0 auto; }
+.role-flow strong { color: var(--heading); }
 .templates { display: grid; gap: 0.45rem; margin-bottom: 0.85rem; }
 .templates button {
   padding: 0.58rem 0.68rem;
