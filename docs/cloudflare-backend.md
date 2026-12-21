@@ -336,3 +336,52 @@ Binding `TASKS_KV` dan semua secret yang sudah ada tidak berubah dan
 tidak perlu dibuat ulang. Sesudah Deploy, kabari Kuro agar endpoint
 diperiksa dan penjaga ringannya diaktifkan. Pemeriksaan cadangan tiap
 6 jam tetap jalan sebagai jaring pengaman bila penjaga macet.
+
+## Adegan Google Flow semi-otomatis
+
+Adegan kunci long-form digenerate manual oleh user di Google Flow memakai
+kredit gratis harian; Flow tidak punya API resmi dan tidak dibuat wrapper
+cookie/otomatisasi login. Dashboard tab Long-form menampilkan daftar
+adegan per bab dengan prompt siap salin, tombol Buka Google Flow, slot
+upload klip MP4 hasil unduhan (maks 24 MB, tersimpan sebagai attachment
+KV), preview klip, serta keputusan Setujui / Minta generate ulang per
+adegan. Data adegan di KV privat `flow-scenes`; `GET /flow-scenes` hanya
+sesi login. Kuro menulis daftar/prompt lewat `PUT /flow-scenes` dan
+`PATCH /flow-scenes/:episodeId/:sceneId` dengan token khusus Kuro,
+membaca metadata lewat `GET /kuro/flow-scenes`, dan mengunduh klip
+terupload lewat `GET /kuro/flow-scenes/:episodeId/:sceneId/clip` untuk QC
+dan perakitan. Kuro tidak bisa menyetujui adegan; sinkronisasi dan patch
+mempertahankan status, klip, catatan, dan riwayat keputusan user. Upload
+klip dan keputusan user menaikkan penanda wake-version dan menulis entri
+log proses otomatis.
+
+Seed paket Episode 1 (18 adegan kunci, 8 detik per klip) ada di
+`docs/flow-scenes-episode-01-seed.json`. Pasang setelah Worker terbaru
+terdeploy:
+
+```text
+python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py flow-sync docs/flow-scenes-episode-01-seed.json
+```
+
+Sebelum Worker terbaru terdeploy, endpoint adegan Flow menjawab 404 dan
+dashboard menampilkan catatan menunggu deploy, bukan error mentah.
+Mengaktifkan versi Worker ini sama seperti di atas: tempel seluruh isi
+terbaru `backend/cloudflare-worker.js`, lalu Deploy; binding dan secret
+yang sudah ada tidak berubah dan tidak ada secret baru.
+
+Mengurangi upload manual: Flow hanya menyediakan Download aset/proyek
+ZIP, Share link, dan upload YouTube; tidak ada simpan langsung ke Drive,
+jadi tidak dibuat watcher Drive yang tetap mengharuskan download lalu
+upload ke Drive. Jalur yang dibangun: user mengunduh ZIP
+project/collection Flow sekali setelah generate hari itu dan mengupload
+ZIP itu sekali di tab Long-form. Ekstraksi dilakukan di browser dashboard
+(bukan Worker gratis): batas ZIP 150 MB dan 60 entri, hanya MP4 maks
+24 MB per klip dengan signature ftyp valid, nama entri hanya basename
+(anti path traversal). Dashboard memasangkan klip urut nama file ke
+adegan menunggu urut prioritas, user memeriksa/mengubah pasangan di
+preview, dan hanya setelah konfirmasi MP4 hasil ekstrak diupload
+otomatis ke slot adegan masing-masing. Slot upload MP4 tunggal tetap ada.
+Link Share Flow per adegan bisa dicatat sebagai metadata cadangan lewat
+`POST /flow-scenes/:episodeId/:sceneId/share-link` (sesi login, hanya
+host labs.google/flow.google); link tidak pernah di-fetch atau di-scrape,
+dan klip tetap perlu diupload agar bisa dirakit.

@@ -64,6 +64,57 @@ export async function decideLongformGate(config, episodeId, stageKey, decision, 
 
 export const LONGFORM_GATE_KEYS = ['persetujuan_gaya', 'konfirmasi_final'];
 
+/**
+ * Adegan Google Flow semi-otomatis. Flow tidak punya API resmi, jadi
+ * dashboard hanya menyiapkan prompt dan menerima klip hasil generate
+ * manual user. Semua panggilan memakai sesi login; token tidak di URL.
+ */
+export const GOOGLE_FLOW_URL = 'https://labs.google/fx/tools/flow';
+
+export async function fetchFlowScenes(config, episodeId) {
+  if (!backendReady(config)) return null;
+  return productionFetch(config, `/flow-scenes?episodeId=${encodeURIComponent(episodeId)}`);
+}
+
+/** Upload klip MP4 hasil Flow ke slot adegan; maks 24MB, dicek Worker. */
+export async function uploadFlowClip(config, episodeId, sceneId, file) {
+  const path = `/flow-scenes/${encodeURIComponent(episodeId)}/${encodeURIComponent(sceneId)}/upload`;
+  const response = await fetch(`${config.url.replace(/\/$/, '')}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'video/mp4',
+      Authorization: `Bearer ${config.token}`,
+      'X-File-Name': encodeURIComponent(file.name),
+    },
+    body: file,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.message || `Upload ditolak backend (${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+/** Catat link Share Flow sebagai metadata cadangan; tidak di-fetch. */
+export async function saveFlowShareLink(config, episodeId, sceneId, url) {
+  const path = `/flow-scenes/${encodeURIComponent(episodeId)}/${encodeURIComponent(sceneId)}/share-link`;
+  return productionFetch(config, path, {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+  });
+}
+
+/** Keputusan per adegan: approve atau regenerate; hanya sesi login. */
+export async function decideFlowScene(config, episodeId, sceneId, decision, note = '') {
+  const path = `/flow-scenes/${encodeURIComponent(episodeId)}/${encodeURIComponent(sceneId)}/${decision}`;
+  return productionFetch(config, path, {
+    method: 'POST',
+    body: JSON.stringify({ note }),
+  });
+}
+
 export function pendingLongformGateCount(episodes) {
   return (episodes || []).reduce(
     (total, episode) => total + (episode.stages || []).filter(

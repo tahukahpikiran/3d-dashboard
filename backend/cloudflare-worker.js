@@ -52,6 +52,18 @@
 // konfirmasi batch otomatis menambah entri dari Worker. Aksi Kuro di
 // sini tidak menaikkan penanda wake-version.
 //
+// Adegan Google Flow semi-otomatis: daftar adegan kunci per episode di KV
+// privat 'flow-scenes'. Kuro menulis daftar/prompt lewat PUT/PATCH
+// /flow-scenes (KURO_TOKEN) dan membaca metadata + mengunduh klip lewat
+// GET /kuro/flow-scenes. Sesi dashboard membaca GET /flow-scenes, mengunggah
+// klip hasil generate manual di Google Flow (POST .../upload, MP4 maks
+// 24MB, tersimpan sebagai attachment KV), dan memutuskan Setujui / Minta
+// generate ulang per adegan. Upload dan keputusan user menaikkan
+// wake-version dan menulis log proses. Kuro tidak bisa menyetujui adegan
+// sendiri: status disetujui hanya dari sesi dashboard, dan sinkronisasi
+// Kuro mempertahankan status, klip, dan riwayat keputusan yang sudah ada.
+// Flow tidak punya API resmi; tidak ada wrapper cookie/otomatisasi login.
+//
 // Lampiran hasil tugas: PUT/DELETE /attachments/:key hanya KURO_TOKEN,
 // GET hanya sesi dashboard. Isi di KV 'attachment:<key>' dan metadata
 // (nama, tipe, ukuran, waktu) di 'attachment-meta:<key>'. Tugas menunjuk
@@ -75,7 +87,7 @@
 const CORS = {
   'Access-Control-Allow-Origin': 'https://tahukahpikiran.github.io',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type,Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-File-Name',
 };
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
@@ -1074,6 +1086,97 @@ async function handleAttachment(req, env, key, session, kuro) {
   return json({ error: 'not found' }, 404);
 }
 
+const FLOW_SCENE_STATUSES = ['menunggu_generate', 'terupload', 'disetujui', 'generate_ulang'];
+async function readFlowScenes(env) {
+  const raw = await env.TASKS_KV.get('flow-scenes');
+  const list = raw ? JSON.parse(raw) : [];
+  return Array.isArray(list) ? list : [];
+}
+async function writeFlowScenes(env, scenes) {
+  await env.TASKS_KV.put('flow-scenes', JSON.stringify(scenes.slice(-400)));
+}
+function cleanFlowDecision(item) {
+  if (!item || !['approve', 'regenerate', 'upload'].includes(item.decision)) return null;
+  return {
+    decision: item.decision,
+    note: cleanText(item.note, 2000),
+    at: cleanDate(item.at, new Date().toISOString()),
+  };
+}
+// Membersihkan adegan dari Kuro. Field milik user (status, klip, catatan,
+// riwayat keputusan, waktu upload/setujui) tidak diambil dari payload Kuro;
+// pemanggil menggabungkannya dari data lama agar keputusan user tidak
+// tertimpa sinkronisasi.
+function cleanFlowScene(scene, now) {
+  if (!scene || typeof scene !== 'object') return null;
+  const id = cleanText(scene.id, 80).trim();
+  const episodeId = cleanText(scene.episodeId, 80).trim();
+  const chapterId = cleanText(scene.chapterId, 80).trim();
+  const title = cleanText(scene.title, 200).trim();
+  const prompt = cleanText(scene.prompt, 4000).trim();
+  if (!/^[A-Za-z0-9._-]{1,80}$/.test(id)) return null;
+  if (!/^[A-Za-z0-9._-]{1,80}$/.test(episodeId)) return null;
+  if (!/^[A-Za-z0-9._-]{1,80}$/.test(chapterId)) return null;
+  if (!title || !prompt) return null;
+  const duration = Number(scene.durationSeconds);
+  const order = Number(scene.order);
+  const priority = Number(scene.priority);
+  return {
+    id,
+    episodeId,
+    chapterId,
+    order: Number.isFinite(order) ? Math.max(0, Math.min(Math.floor(order), 999)) : 0,
+    title,
+    durationSeconds: Number.isFinite(duration) ? Math.max(1, Math.min(duration, 60)) : 8,
+    prompt,
+    negativePrompt: cleanText(scene.negativePrompt, 1000),
+    consistencyNote: cleanText(scene.consistencyNote, 2000),
+    priority: Number.isFinite(priority) && priority > 0 ? Math.min(Math.floor(priority), 999) : null,
+    qcNote: cleanText(scene.qcNote, 2000),
+    createdAt: cleanDate(scene.createdAt, now),
+    updatedAt: now,
+  };
+}
+function mergeFlowScene(cleaned, existing, now) {
+  if (!existing) {
+    return {
+      ...cleaned,
+      status: 'menunggu_generate',
+      clip: null,
+      flowShareUrl: '',
+      userNote: '',
+      decisions: [],
+      uploadedAt: null,
+      approvedAt: null,
+    };
+  }
+  return {
+    ...cleaned,
+    createdAt: existing.createdAt || cleaned.createdAt,
+    status: FLOW_SCENE_STATUSES.includes(existing.status) ? existing.status : 'menunggu_generate',
+    clip: existing.clip || null,
+    flowShareUrl: cleanFlowShareUrl(existing.flowShareUrl),
+    userNote: cleanText(existing.userNote, 2000),
+    decisions: Array.isArray(existing.decisions) ? existing.decisions.slice(-20) : [],
+    uploadedAt: cleanDate(existing.uploadedAt),
+    approvedAt: cleanDate(existing.approvedAt),
+    updatedAt: now,
+  };
+}
+const flowSceneKey = (scene) => `${scene.episodeId}/${scene.id}`;
+// Link Share Flow hanya metadata cadangan dari user. Tidak pernah di-fetch
+// atau di-scrape backend; hanya host resmi Flow yang diterima.
+function cleanFlowShareUrl(value) {
+  const raw = cleanText(value, 500).trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return '';
+    if (!['labs.google', 'flow.google'].includes(parsed.hostname)) return '';
+    return parsed.toString();
+  } catch { return ''; }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -1425,6 +1528,221 @@ export default {
       await writeLongform(env, episodes);
       await audit(env, { event: 'longform_update', episodeId: episode.id, stage: episode.stage });
       return json({ episode });
+    }
+    if (url.pathname === '/flow-scenes' && req.method === 'GET') {
+      if (!session) return json({ error: 'unauthorized' }, 401);
+      const episodeId = cleanText(url.searchParams.get('episodeId'), 80).trim();
+      const scenes = (await readFlowScenes(env))
+        .filter((scene) => !episodeId || scene.episodeId === episodeId)
+        .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
+      return json({ scenes });
+    }
+    if (url.pathname === '/kuro/flow-scenes' && req.method === 'GET') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const episodeId = cleanText(url.searchParams.get('episodeId'), 80).trim();
+      const scenes = (await readFlowScenes(env))
+        .filter((scene) => !episodeId || scene.episodeId === episodeId)
+        .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
+      return json({ scenes });
+    }
+    if (url.pathname === '/flow-scenes' && req.method === 'PUT') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => null);
+      const list = Array.isArray(body) ? body : body?.scenes;
+      if (!Array.isArray(list) || list.length > 400) return json({ error: 'invalid flow scenes' }, 400);
+      const now = new Date().toISOString();
+      const cleaned = list.map((scene) => cleanFlowScene(scene, now));
+      if (cleaned.some((scene) => !scene)) return json({ error: 'invalid flow scene item' }, 400);
+      if (new Set(cleaned.map(flowSceneKey)).size !== cleaned.length) {
+        return json({ error: 'duplicate flow scene id' }, 400);
+      }
+      const existing = await readFlowScenes(env);
+      const byKey = new Map(existing.map((scene) => [flowSceneKey(scene), scene]));
+      // Episode yang tidak ikut sinkronisasi dipertahankan; episode yang
+      // ikut diganti daftarnya, tetapi status/klip/keputusan user per
+      // adegan yang sama selalu dipertahankan.
+      const touchedEpisodes = new Set(cleaned.map((scene) => scene.episodeId));
+      const kept = existing.filter((scene) => !touchedEpisodes.has(scene.episodeId));
+      const scenes = [
+        ...kept,
+        ...cleaned.map((scene) => mergeFlowScene(scene, byKey.get(flowSceneKey(scene)), now)),
+      ].sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
+      await writeFlowScenes(env, scenes);
+      await audit(env, { event: 'flow_scenes_sync', count: cleaned.length });
+      return json({ scenes: scenes.filter((scene) => touchedEpisodes.has(scene.episodeId)) });
+    }
+    const flowClipDownload = url.pathname.match(/^\/kuro\/flow-scenes\/([^/]+)\/([^/]+)\/clip$/);
+    if (flowClipDownload && req.method === 'GET') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const scenes = await readFlowScenes(env);
+      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowClipDownload[1])
+        && item.id === decodeURIComponent(flowClipDownload[2]));
+      if (!scene?.clip?.key) return json({ error: 'not found' }, 404);
+      const stored = await env.TASKS_KV.get(`attachment:${scene.clip.key}`, 'arrayBuffer');
+      if (!stored) return json({ error: 'not found' }, 404);
+      return new Response(stored, {
+        headers: {
+          'Content-Type': 'video/mp4',
+          'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(scene.clip.name || `${scene.id}.mp4`)}`,
+          'Content-Length': String(stored.byteLength),
+          ...CORS, ...SECURITY,
+        },
+      });
+    }
+    const flowUpload = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/upload$/);
+    if (flowUpload && req.method === 'POST') {
+      if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      const scenes = await readFlowScenes(env);
+      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowUpload[1])
+        && item.id === decodeURIComponent(flowUpload[2]));
+      if (!scene) return json({ error: 'not found' }, 404);
+      const name = cleanAttachmentName(req.headers.get('X-File-Name') || '');
+      const declaredType = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+      if (attachmentExtension(name) !== 'mp4' || declaredType !== 'video/mp4') {
+        return json({
+          error: 'clip_type_not_allowed',
+          message: 'Klip adegan hanya boleh file MP4 hasil unduhan Google Flow.',
+        }, 415);
+      }
+      const declared = Number(req.headers.get('Content-Length')) || 0;
+      if (declared > PREVIEW_MAX_BYTES) return json({ error: 'clip_too_large', maxBytes: PREVIEW_MAX_BYTES }, 413);
+      const bytes = await req.arrayBuffer();
+      if (!bytes.byteLength) return json({ error: 'empty clip' }, 400);
+      if (bytes.byteLength > PREVIEW_MAX_BYTES) return json({ error: 'clip_too_large', maxBytes: PREVIEW_MAX_BYTES }, 413);
+      if (!attachmentBytesLookValid(bytes, 'mp4')) {
+        return json({ error: 'clip_content_mismatch', message: 'Isi file bukan MP4 yang valid.' }, 415);
+      }
+      const now = new Date().toISOString();
+      const key = `flow-${scene.episodeId}-${scene.id}-${Date.now()}`.slice(0, 120);
+      const clip = {
+        key, name, contentType: 'video/mp4', kind: 'video',
+        size: bytes.byteLength, uploadedAt: now,
+      };
+      const oldKey = scene.clip?.key;
+      await env.TASKS_KV.put(`attachment:${key}`, bytes);
+      await env.TASKS_KV.put(`attachment-meta:${key}`, JSON.stringify(clip));
+      scene.clip = clip;
+      scene.status = 'terupload';
+      scene.uploadedAt = now;
+      scene.approvedAt = null;
+      scene.decisions = [...(scene.decisions || []), { decision: 'upload', note: name, at: now }].slice(-20);
+      scene.updatedAt = now;
+      await writeFlowScenes(env, scenes);
+      if (oldKey && oldKey !== key) {
+        await env.TASKS_KV.delete(`attachment:${oldKey}`);
+        await env.TASKS_KV.delete(`attachment-meta:${oldKey}`);
+      }
+      await audit(env, {
+        event: 'flow_clip_upload', ip: clientIp(req),
+        episodeId: scene.episodeId, sceneId: scene.id, size: bytes.byteLength,
+      });
+      await appendActivity(env, {
+        employeeId: 'user', scope: 'longform', refId: scene.episodeId,
+        title: `Klip Flow terupload: ${scene.title}`.slice(0, 120),
+        detail: `Adegan ${scene.id} menunggu QC dan keputusan Setujui / Minta generate ulang.`,
+        status: 'menunggu_konfirmasi',
+        attachments: [clip],
+      });
+      await bumpWakeVersion(env);
+      return json({ scene });
+    }
+    const flowShareLink = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/share-link$/);
+    if (flowShareLink && req.method === 'POST') {
+      if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      const scenes = await readFlowScenes(env);
+      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowShareLink[1])
+        && item.id === decodeURIComponent(flowShareLink[2]));
+      if (!scene) return json({ error: 'not found' }, 404);
+      const body = await req.json().catch(() => ({}));
+      const shareUrl = cleanFlowShareUrl(body?.url);
+      if (!shareUrl) {
+        return json({
+          error: 'invalid_share_url',
+          message: 'Link Share harus URL https resmi Google Flow (labs.google atau flow.google).',
+        }, 400);
+      }
+      const now = new Date().toISOString();
+      scene.flowShareUrl = shareUrl;
+      scene.updatedAt = now;
+      await writeFlowScenes(env, scenes);
+      await audit(env, {
+        event: 'flow_share_link', ip: clientIp(req),
+        episodeId: scene.episodeId, sceneId: scene.id,
+      });
+      await appendActivity(env, {
+        employeeId: 'user', scope: 'longform', refId: scene.episodeId,
+        title: `Link Share Flow dicatat: ${scene.title}`.slice(0, 120),
+        detail: 'Metadata cadangan saja; klip tetap perlu diupload agar bisa dirakit.',
+        status: 'info',
+      });
+      await bumpWakeVersion(env);
+      return json({ scene });
+    }
+    const flowDecision = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/(approve|regenerate)$/);
+    if (flowDecision && req.method === 'POST') {
+      if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      const scenes = await readFlowScenes(env);
+      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowDecision[1])
+        && item.id === decodeURIComponent(flowDecision[2]));
+      if (!scene) return json({ error: 'not found' }, 404);
+      const body = await req.json().catch(() => ({}));
+      const note = cleanText(body?.note, 2000);
+      const approve = flowDecision[3] === 'approve';
+      if (approve && !scene.clip) {
+        return json({ error: 'no_clip', message: 'Upload klipnya dulu sebelum menyetujui adegan ini.' }, 409);
+      }
+      if (!approve && !note.trim()) {
+        return json({ error: 'note_required', message: 'Tulis catatan generate ulangnya dulu.' }, 400);
+      }
+      const now = new Date().toISOString();
+      scene.status = approve ? 'disetujui' : 'generate_ulang';
+      scene.approvedAt = approve ? now : null;
+      scene.userNote = approve ? scene.userNote : note;
+      scene.decisions = [...(scene.decisions || []), {
+        decision: flowDecision[3], note, at: now,
+      }].slice(-20);
+      scene.updatedAt = now;
+      await writeFlowScenes(env, scenes);
+      await audit(env, {
+        event: approve ? 'flow_scene_disetujui' : 'flow_scene_generate_ulang',
+        ip: clientIp(req), episodeId: scene.episodeId, sceneId: scene.id,
+      });
+      await appendActivity(env, {
+        employeeId: 'user', scope: 'longform', refId: scene.episodeId,
+        title: approve
+          ? `Adegan Flow disetujui: ${scene.title}`.slice(0, 120)
+          : `Generate ulang diminta: ${scene.title}`.slice(0, 120),
+        detail: note || `Adegan ${scene.id}`,
+        status: approve ? 'selesai' : 'revisi',
+      });
+      await bumpWakeVersion(env);
+      return json({ scene });
+    }
+    const flowPatch = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)$/);
+    if (flowPatch && req.method === 'PATCH') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const body = await req.json().catch(() => null);
+      if (!body || typeof body !== 'object') return json({ error: 'invalid patch' }, 400);
+      const scenes = await readFlowScenes(env);
+      const index = scenes.findIndex((item) => item.episodeId === decodeURIComponent(flowPatch[1])
+        && item.id === decodeURIComponent(flowPatch[2]));
+      if (index < 0) return json({ error: 'not found' }, 404);
+      const existing = scenes[index];
+      const now = new Date().toISOString();
+      const cleaned = cleanFlowScene({
+        ...existing, ...body, id: existing.id, episodeId: existing.episodeId,
+      }, now);
+      if (!cleaned) return json({ error: 'invalid flow scene item' }, 400);
+      // Kuro hanya boleh mengembalikan adegan ke menunggu_generate setelah
+      // QC, misalnya prompt diperbaiki. Menyetujui tetap milik user.
+      const merged = mergeFlowScene(cleaned, existing, now);
+      if (body.status === 'menunggu_generate' && existing.status !== 'disetujui') {
+        merged.status = 'menunggu_generate';
+      }
+      scenes[index] = merged;
+      await writeFlowScenes(env, scenes);
+      await audit(env, { event: 'flow_scene_update', episodeId: merged.episodeId, sceneId: merged.id });
+      return json({ scene: merged });
     }
     const attachmentMatch = url.pathname.match(/^\/attachments\/([A-Za-z0-9._-]{1,120})$/);
     if (attachmentMatch && ['PUT', 'GET', 'DELETE'].includes(req.method)) {
