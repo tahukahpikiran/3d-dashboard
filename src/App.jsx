@@ -11,7 +11,7 @@ import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
 import { fetchChannelData } from './adapters/channelData.js';
 import { fetchLiveChannel, fetchWorkSchedules, fetchYouTubeQueue, mergeLiveChannelData } from './adapters/liveChannel.js';
-import { activityLabelByEmployee, deriveActivityLog, fetchActivity, fetchActivitySummary, fetchBatches, fetchLongform, mergeActivityLog, pendingConfirmationCount, pendingLongformGateCount } from './adapters/production.js';
+import { activityLabelByEmployee, deriveActivityLog, fetchActivity, fetchActivitySummary, fetchBatches, fetchLongform, isGateManagedTask, mergeActivityLog, pendingConfirmationCount, pendingLongformGateCount } from './adapters/production.js';
 import { windowBatches, windowSchedules } from './batchSelection.js';
 import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
 
@@ -303,7 +303,9 @@ export default function App() {
     [allTasks, routineByEmployee],
   );
   const activeCount = allTasks.filter((task) => ['menunggu', 'dikerjakan'].includes(task.status)).length;
-  const approvalCount = allTasks.filter((task) => task.status === 'persetujuan').length;
+  const approvalCount = allTasks.filter(
+    (task) => task.status === 'persetujuan' && !isGateManagedTask(task, longformEpisodes),
+  ).length;
   const productionCount = pendingConfirmationCount(batches) + pendingLongformGateCount(longformEpisodes);
 
   const updateTask = useCallback((taskId, changes) => {
@@ -361,7 +363,10 @@ export default function App() {
     setState((current) => ({ ...current, tasks: [...current.tasks, task] }));
     try {
       const data = await postBackendTask(backendConfig, task);
-      if (data?.task?.status === 'persetujuan' || data?.task?.sensitive) {
+      if (data?.task?.gateManaged || data?.task?.longformEpisodeId) {
+        updateTask(task.id, { gateManaged: true, longformEpisodeId: data.task.longformEpisodeId });
+        showToast(`Tugas terkirim ke ${selectedEmployee.name}. Keputusannya cukup di gerbang Long-form, tidak ada persetujuan kedua.`, 'success');
+      } else if (data?.task?.status === 'persetujuan' || data?.task?.sensitive) {
         updateTask(task.id, { status: 'persetujuan' });
         showToast(`Tugas terkirim ke ${selectedEmployee.name}, menunggu persetujuanmu di Papan tugas.`, 'warn');
       } else {

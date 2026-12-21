@@ -887,6 +887,73 @@ async function readLongform(env) {
 async function writeLongform(env, episodes) {
   await env.TASKS_KV.put('longform-episodes', JSON.stringify(episodes.slice(-24)));
 }
+// Satu keputusan, satu gerbang: tugas produksi yang terhubung episode
+// long-form tidak punya persetujuan sendiri di Papan tugas. Keputusannya
+// hanya gerbang Persetujuan gaya / Konfirmasi final di tab Long-form,
+// dan keputusan gerbang menyinkronkan status tugas terkait otomatis.
+function matchLongformEpisode(task, episodes) {
+  if (!task || !episodes.length) return null;
+  if (task.longformEpisodeId) {
+    const linked = episodes.find((episode) => episode.id === task.longformEpisodeId);
+    if (linked) return linked;
+  }
+  const text = `${task.title || ''} ${task.instruction || ''}`.toLowerCase();
+  const byName = episodes.find((episode) => (
+    (episode.code && text.includes(String(episode.code).toLowerCase()))
+    || (episode.title && text.includes(String(episode.title).toLowerCase()))
+  ));
+  if (byName) return byName;
+  const episodeNumber = text.match(/episode\s*0*(\d+)/);
+  if (episodeNumber) {
+    const byNumber = episodes.find((episode) => {
+      const idNumber = String(episode.id).match(/episode-0*(\d+)/);
+      const codeNumber = String(episode.code || '').match(/0*(\d+)/);
+      return (idNumber && Number(idNumber[1]) === Number(episodeNumber[1]))
+        || (codeNumber && Number(codeNumber[1]) === Number(episodeNumber[1]));
+    });
+    if (byNumber) return byNumber;
+  }
+  if (task.employeeId === 'laras' && /long-?form|episode/.test(text) && episodes.length === 1) {
+    return episodes[0];
+  }
+  return null;
+}
+function pendingLongformGate(episode) {
+  return episode?.stages?.find(
+    (stage) => LONGFORM_GATE_KEYS.includes(stage.key) && stage.status === 'menunggu_konfirmasi',
+  ) || null;
+}
+function annotateLongformTask(task, episodes) {
+  const episode = matchLongformEpisode(task, episodes);
+  if (!episode) return task;
+  const gate = pendingLongformGate(episode);
+  return {
+    ...task,
+    longformEpisodeId: episode.id,
+    gateManaged: true,
+    longformGate: gate
+      ? { episodeId: episode.id, stageKey: gate.key, label: gate.label, status: gate.status }
+      : { episodeId: episode.id, stageKey: episode.stage, label: '', status: 'tidak_ada_gerbang_menunggu' },
+  };
+}
+async function syncLongformTasksAfterGate(env, episode, stage, approve, note, now) {
+  const tasks = await readTasks(env);
+  let changed = false;
+  for (const task of tasks) {
+    const linked = matchLongformEpisode(task, [episode]);
+    if (!linked || task.status === 'selesai') continue;
+    task.longformEpisodeId = episode.id;
+    task.gateManaged = true;
+    task.status = 'dikerjakan';
+    task.result = approve
+      ? `${stage.label} disetujui di gerbang Long-form. Produksi lanjut tanpa persetujuan kedua.`
+      : `Revisi diminta pada ${stage.label} di gerbang Long-form.${note ? ` Catatan: ${note}` : ''}`;
+    task.updatedAt = now;
+    changed = true;
+  }
+  if (changed) await writeTasks(env, tasks);
+  return changed;
+}
 function cleanEmployeeIds(value, fallback) {
   const list = Array.isArray(value) ? value : (fallback ? [fallback] : []);
   const cleaned = [...new Set(list.map((item) => cleanText(item, 40).trim()).filter(Boolean))];
@@ -1579,6 +1646,7 @@ export default {
       );
       episode.updatedAt = now;
       await writeLongform(env, episodes);
+      await syncLongformTasksAfterGate(env, episode, stage, approve, note, now);
       await audit(env, {
         event: approve ? 'longform_gate_disetujui' : 'longform_gate_revisi',
         ip: clientIp(req), episodeId: episode.id, stageKey: stage.key,
@@ -2232,7 +2300,9 @@ export default {
     }
     if (url.pathname === '/tasks' && req.method === 'GET') {
       if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
-      return json({ tasks: await readTasks(env) });
+      const episodes = await readLongform(env);
+      const tasks = (await readTasks(env)).map((task) => annotateLongformTask(task, episodes));
+      return json({ tasks });
     }
     if (url.pathname === '/tasks' && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
@@ -2242,7 +2312,16 @@ export default {
       const body = await req.json().catch(() => null);
       if (!body?.id || !body?.title || !body?.employeeId) return json({ error: 'invalid task' }, 400);
       const text = `${body.title} ${body.instruction || ''}`.toLowerCase();
-      const sensitive = SENSITIVE.some((word) => text.includes(word));
+      const episodes = await readLongform(env);
+      const linkedEpisode = matchLongformEpisode({
+        employeeId: String(body.employeeId),
+        title: String(body.title),
+        instruction: String(body.instruction || ''),
+        longformEpisodeId: typeof body.longformEpisodeId === 'string' ? body.longformEpisodeId : '',
+      }, episodes);
+      // Tugas terhubung episode keputusannya di gerbang Long-form saja,
+      // jadi kata sensitif tidak lagi membuatnya menunggu persetujuan kedua.
+      const sensitive = !linkedEpisode && SENSITIVE.some((word) => text.includes(word));
       const tasks = await readTasks(env);
       const task = {
         id: String(body.id), employeeId: String(body.employeeId),
@@ -2251,6 +2330,7 @@ export default {
         priority: ['rendah', 'normal', 'tinggi'].includes(body.priority) ? body.priority : 'normal',
         status: sensitive ? 'persetujuan' : 'menunggu',
         sensitive,
+        ...(linkedEpisode ? { longformEpisodeId: linkedEpisode.id, gateManaged: true } : {}),
         result: '',
         resultAttachments: [],
         createdBy: { ip: clientIp(req), ua: clientUa(req) },
@@ -2276,6 +2356,10 @@ export default {
       const tasks = await readTasks(env);
       const task = tasks.find((t) => t.id === decodeURIComponent(decisionMatch[1]));
       if (!task) return json({ error: 'not found' }, 404);
+      const linkedEpisode = matchLongformEpisode(task, await readLongform(env));
+      if (linkedEpisode) {
+        return json({ error: 'gate_managed', longformEpisodeId: linkedEpisode.id }, 409);
+      }
       if (task.status !== 'persetujuan') return json({ error: 'not_pending_approval', status: task.status }, 409);
       const approve = decisionMatch[2] === 'approve';
       task.status = approve ? 'menunggu' : 'gagal';
@@ -2303,7 +2387,20 @@ export default {
       const task = tasks.find((t) => t.id === decodeURIComponent(match[1]));
       if (!task) return json({ error: 'not found' }, 404);
       const before = task.status;
-      if (['menunggu', 'dikerjakan', 'persetujuan', 'selesai', 'gagal'].includes(body.status)) task.status = body.status;
+      if (typeof body.longformEpisodeId === 'string' && body.longformEpisodeId) {
+        task.longformEpisodeId = body.longformEpisodeId.slice(0, 80);
+        task.gateManaged = true;
+      }
+      const linkedEpisode = matchLongformEpisode(task, await readLongform(env));
+      if (linkedEpisode) {
+        task.longformEpisodeId = linkedEpisode.id;
+        task.gateManaged = true;
+      }
+      if (['menunggu', 'dikerjakan', 'persetujuan', 'selesai', 'gagal'].includes(body.status)) {
+        // Tugas terhubung episode tidak boleh kembali menunggu persetujuan
+        // kedua; gerbang Long-form satu-satunya tempat keputusan.
+        task.status = linkedEpisode && body.status === 'persetujuan' ? 'dikerjakan' : body.status;
+      }
       if (typeof body.result === 'string') task.result = body.result.slice(0, 8000);
       if (body.resultAttachments !== undefined || body.resultAttachment !== undefined) {
         const list = body.resultAttachments !== undefined

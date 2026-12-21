@@ -65,6 +65,50 @@ export async function decideLongformGate(config, episodeId, stageKey, decision, 
 export const LONGFORM_GATE_KEYS = ['persetujuan_gaya', 'konfirmasi_final'];
 
 /**
+ * Satu keputusan, satu gerbang: tugas produksi yang terhubung episode
+ * long-form tidak punya tombol persetujuan sendiri. Kartunya hanya
+ * menautkan ke gerbang Persetujuan gaya / Konfirmasi final di tab
+ * Long-form, dan keputusan gerbang menyinkronkan status tugasnya.
+ */
+export function longformEpisodeForTask(task, episodes) {
+  if (!task || !episodes?.length) return null;
+  if (task.longformEpisodeId) {
+    const linked = episodes.find((episode) => episode.id === task.longformEpisodeId);
+    if (linked) return linked;
+  }
+  const text = `${task.title || ''} ${task.instruction || ''}`.toLowerCase();
+  const byName = episodes.find((episode) => (
+    (episode.code && text.includes(String(episode.code).toLowerCase()))
+    || (episode.title && text.includes(String(episode.title).toLowerCase()))
+  ));
+  if (byName) return byName;
+  const episodeNumber = text.match(/episode\s*0*(\d+)/);
+  if (episodeNumber) {
+    const byNumber = episodes.find((episode) => {
+      const idNumber = String(episode.id).match(/episode-0*(\d+)/);
+      return idNumber && Number(idNumber[1]) === Number(episodeNumber[1]);
+    });
+    if (byNumber) return byNumber;
+  }
+  if (task.employeeId === 'laras' && /long-?form|episode/.test(text) && episodes.length === 1) {
+    return episodes[0];
+  }
+  return null;
+}
+
+export function isGateManagedTask(task, episodes) {
+  return Boolean(task?.gateManaged || longformEpisodeForTask(task, episodes));
+}
+
+export function pendingGateForTask(task, episodes) {
+  const episode = longformEpisodeForTask(task, episodes);
+  const gate = episode?.stages?.find(
+    (stage) => LONGFORM_GATE_KEYS.includes(stage.key) && stage.status === 'menunggu_konfirmasi',
+  );
+  return gate ? { episode, gate } : null;
+}
+
+/**
  * Adegan Google Flow. Flow tidak punya API resmi, jadi dashboard
  * menyiapkan prompt, mencatat perintah generate serba cloud untuk Kuro
  * (eksekusi di browser cloud Kuro, bukan script di dashboard), dan

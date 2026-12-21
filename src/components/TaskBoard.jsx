@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Activity, BadgeCheck, Clapperboard, Layers, ListTodo, Trash2 } from 'lucide-react';
 import { PRIORITY, STATUS } from '../constants.js';
-import { pendingConfirmationCount, pendingLongformGateCount } from '../adapters/production.js';
+import { isGateManagedTask, pendingConfirmationCount, pendingGateForTask, pendingLongformGateCount } from '../adapters/production.js';
 import ActivityLogPanel from './ActivityLogPanel.jsx';
 import { BatchSummary, ConfirmationQueue } from './ProductionPanel.jsx';
 import { windowBatches } from '../batchSelection.js';
@@ -14,7 +14,11 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
   const employeeById = (id) => employees.find((employee) => employee.id === id) ?? employees[0];
   const pendingCount = pendingConfirmationCount(batches);
   const longformGateCount = pendingLongformGateCount(longformEpisodes);
-  const decisionCount = tasks.filter((task) => task.status === 'persetujuan').length;
+  // Tugas terhubung episode keputusannya di gerbang Long-form, jadi
+  // tidak dihitung sebagai persetujuan kedua di Papan tugas.
+  const decisionCount = tasks.filter(
+    (task) => task.status === 'persetujuan' && !isGateManagedTask(task, longformEpisodes),
+  ).length;
   // Default: Konfirmasi bila ada final menunggu, selain itu Batch.
   // Begitu user memilih tab sendiri, pilihannya dipertahankan.
   const [pickedTab, setPickedTab] = useState(null);
@@ -139,6 +143,9 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
             </div>
           ) : ORDER.map((status) => {
             const group = tasks
+              .map((task) => (isGateManagedTask(task, longformEpisodes) && task.status === 'persetujuan'
+                ? { ...task, status: 'dikerjakan' }
+                : task))
               .filter((task) => task.status === status)
               .slice()
               .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -149,6 +156,8 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
                 <div className="task-list">
                   {group.map((task) => {
                     const employee = employeeById(task.employeeId);
+                    const gateManaged = isGateManagedTask(task, longformEpisodes);
+                    const pendingGate = gateManaged ? pendingGateForTask(task, longformEpisodes) : null;
                     return (
                       <article className="task" key={task.id}>
                         <div className="task-main">
@@ -157,7 +166,9 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
                             <span className="employee-tag" style={{ '--employee': employee.color }}>{employee.name} · {employee.role}</span>
                             <span>Prioritas {PRIORITY[task.priority] ?? task.priority}</span>
                             {task.source === 'kuro' ? <span>Dari Kuro</span> : <span>Lokal</span>}
-                            {(task.sensitive || task.status === 'persetujuan') ? <span className="status status-persetujuan">Butuh persetujuan</span> : null}
+                            {gateManaged
+                              ? <span className="status status-persetujuan">{pendingGate ? `Keputusan di gerbang ${pendingGate.gate.label}` : 'Keputusan di gerbang Long-form'}</span>
+                              : (task.sensitive || task.status === 'persetujuan') ? <span className="status status-persetujuan">Butuh persetujuan</span> : null}
                             {task.issueUrl ? <a href={task.issueUrl} target="_blank" rel="noreferrer">Issue</a> : null}
                             <time>{new Date(task.createdAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</time>
                           </div>
@@ -169,7 +180,11 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
                           <select aria-label={`Ubah status ${task.title}`} value={task.status} onChange={(e) => onStatusChange(task.id, e.target.value)}>
                             {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                           </select>
-                          {task.status === 'persetujuan' ? (
+                          {gateManaged ? (
+                            <button type="button" className="button approve" onClick={() => setPickedTab('longform')}>
+                              {pendingGate ? `Buka gerbang ${pendingGate.gate.label}` : 'Buka tab Long-form'}
+                            </button>
+                          ) : task.status === 'persetujuan' ? (
                             <>
                               <button type="button" className="button approve" onClick={() => onApprove(task)}>Setujui</button>
                               <button type="button" className="button reject" onClick={() => onReject(task)}>Tolak</button>
