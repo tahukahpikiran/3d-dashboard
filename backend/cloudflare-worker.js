@@ -64,6 +64,17 @@
 // Kuro mempertahankan status, klip, dan riwayat keputusan yang sudah ada.
 // Flow tidak punya API resmi; tidak ada wrapper cookie/otomatisasi login.
 //
+// Perintah serba cloud: sesi dashboard dapat memerintahkan Kuro generate
+// adegan tertentu (POST .../generate-cloud) atau batch prioritas 1-5
+// (POST /flow-scenes/:episodeId/generate-cloud-priority). Perintah hanya
+// mencatat persetujuan pemakaian kredit user (estimasi Veo 3.1 Lite
+// 8 detik = 10 kredit, maks 50 kredit perintah per hari WIB) dan
+// menaikkan wake-version; eksekusi generate dilakukan Kuro dari browser
+// cloud-nya, bukan script di repo ini. Kuro membaca antrean lewat
+// GET /kuro/flow-generate-queue, menandai mulai/gagal, dan mengunggah
+// klip hasil lewat POST /kuro/flow-scenes/:episodeId/:sceneId/clip-upload
+// sehingga status menjadi terupload untuk persetujuan user.
+//
 // Lampiran hasil tugas: PUT/DELETE /attachments/:key hanya KURO_TOKEN,
 // GET hanya sesi dashboard. Isi di KV 'attachment:<key>' dan metadata
 // (nama, tipe, ukuran, waktu) di 'attachment-meta:<key>'. Tugas menunjuk
@@ -1086,7 +1097,62 @@ async function handleAttachment(req, env, key, session, kuro) {
   return json({ error: 'not found' }, 404);
 }
 
-const FLOW_SCENE_STATUSES = ['menunggu_generate', 'terupload', 'disetujui', 'generate_ulang'];
+const FLOW_SCENE_STATUSES = [
+  'menunggu_generate', 'diminta_cloud', 'dikerjakan_cloud',
+  'terupload', 'disetujui', 'generate_ulang',
+];
+const FLOW_CLOUD_CREDIT_PER_SCENE = 10;
+const FLOW_CLOUD_DAILY_CREDIT_CAP = 50;
+const FLOW_CLOUD_REQUEST_STATUSES = ['diminta', 'dikerjakan', 'selesai', 'gagal', 'dibatalkan'];
+function cleanFlowCloudRequest(item) {
+  if (!item || typeof item !== 'object') return null;
+  if (!FLOW_CLOUD_REQUEST_STATUSES.includes(item.status)) return null;
+  const credit = Number(item.creditEstimate);
+  return {
+    status: item.status,
+    requestedAt: cleanDate(item.requestedAt),
+    requestedBy: 'dashboard',
+    creditEstimate: Number.isFinite(credit)
+      ? Math.max(0, Math.min(Math.floor(credit), FLOW_CLOUD_DAILY_CREDIT_CAP))
+      : FLOW_CLOUD_CREDIT_PER_SCENE,
+    model: cleanText(item.model, 80) || 'Veo 3.1 Lite',
+    durationSeconds: 8,
+    batchId: cleanText(item.batchId, 80),
+    startedAt: cleanDate(item.startedAt),
+    finishedAt: cleanDate(item.finishedAt),
+    failureNote: cleanText(item.failureNote, 2000),
+  };
+}
+function flowWibDateKey(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(date);
+}
+// Kredit perintah hari ini (WIB). Perintah dibatalkan tidak dihitung;
+// gagal tetap dihitung karena kredit Flow mungkin sudah terpakai.
+function flowCloudCreditsUsedToday(scenes, now = new Date()) {
+  const today = flowWibDateKey(now);
+  return scenes.reduce((total, scene) => {
+    const request = scene.cloudRequest;
+    if (!request || request.status === 'dibatalkan' || !request.requestedAt) return total;
+    if (flowWibDateKey(new Date(request.requestedAt)) !== today) return total;
+    return total + (Number(request.creditEstimate) || 0);
+  }, 0);
+}
+function newFlowCloudRequest(now, batchId = '') {
+  return {
+    status: 'diminta',
+    requestedAt: now,
+    requestedBy: 'dashboard',
+    creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+    model: 'Veo 3.1 Lite',
+    durationSeconds: 8,
+    batchId,
+    startedAt: null,
+    finishedAt: null,
+    failureNote: '',
+  };
+}
 async function readFlowScenes(env) {
   const raw = await env.TASKS_KV.get('flow-scenes');
   const list = raw ? JSON.parse(raw) : [];
@@ -1096,7 +1162,7 @@ async function writeFlowScenes(env, scenes) {
   await env.TASKS_KV.put('flow-scenes', JSON.stringify(scenes.slice(-400)));
 }
 function cleanFlowDecision(item) {
-  if (!item || !['approve', 'regenerate', 'upload'].includes(item.decision)) return null;
+  if (!item || !['approve', 'regenerate', 'upload', 'cloud_request', 'cloud_cancel', 'cloud_upload', 'cloud_failed'].includes(item.decision)) return null;
   return {
     decision: item.decision,
     note: cleanText(item.note, 2000),
@@ -1142,6 +1208,7 @@ function mergeFlowScene(cleaned, existing, now) {
     return {
       ...cleaned,
       status: 'menunggu_generate',
+      cloudRequest: null,
       clip: null,
       flowShareUrl: '',
       userNote: '',
@@ -1154,6 +1221,7 @@ function mergeFlowScene(cleaned, existing, now) {
     ...cleaned,
     createdAt: existing.createdAt || cleaned.createdAt,
     status: FLOW_SCENE_STATUSES.includes(existing.status) ? existing.status : 'menunggu_generate',
+    cloudRequest: cleanFlowCloudRequest(existing.cloudRequest),
     clip: existing.clip || null,
     flowShareUrl: cleanFlowShareUrl(existing.flowShareUrl),
     userNote: cleanText(existing.userNote, 2000),
@@ -1622,6 +1690,9 @@ export default {
       await env.TASKS_KV.put(`attachment:${key}`, bytes);
       await env.TASKS_KV.put(`attachment-meta:${key}`, JSON.stringify(clip));
       scene.clip = clip;
+      if (scene.cloudRequest && ['diminta', 'dikerjakan'].includes(scene.cloudRequest.status)) {
+        scene.cloudRequest = { ...scene.cloudRequest, status: 'dibatalkan', finishedAt: now };
+      }
       scene.status = 'terupload';
       scene.uploadedAt = now;
       scene.approvedAt = null;
@@ -1696,6 +1767,9 @@ export default {
       }
       const now = new Date().toISOString();
       scene.status = approve ? 'disetujui' : 'generate_ulang';
+      if (!approve && scene.cloudRequest && !['diminta', 'dikerjakan'].includes(scene.cloudRequest.status)) {
+        scene.cloudRequest = null;
+      }
       scene.approvedAt = approve ? now : null;
       scene.userNote = approve ? scene.userNote : note;
       scene.decisions = [...(scene.decisions || []), {
@@ -1718,6 +1792,272 @@ export default {
       await bumpWakeVersion(env);
       return json({ scene });
     }
+
+    const flowCloudBatch = url.pathname.match(/^\/flow-scenes\/([^/]+)\/generate-cloud-priority$/);
+    if (flowCloudBatch && req.method === 'POST') {
+      if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      const episodeId = decodeURIComponent(flowCloudBatch[1]);
+      const scenes = await readFlowScenes(env);
+      const eligible = scenes
+        .filter((scene) => scene.episodeId === episodeId
+          && scene.priority >= 1 && scene.priority <= 5
+          && ['menunggu_generate', 'generate_ulang'].includes(scene.status)
+          && !scene.clip)
+        .sort((a, b) => a.priority - b.priority);
+      if (!eligible.length) {
+        return json({
+          error: 'no_eligible_scenes',
+          message: 'Tidak ada adegan prioritas 1-5 yang menunggu generate. Yang sudah diminta, terupload, atau disetujui tidak diperintah ulang.',
+        }, 409);
+      }
+      const used = flowCloudCreditsUsedToday(scenes);
+      const affordable = Math.floor((FLOW_CLOUD_DAILY_CREDIT_CAP - used) / FLOW_CLOUD_CREDIT_PER_SCENE);
+      if (affordable <= 0) {
+        return json({
+          error: 'daily_credit_cap',
+          message: `Batas perintah hari ini sudah ${used} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit gratis. Tunggu kredit Flow refresh besok.`,
+          creditsUsedToday: used, dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
+        }, 409);
+      }
+      const chosen = eligible.slice(0, affordable);
+      const now = new Date().toISOString();
+      const batchId = `cloud-${Date.now()}`;
+      for (const scene of chosen) {
+        scene.cloudRequest = newFlowCloudRequest(now, batchId);
+        scene.status = 'diminta_cloud';
+        scene.decisions = [...(scene.decisions || []), {
+          decision: 'cloud_request',
+          note: `Batch prioritas via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
+          at: now,
+        }].slice(-20);
+        scene.updatedAt = now;
+      }
+      await writeFlowScenes(env, scenes);
+      const creditEstimate = chosen.length * FLOW_CLOUD_CREDIT_PER_SCENE;
+      await audit(env, {
+        event: 'flow_cloud_batch_request', ip: clientIp(req), episodeId,
+        sceneIds: chosen.map((scene) => scene.id), creditEstimate,
+      });
+      await appendActivity(env, {
+        employeeId: 'user', scope: 'longform', refId: episodeId,
+        title: `Perintah generate cloud: ${chosen.length} adegan prioritas`.slice(0, 120),
+        detail: `Kuro diminta generate ${chosen.map((scene) => scene.title).join('; ')} di Google Flow dari browser cloud. Estimasi total ${creditEstimate} kredit gratis.`,
+        status: 'dikerjakan',
+      });
+      await bumpWakeVersion(env);
+      return json({
+        scenes: chosen, creditEstimate,
+        creditsUsedToday: used + creditEstimate,
+        dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
+        skippedForCredit: eligible.length - chosen.length,
+      });
+    }
+    const flowCloudRequest = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/generate-cloud$/);
+    if (flowCloudRequest && req.method === 'POST') {
+      if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      const scenes = await readFlowScenes(env);
+      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudRequest[1])
+        && item.id === decodeURIComponent(flowCloudRequest[2]));
+      if (!scene) return json({ error: 'not found' }, 404);
+      if (!['menunggu_generate', 'generate_ulang'].includes(scene.status)) {
+        return json({
+          error: 'scene_not_requestable',
+          message: 'Adegan ini tidak sedang menunggu generate, jadi perintah cloud tidak dibuat dobel.',
+        }, 409);
+      }
+      const used = flowCloudCreditsUsedToday(scenes);
+      if (used + FLOW_CLOUD_CREDIT_PER_SCENE > FLOW_CLOUD_DAILY_CREDIT_CAP) {
+        return json({
+          error: 'daily_credit_cap',
+          message: `Batas perintah hari ini sudah ${used} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit gratis. Tunggu kredit Flow refresh besok.`,
+          creditsUsedToday: used, dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
+        }, 409);
+      }
+      const now = new Date().toISOString();
+      scene.cloudRequest = newFlowCloudRequest(now);
+      scene.status = 'diminta_cloud';
+      scene.decisions = [...(scene.decisions || []), {
+        decision: 'cloud_request',
+        note: `Generate via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
+        at: now,
+      }].slice(-20);
+      scene.updatedAt = now;
+      await writeFlowScenes(env, scenes);
+      await audit(env, {
+        event: 'flow_cloud_request', ip: clientIp(req),
+        episodeId: scene.episodeId, sceneId: scene.id,
+        creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+      });
+      await appendActivity(env, {
+        employeeId: 'user', scope: 'longform', refId: scene.episodeId,
+        title: `Perintah generate cloud: ${scene.title}`.slice(0, 120),
+        detail: `Kuro diminta generate adegan ${scene.id} di Google Flow dari browser cloud. Estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit gratis.`,
+        status: 'dikerjakan',
+      });
+      await bumpWakeVersion(env);
+      return json({
+        scene, creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+        creditsUsedToday: used + FLOW_CLOUD_CREDIT_PER_SCENE,
+        dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
+      });
+    }
+    const flowCloudCancel = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/generate-cloud\/cancel$/);
+    if (flowCloudCancel && req.method === 'POST') {
+      if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      const scenes = await readFlowScenes(env);
+      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudCancel[1])
+        && item.id === decodeURIComponent(flowCloudCancel[2]));
+      if (!scene) return json({ error: 'not found' }, 404);
+      if (scene.status !== 'diminta_cloud' || scene.cloudRequest?.status !== 'diminta') {
+        return json({
+          error: 'not_cancellable',
+          message: 'Perintah ini sudah mulai dikerjakan Kuro atau tidak aktif, jadi tidak bisa dibatalkan dari dashboard.',
+        }, 409);
+      }
+      const now = new Date().toISOString();
+      scene.cloudRequest = { ...scene.cloudRequest, status: 'dibatalkan', finishedAt: now };
+      scene.status = scene.clip ? 'generate_ulang' : 'menunggu_generate';
+      scene.decisions = [...(scene.decisions || []), {
+        decision: 'cloud_cancel', note: 'Perintah generate cloud dibatalkan user', at: now,
+      }].slice(-20);
+      scene.updatedAt = now;
+      await writeFlowScenes(env, scenes);
+      await audit(env, {
+        event: 'flow_cloud_cancel', ip: clientIp(req),
+        episodeId: scene.episodeId, sceneId: scene.id,
+      });
+      await appendActivity(env, {
+        employeeId: 'user', scope: 'longform', refId: scene.episodeId,
+        title: `Perintah generate cloud dibatalkan: ${scene.title}`.slice(0, 120),
+        detail: 'Dibatalkan sebelum Kuro mulai, kredit Flow tidak dipakai untuk adegan ini.',
+        status: 'info',
+      });
+      await bumpWakeVersion(env);
+      return json({ scene });
+    }
+    if (url.pathname === '/kuro/flow-generate-queue' && req.method === 'GET') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const scenes = (await readFlowScenes(env))
+        .filter((scene) => ['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
+          && ['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status))
+        .sort((a, b) => String(a.cloudRequest.requestedAt).localeCompare(String(b.cloudRequest.requestedAt))
+          || ((a.priority || 999) - (b.priority || 999)) || (a.order - b.order));
+      return json({
+        scenes,
+        creditEstimate: scenes.reduce((total, scene) => total + (scene.cloudRequest.creditEstimate || 0), 0),
+      });
+    }
+    const flowCloudKuro = url.pathname.match(/^\/kuro\/flow-scenes\/([^/]+)\/([^/]+)\/generate-cloud\/(start|fail)$/);
+    if (flowCloudKuro && req.method === 'POST') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const scenes = await readFlowScenes(env);
+      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudKuro[1])
+        && item.id === decodeURIComponent(flowCloudKuro[2]));
+      if (!scene) return json({ error: 'not found' }, 404);
+      const body = await req.json().catch(() => ({}));
+      const note = cleanText(body?.note, 2000);
+      const now = new Date().toISOString();
+      if (flowCloudKuro[3] === 'start') {
+        if (scene.status !== 'diminta_cloud' || scene.cloudRequest?.status !== 'diminta') {
+          return json({ error: 'not_requested', message: 'Tidak ada perintah cloud aktif untuk adegan ini.' }, 409);
+        }
+        scene.cloudRequest = { ...scene.cloudRequest, status: 'dikerjakan', startedAt: now };
+        scene.status = 'dikerjakan_cloud';
+      } else {
+        if (!['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
+          || !['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status)) {
+          return json({ error: 'not_active', message: 'Tidak ada perintah cloud aktif untuk adegan ini.' }, 409);
+        }
+        if (!note.trim()) return json({ error: 'note_required', message: 'Tulis alasan gagalnya.' }, 400);
+        scene.cloudRequest = {
+          ...scene.cloudRequest, status: 'gagal', finishedAt: now, failureNote: note,
+        };
+        scene.status = scene.clip ? 'generate_ulang' : 'menunggu_generate';
+        scene.decisions = [...(scene.decisions || []), {
+          decision: 'cloud_failed', note, at: now,
+        }].slice(-20);
+      }
+      scene.updatedAt = now;
+      await writeFlowScenes(env, scenes);
+      await audit(env, {
+        event: flowCloudKuro[3] === 'start' ? 'flow_cloud_start' : 'flow_cloud_failed',
+        episodeId: scene.episodeId, sceneId: scene.id,
+      });
+      await appendActivity(env, {
+        employeeId: 'animator', scope: 'longform', refId: scene.episodeId,
+        title: flowCloudKuro[3] === 'start'
+          ? `Generate cloud dimulai: ${scene.title}`.slice(0, 120)
+          : `Generate cloud gagal: ${scene.title}`.slice(0, 120),
+        detail: flowCloudKuro[3] === 'start'
+          ? `Kuro generate adegan ${scene.id} di Google Flow dari browser cloud, estimasi ${scene.cloudRequest.creditEstimate} kredit.`
+          : note,
+        status: flowCloudKuro[3] === 'start' ? 'dikerjakan' : 'bermasalah',
+      });
+      return json({ scene });
+    }
+    const flowKuroUpload = url.pathname.match(/^\/kuro\/flow-scenes\/([^/]+)\/([^/]+)\/clip-upload$/);
+    if (flowKuroUpload && req.method === 'POST') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const scenes = await readFlowScenes(env);
+      const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowKuroUpload[1])
+        && item.id === decodeURIComponent(flowKuroUpload[2]));
+      if (!scene) return json({ error: 'not found' }, 404);
+      if (!['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
+        || !['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status)) {
+        return json({
+          error: 'not_requested',
+          message: 'Klip cloud hanya diterima untuk adegan yang diperintah user dari dashboard.',
+        }, 409);
+      }
+      const name = cleanAttachmentName(req.headers.get('X-File-Name') || `${scene.id}.mp4`);
+      const declaredType = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+      if (attachmentExtension(name) !== 'mp4' || declaredType !== 'video/mp4') {
+        return json({ error: 'clip_type_not_allowed', message: 'Klip hasil generate cloud hanya boleh MP4.' }, 415);
+      }
+      const declared = Number(req.headers.get('Content-Length')) || 0;
+      if (declared > PREVIEW_MAX_BYTES) return json({ error: 'clip_too_large', maxBytes: PREVIEW_MAX_BYTES }, 413);
+      const bytes = await req.arrayBuffer();
+      if (!bytes.byteLength) return json({ error: 'empty clip' }, 400);
+      if (bytes.byteLength > PREVIEW_MAX_BYTES) return json({ error: 'clip_too_large', maxBytes: PREVIEW_MAX_BYTES }, 413);
+      if (!attachmentBytesLookValid(bytes, 'mp4')) {
+        return json({ error: 'clip_content_mismatch', message: 'Isi file bukan MP4 yang valid.' }, 415);
+      }
+      const now = new Date().toISOString();
+      const key = `flow-${scene.episodeId}-${scene.id}-${Date.now()}`.slice(0, 120);
+      const clip = {
+        key, name, contentType: 'video/mp4', kind: 'video',
+        size: bytes.byteLength, uploadedAt: now,
+      };
+      const oldKey = scene.clip?.key;
+      await env.TASKS_KV.put(`attachment:${key}`, bytes);
+      await env.TASKS_KV.put(`attachment-meta:${key}`, JSON.stringify(clip));
+      scene.clip = clip;
+      scene.cloudRequest = { ...scene.cloudRequest, status: 'selesai', finishedAt: now };
+      scene.status = 'terupload';
+      scene.uploadedAt = now;
+      scene.approvedAt = null;
+      scene.decisions = [...(scene.decisions || []), {
+        decision: 'cloud_upload', note: name, at: now,
+      }].slice(-20);
+      scene.updatedAt = now;
+      await writeFlowScenes(env, scenes);
+      if (oldKey && oldKey !== key) {
+        await env.TASKS_KV.delete(`attachment:${oldKey}`);
+        await env.TASKS_KV.delete(`attachment-meta:${oldKey}`);
+      }
+      await audit(env, {
+        event: 'flow_cloud_clip_upload', episodeId: scene.episodeId,
+        sceneId: scene.id, size: bytes.byteLength,
+      });
+      await appendActivity(env, {
+        employeeId: 'animator', scope: 'longform', refId: scene.episodeId,
+        title: `Klip hasil generate cloud terupload: ${scene.title}`.slice(0, 120),
+        detail: `Adegan ${scene.id} menunggu QC dan keputusan Setujui / Minta generate ulang.`,
+        status: 'menunggu_konfirmasi',
+        attachments: [clip],
+      });
+      return json({ scene });
+    }
     const flowPatch = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)$/);
     if (flowPatch && req.method === 'PATCH') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -1736,8 +2076,10 @@ export default {
       // Kuro hanya boleh mengembalikan adegan ke menunggu_generate setelah
       // QC, misalnya prompt diperbaiki. Menyetujui tetap milik user.
       const merged = mergeFlowScene(cleaned, existing, now);
-      if (body.status === 'menunggu_generate' && existing.status !== 'disetujui') {
+      if (body.status === 'menunggu_generate'
+        && !['disetujui', 'diminta_cloud', 'dikerjakan_cloud'].includes(existing.status)) {
         merged.status = 'menunggu_generate';
+        merged.cloudRequest = null;
       }
       scenes[index] = merged;
       await writeFlowScenes(env, scenes);

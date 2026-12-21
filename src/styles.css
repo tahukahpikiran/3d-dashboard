@@ -1014,10 +1014,13 @@ a.button { text-decoration: none; }
 .flow-scene:last-child { border-bottom: 0; }
 .flow-scene-disetujui { background: var(--mint-soft); padding-inline: 0.7rem; }
 .flow-scene-generate_ulang { background: var(--paper-hover); padding-inline: 0.7rem; }
+.flow-scene-diminta_cloud, .flow-scene-dikerjakan_cloud { background: var(--sky-soft); padding-inline: 0.7rem; }
 .status-flow-menunggu_generate { background: var(--status-waiting); }
 .status-flow-terupload { background: var(--status-approval); }
 .status-flow-disetujui { background: var(--status-ready); }
 .status-flow-generate_ulang { background: var(--status-failed); }
+.status-flow-diminta_cloud { background: var(--status-waiting); }
+.status-flow-dikerjakan_cloud { background: var(--status-approval); }
 .flow-prompt-label { display: grid; gap: 0.35rem; margin-top: 0.65rem; color: var(--ink-soft); font-size: 0.86rem; }
 .flow-prompt-label textarea {
   width: 100%; box-sizing: border-box; resize: vertical; padding: 0.55rem 0.65rem;
@@ -1027,6 +1030,7 @@ a.button { text-decoration: none; }
 .flow-scene-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 0.65rem; }
 .flow-scene .attachment-buttons { margin-top: 0.65rem; }
 .flow-scene-decision { border-top: 1px solid var(--line); padding-top: 0.7rem; }
+.flow-cloud-box { margin-top: 0.8rem; padding: 0.8rem; border: 1px solid var(--accent); background: var(--mint-soft); min-width: 0; }
 .flow-zip-box { margin-top: 0.8rem; padding: 0.8rem; border: 1px solid var(--line); background: var(--paper-hover); min-width: 0; }
 .flow-zip-pairing { display: grid; gap: 0.6rem; margin-top: 0.8rem; }
 .flow-zip-pairing ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }

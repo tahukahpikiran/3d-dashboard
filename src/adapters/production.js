@@ -65,9 +65,11 @@ export async function decideLongformGate(config, episodeId, stageKey, decision, 
 export const LONGFORM_GATE_KEYS = ['persetujuan_gaya', 'konfirmasi_final'];
 
 /**
- * Adegan Google Flow semi-otomatis. Flow tidak punya API resmi, jadi
- * dashboard hanya menyiapkan prompt dan menerima klip hasil generate
- * manual user. Semua panggilan memakai sesi login; token tidak di URL.
+ * Adegan Google Flow. Flow tidak punya API resmi, jadi dashboard
+ * menyiapkan prompt, mencatat perintah generate serba cloud untuk Kuro
+ * (eksekusi di browser cloud Kuro, bukan script di dashboard), dan
+ * menerima klip hasil generate manual user sebagai jalur cadangan.
+ * Semua panggilan memakai sesi login; token tidak di URL.
  */
 export const GOOGLE_FLOW_URL = 'https://labs.google/fx/tools/flow';
 
@@ -104,6 +106,31 @@ export async function saveFlowShareLink(config, episodeId, sceneId, url) {
     method: 'POST',
     body: JSON.stringify({ url }),
   });
+}
+
+export const FLOW_CLOUD_CREDIT_PER_SCENE = 10;
+export const FLOW_CLOUD_DAILY_CREDIT_CAP = 50;
+
+/**
+ * Perintah generate serba cloud per adegan. Klik ini adalah persetujuan
+ * pemakaian kredit Flow user (estimasi Veo 3.1 Lite 8 detik = 10 kredit);
+ * backend menolak perintah dobel dan perintah melewati 50 kredit/hari.
+ */
+export async function requestFlowCloudGenerate(config, episodeId, sceneId) {
+  const path = `/flow-scenes/${encodeURIComponent(episodeId)}/${encodeURIComponent(sceneId)}/generate-cloud`;
+  return productionFetch(config, path, { method: 'POST', body: JSON.stringify({}) });
+}
+
+/** Batalkan perintah cloud yang belum mulai dikerjakan Kuro. */
+export async function cancelFlowCloudGenerate(config, episodeId, sceneId) {
+  const path = `/flow-scenes/${encodeURIComponent(episodeId)}/${encodeURIComponent(sceneId)}/generate-cloud/cancel`;
+  return productionFetch(config, path, { method: 'POST', body: JSON.stringify({}) });
+}
+
+/** Perintah batch adegan prioritas 1-5 yang masih menunggu generate. */
+export async function requestFlowCloudPriorityBatch(config, episodeId) {
+  const path = `/flow-scenes/${encodeURIComponent(episodeId)}/generate-cloud-priority`;
+  return productionFetch(config, path, { method: 'POST', body: JSON.stringify({}) });
 }
 
 /** Keputusan per adegan: approve atau regenerate; hanya sesi login. */

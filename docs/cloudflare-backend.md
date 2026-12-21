@@ -337,12 +337,31 @@ tidak perlu dibuat ulang. Sesudah Deploy, kabari Kuro agar endpoint
 diperiksa dan penjaga ringannya diaktifkan. Pemeriksaan cadangan tiap
 6 jam tetap jalan sebagai jaring pengaman bila penjaga macet.
 
-## Adegan Google Flow semi-otomatis
+## Adegan Google Flow serba cloud dan manual cadangan
 
-Adegan kunci long-form digenerate manual oleh user di Google Flow memakai
-kredit gratis harian; Flow tidak punya API resmi dan tidak dibuat wrapper
-cookie/otomatisasi login. Dashboard tab Long-form menampilkan daftar
-adegan per bab dengan prompt siap salin, tombol Buka Google Flow, slot
+Adegan kunci long-form digenerate di Google Flow memakai kredit gratis
+harian; Flow tidak punya API resmi dan tidak dibuat wrapper cookie/script
+otomatisasi Flow. Jalur utama serba cloud: user menekan **Generate via
+Kuro (cloud)** per adegan atau tombol batch prioritas 1-5 di dashboard.
+Klik itu persetujuan eksplisit pemakaian kredit (estimasi Veo 3.1 Lite
+8 detik = 10 kredit per adegan; backend menolak perintah dobel dan
+membatasi perintah maks 50 kredit per hari WIB; perintah bisa dibatalkan
+sebelum Kuro mulai). Backend hanya mencatat perintah
+(`POST /flow-scenes/:episodeId/:sceneId/generate-cloud`,
+`POST /flow-scenes/:episodeId/generate-cloud-priority`,
+`POST .../generate-cloud/cancel`, hanya sesi login, menaikkan
+wake-version dan menulis log proses); eksekusi generate dilakukan Kuro
+dari browser cloud memakai sesi login akun channel, hasilnya diunduh ke
+workspace cloud, di-QC, lalu diupload ke slot adegan lewat
+`POST /kuro/flow-scenes/:episodeId/:sceneId/clip-upload` (token Kuro,
+MP4 maks 24 MB dicek signature) sehingga status menjadi terupload
+menunggu keputusan user. Kuro membaca antrean perintah lewat
+`GET /kuro/flow-generate-queue` dan menandai mulai/gagal lewat
+`POST /kuro/flow-scenes/:episodeId/:sceneId/generate-cloud/start|fail`.
+Tidak ada file yang diunduh ke perangkat user. Jalur manual tetap
+cadangan: user generate sendiri di Flow lalu upload klip/ZIP. Dashboard tab Long-form menampilkan daftar
+adegan per bab dengan prompt siap salin, tombol Generate via Kuro
+(cloud) dan batch prioritas, tombol Buka Google Flow, slot
 upload klip MP4 hasil unduhan (maks 24 MB, tersimpan sebagai attachment
 KV), preview klip, serta keputusan Setujui / Minta generate ulang per
 adegan. Data adegan di KV privat `flow-scenes`; `GET /flow-scenes` hanya
@@ -356,8 +375,9 @@ klip dan keputusan user menaikkan penanda wake-version dan menulis entri
 log proses otomatis.
 
 Seed paket Episode 1 (18 adegan kunci, 8 detik per klip) ada di
-`docs/flow-scenes-episode-01-seed.json`. Pasang setelah Worker terbaru
-terdeploy:
+`docs/flow-scenes-episode-01-seed.json` dan sudah terpasang. Pasang ulang
+hanya bila perlu; sinkronisasi mempertahankan status, perintah cloud,
+klip, dan keputusan user:
 
 ```text
 python3 ~/workspace/custom-connectors/custom.tahukah-tasks/bin/tasks.py flow-sync docs/flow-scenes-episode-01-seed.json

@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive, BadgeCheck, Check, Clapperboard, Copy, ExternalLink, Film, Link2, ListChecks, RotateCcw, Upload,
+  Archive, BadgeCheck, Check, Clapperboard, Cloud, Copy, ExternalLink, Film, Link2,
+  ListChecks, RotateCcw, Upload, X,
 } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
 import {
-  GOOGLE_FLOW_URL, LONGFORM_GATE_KEYS, decideFlowScene, decideLongformGate,
-  fetchFlowScenes, latestCurrentWork, saveFlowShareLink, uploadFlowClip,
+  FLOW_CLOUD_CREDIT_PER_SCENE, FLOW_CLOUD_DAILY_CREDIT_CAP, GOOGLE_FLOW_URL,
+  LONGFORM_GATE_KEYS, cancelFlowCloudGenerate, decideFlowScene, decideLongformGate,
+  fetchFlowScenes, latestCurrentWork, requestFlowCloudGenerate,
+  requestFlowCloudPriorityBatch, saveFlowShareLink, uploadFlowClip,
 } from '../adapters/production.js';
 import { CurrentWorkLine } from './ActivityLogPanel.jsx';
 import { extractFlowZip } from '../adapters/flowZip.js';
@@ -22,19 +25,6 @@ function GateDecision({ episode, stage, backendConfig, onEpisodeChange, showToas
   const [busy, setBusy] = useState(false);
   const gateLabel = stage.key === 'persetujuan_gaya' ? 'gaya' : 'final';
 
-  async function saveShare() {
-    if (busy || !shareUrl.trim()) return;
-    setBusy('share');
-    try {
-      const data = await saveFlowShareLink(backendConfig, episode.id, scene.id, shareUrl.trim());
-      onSceneChange(data.scene);
-      showToast('Link Share Flow tercatat sebagai cadangan. Klip tetap perlu diupload agar bisa dirakit.', 'success');
-    } catch (error) {
-      showToast(error?.message || 'Link Share belum tersimpan.', 'error');
-    } finally {
-      setBusy('');
-    }
-  }
 
   async function decide(decision) {
     if (decision === 'revise' && !note.trim()) {
@@ -135,6 +125,8 @@ function StageDetail({ episode, stage, employees, backendConfig, readOnly, onEpi
 
 const FLOW_STATUS_LABEL = {
   menunggu_generate: 'Menunggu generate',
+  diminta_cloud: 'Diminta generate via Kuro (cloud)',
+  dikerjakan_cloud: 'Sedang digenerate Kuro (cloud)',
   terupload: 'Terupload, menunggu keputusanmu',
   disetujui: 'Disetujui',
   generate_ulang: 'Minta generate ulang',
@@ -195,6 +187,45 @@ function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onS
     }
   }
 
+  async function requestCloud() {
+    if (busy) return;
+    if (!confirm(
+      `Perintahkan Kuro generate adegan "${scene.title}" di Google Flow dari browser cloud?\n\n`
+      + `Estimasi kredit: ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit gratis (Veo 3.1 Lite, 8 detik). `
+      + 'Tidak ada file yang diunduh ke perangkatmu; klip hasil langsung masuk slot adegan ini '
+      + 'untuk kamu setujui.',
+    )) return;
+    setBusy('cloud');
+    try {
+      const data = await requestFlowCloudGenerate(backendConfig, episode.id, scene.id);
+      onSceneChange(data.scene);
+      showToast(
+        `Perintah generate cloud terkirim untuk "${scene.title}". Kuro akan mengerjakannya dari browser cloud.`,
+        'success',
+      );
+    } catch (error) {
+      showToast(error?.status === 404
+        ? 'Backend perintah cloud belum aktif. Tempel ulang Worker terbaru lalu Deploy, setelah itu coba lagi.'
+        : (error?.message || 'Perintah generate cloud belum terkirim.'), 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function cancelCloud() {
+    if (busy) return;
+    setBusy('cloud-cancel');
+    try {
+      const data = await cancelFlowCloudGenerate(backendConfig, episode.id, scene.id);
+      onSceneChange(data.scene);
+      showToast(`Perintah generate cloud "${scene.title}" dibatalkan sebelum Kuro mulai.`, 'success');
+    } catch (error) {
+      showToast(error?.message || 'Perintah belum bisa dibatalkan.', 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
   async function decide(decision) {
     if (busy) return;
     if (decision === 'regenerate' && !note.trim()) {
@@ -235,6 +266,18 @@ function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onS
       {scene.qcNote ? <p className="task-result">Catatan QC Kuro: {scene.qcNote}</p> : null}
       {scene.userNote && scene.status === 'generate_ulang'
         ? <p className="task-result">Catatanmu: {scene.userNote}</p> : null}
+      {scene.cloudRequest && ['diminta', 'dikerjakan'].includes(scene.cloudRequest.status) ? (
+        <p className="task-result">
+          Perintah cloud aktif sejak {formatUpdated(scene.cloudRequest.requestedAt)} WIB,
+          estimasi {scene.cloudRequest.creditEstimate} kredit ({scene.cloudRequest.model}).
+          {scene.cloudRequest.status === 'diminta'
+            ? ' Menunggu Kuro mulai; masih bisa dibatalkan.'
+            : ' Kuro sedang generate di browser cloud.'}
+        </p>
+      ) : null}
+      {scene.cloudRequest?.status === 'gagal' && scene.cloudRequest.failureNote ? (
+        <p className="task-result">Generate cloud terakhir gagal: {scene.cloudRequest.failureNote}</p>
+      ) : null}
       <label className="flow-prompt-label">
         Prompt siap tempel di Google Flow
         <textarea readOnly rows={4} value={scene.prompt} onFocus={(event) => event.target.select()} />
@@ -257,6 +300,17 @@ function FlowSceneCard({ episode, scene, backendConfig, readOnly, showToast, onS
         <a className="button" href={GOOGLE_FLOW_URL} target="_blank" rel="noreferrer">
           <ExternalLink aria-hidden="true" /> Buka Google Flow
         </a>
+        {!readOnly && ['menunggu_generate', 'generate_ulang'].includes(scene.status) ? (
+          <button className="button approve" type="button" disabled={Boolean(busy)} onClick={requestCloud}>
+            <Cloud aria-hidden="true" />
+            {busy === 'cloud' ? 'Mengirim perintah…' : `Generate via Kuro (cloud) · ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`}
+          </button>
+        ) : null}
+        {!readOnly && scene.status === 'diminta_cloud' ? (
+          <button className="button reject" type="button" disabled={Boolean(busy)} onClick={cancelCloud}>
+            <X aria-hidden="true" /> {busy === 'cloud-cancel' ? 'Membatalkan…' : 'Batalkan perintah cloud'}
+          </button>
+        ) : null}
         {!readOnly ? (
           <>
             <input
@@ -348,6 +402,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
   const [zipSkipped, setZipSkipped] = useState([]);
   const [pairing, setPairing] = useState({});
   const [zipBusy, setZipBusy] = useState(false);
+  const [cloudBusy, setCloudBusy] = useState(false);
   const zipRef = useRef(null);
 
   useEffect(() => {
@@ -433,6 +488,49 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
     }
   }
 
+  const priorityWaiting = (scenes || []).filter(
+    (scene) => scene.priority >= 1 && scene.priority <= 5
+      && ['menunggu_generate', 'generate_ulang'].includes(scene.status) && !scene.clip,
+  );
+  const priorityActive = (scenes || []).filter(
+    (scene) => scene.priority >= 1 && scene.priority <= 5
+      && ['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status),
+  );
+  const priorityCreditEstimate = Math.min(
+    priorityWaiting.length * FLOW_CLOUD_CREDIT_PER_SCENE,
+    FLOW_CLOUD_DAILY_CREDIT_CAP,
+  );
+
+  async function requestPriorityBatch() {
+    if (cloudBusy || !priorityWaiting.length) return;
+    if (!confirm(
+      `Perintahkan Kuro generate ${priorityWaiting.length} adegan prioritas yang masih menunggu `
+      + 'di Google Flow dari browser cloud?\n\n'
+      + `Estimasi total: ${priorityCreditEstimate} kredit gratis `
+      + `(Veo 3.1 Lite 8 detik = ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit per adegan, `
+      + `maksimal ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit perintah per hari). `
+      + 'Adegan yang sudah diminta, terupload, atau disetujui tidak diperintah ulang. '
+      + 'Tidak ada file yang diunduh ke perangkatmu.',
+    )) return;
+    setCloudBusy(true);
+    try {
+      const data = await requestFlowCloudPriorityBatch(backendConfig, episode.id);
+      const updated = new Map((data.scenes || []).map((scene) => [scene.id, scene]));
+      setScenes((current) => (current || []).map((scene) => updated.get(scene.id) || scene));
+      showToast(
+        `Perintah batch terkirim: ${data.scenes.length} adegan, estimasi ${data.creditEstimate} kredit. `
+        + 'Kuro mengerjakannya dari browser cloud.',
+        'success',
+      );
+    } catch (error) {
+      showToast(error?.status === 404
+        ? 'Backend perintah cloud belum aktif. Tempel ulang Worker terbaru lalu Deploy, setelah itu coba lagi.'
+        : (error?.message || 'Perintah batch belum terkirim.'), 'error');
+    } finally {
+      setCloudBusy(false);
+    }
+  }
+
   const uploaded = (scenes || []).filter((scene) => scene.clip).length;
   const approved = (scenes || []).filter((scene) => scene.status === 'disetujui').length;
   const chapterTitle = (chapterId) => (episode.chapters || [])
@@ -459,16 +557,18 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
         ) : null}
       </h4>
       <p className="longform-note">
-        Alur gratis semi-otomatis: salin prompt adegan, generate manual di Google Flow
-        (klip 8 detik, tanpa teks dan tanpa suara bila pilihan itu tersedia), unduh MP4-nya,
-        lalu upload ke slot adegan ini. VO, teks kata penting, SFX, dan background sound
-        dipasang Kuro saat perakitan. Kerjakan prioritas hari pertama dulu, maksimal 5 klip
-        mengikuti kredit gratis harian Flow.
+        Jalur serba cloud: tekan Generate via Kuro (cloud) per adegan, atau perintah batch
+        prioritas di bawah. Kuro yang generate di Google Flow dari browser cloud dan memasang
+        klipnya ke slot adegan ini, tanpa unduhan ke perangkatmu. Estimasi Veo 3.1 Lite
+        8 detik = {FLOW_CLOUD_CREDIT_PER_SCENE} kredit gratis per adegan, maksimal
+        {' '}{FLOW_CLOUD_DAILY_CREDIT_CAP} kredit perintah per hari. Jalur manual tetap ada:
+        salin prompt, generate sendiri di Flow, lalu upload MP4 atau ZIP hasilnya. VO, teks
+        kata penting, SFX, dan background sound dipasang Kuro saat perakitan.
       </p>
       {state === 'loading' ? <p className="empty-copy">Memuat daftar adegan Flow.</p> : null}
       {state === 'waiting-deploy' ? (
         <p className="panel-note" role="status">
-          Backend adegan Flow belum aktif di Cloudflare. Tempel ulang Worker terbaru dari
+          Backend adegan Flow versi terbaru belum aktif di Cloudflare. Tempel ulang Worker terbaru dari
           backend/cloudflare-worker.js lalu Deploy; setelah itu daftar adegan, upload klip,
           dan keputusan per adegan langsung bisa dipakai di sini.
         </p>
@@ -482,6 +582,32 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
         <p className="empty-copy">Paket adegan Flow episode ini belum dipasang Kuro.</p>
       ) : null}
 
+      {state === 'ready' && scenes.length && !readOnly ? (
+        <div className="flow-cloud-box">
+          <p className="longform-note">
+            Perintah batch serba cloud untuk adegan prioritas 1-5 yang masih menunggu generate.
+            {priorityActive.length
+              ? ` ${priorityActive.length} adegan prioritas sudah diminta/sedang dikerjakan dan tidak diperintah ulang.`
+              : ''}
+            {priorityWaiting.length
+              ? ` Tersisa ${priorityWaiting.length} adegan, estimasi ${priorityCreditEstimate} kredit.`
+              : ' Tidak ada adegan prioritas yang menunggu generate.'}
+          </p>
+          <div className="task-actions flow-scene-actions">
+            <button
+              className="button approve"
+              type="button"
+              disabled={cloudBusy || !priorityWaiting.length}
+              onClick={requestPriorityBatch}
+            >
+              <Cloud aria-hidden="true" />
+              {cloudBusy
+                ? 'Mengirim perintah…'
+                : `Generate ${priorityWaiting.length} prioritas hari ini via Kuro · ${priorityCreditEstimate} kredit`}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {state === 'ready' && scenes.length && !readOnly ? (
         <div className="flow-zip-box">
           <p className="longform-note">
