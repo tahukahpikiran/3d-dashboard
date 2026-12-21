@@ -107,7 +107,7 @@ export function mergeLiveChannelData(channelData, live) {
     });
     posts = mergeVideos(posts, 'youtube', live.youtube.videos);
   }
-  if (live.facebook?.status === 'ok') {
+  if (['ok', 'partial'].includes(live.facebook?.status)) {
     upsertChannel(channels, 'facebook', {
       name: live.facebook.name,
       followers: live.facebook.followerCount,
@@ -133,6 +133,7 @@ export function mergeLiveChannelData(channelData, live) {
       facebookConnected: live.facebookConnected,
       facebookStatus: live.facebook?.status,
       facebookMessage: live.facebook?.message,
+      facebookWarnings: live.facebook?.warnings || [],
       youtubeStatus: live.youtube?.status,
       tiktokStatus: live.tiktok?.status,
       youtubeMessage: live.youtube?.message,

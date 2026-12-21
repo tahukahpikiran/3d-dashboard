@@ -377,6 +377,9 @@ async function graphFetch(path, token, params = {}) {
     const error = new Error('graph');
     error.code = data?.error?.code;
     error.subcode = data?.error?.error_subcode;
+    error.type = data?.error?.type;
+    error.graphMessage = String(data?.error?.message || '').slice(0, 240);
+    error.httpStatus = response.status;
     throw error;
   }
   return data;
@@ -449,6 +452,20 @@ async function handleFacebookConnect(req, env, session, kuro) {
   return json({ ok: true, pageId: String(page.id), name: page.name || FACEBOOK_PAGE_NAME });
 }
 
+function facebookErrorInfo(error) {
+  const code = Number(error?.code) || null;
+  const subcode = Number(error?.subcode) || null;
+  return { code, subcode, type: error?.type || null };
+}
+function facebookErrorMessage(error, part) {
+  const { code } = facebookErrorInfo(error);
+  if (code === 190) return 'Izin Facebook kedaluwarsa atau dicabut. Hubungkan ulang lewat menu Data.';
+  if ([10, 200, 294].includes(code)) return `${part} belum bisa dibaca karena izin Facebook kurang. Hubungkan ulang lewat menu Data dan berikan semua izin baca yang diminta.`;
+  if (code === 100) return `${part} belum tersedia dari Graph API untuk Page ini. Data lain tetap ditampilkan dan antrean tetap lewat Buffer.`;
+  if ([4, 17, 32, 613].includes(code)) return `${part} tertahan batas sementara Graph API. Coba muat ulang nanti; data Buffer tetap ditampilkan.`;
+  return `${part} gagal dibaca dari Graph API${code ? ` (kode ${code})` : ''}. Data Buffer tetap ditampilkan.`;
+}
+
 async function fetchFacebookLive(env) {
   if (!env.FACEBOOK_APP_ID || !env.FACEBOOK_APP_SECRET) {
     return { status: 'not_configured', message: 'Secret Facebook belum dipasang di Cloudflare. Data Facebook sementara lewat Buffer.' };
@@ -461,76 +478,100 @@ async function fetchFacebookLive(env) {
     return { status: 'reconnect', message: 'Token Page Facebook tidak terbaca. Hubungkan ulang lewat menu Data.' };
   }
   const token = stored.accessToken;
+  const warnings = [];
+  let page;
   try {
-    const page = await graphFetch(`/${stored.pageId}`, token, {
+    page = await graphFetch(`/${stored.pageId}`, token, {
       fields: 'id,name,followers_count,fan_count,link',
     });
-    let reels = [];
-    let reelsMessage = null;
-    try {
-      const reelData = await graphFetch(`/${stored.pageId}/video_reels`, token, {
-        fields: 'id,title,description,created_time,permalink_url',
-        limit: '10',
-      });
-      reels = await Promise.all((reelData?.data || []).map(async (reel) => {
-        let views = null;
-        try {
-          const insights = await graphFetch(`/${reel.id}/video_insights`, token, {
-            metric: 'blue_reels_play_count',
-          });
-          const value = insights?.data?.[0]?.values?.[0]?.value;
-          views = num(typeof value === 'object' ? value?.value : value);
-        } catch { views = null; }
-        return {
-          id: String(reel.id),
-          title: reel.title || reel.description || '',
-          publishedAt: reel.created_time || null,
-          views,
-          likes: null,
-          comments: null,
-          url: reel.permalink_url
-            ? (reel.permalink_url.startsWith('http') ? reel.permalink_url : `https://www.facebook.com${reel.permalink_url}`)
-            : null,
-        };
-      }));
-    } catch (error) {
-      if (error?.code === 190) throw error;
-      reelsMessage = 'Daftar Reels Facebook belum bisa dibaca langsung.';
+  } catch (error) {
+    if (Number(error?.code) === 190) {
+      return { status: 'reconnect', message: facebookErrorMessage(error, 'Data Page Facebook'), error: facebookErrorInfo(error) };
     }
-    let insights = null;
+    // Satu field follower yang ditolak tidak boleh menggagalkan seluruh
+    // Facebook: coba lagi hanya identitas Page yang paling dasar.
+    try {
+      page = await graphFetch(`/${stored.pageId}`, token, { fields: 'id,name,link' });
+      warnings.push(facebookErrorMessage(error, 'Jumlah follower Facebook'));
+    } catch (retryError) {
+      const status = Number(retryError?.code) === 190 || [10, 200, 294].includes(Number(retryError?.code))
+        ? 'reconnect' : 'error';
+      return {
+        status,
+        message: facebookErrorMessage(retryError, 'Data Page Facebook'),
+        error: facebookErrorInfo(retryError),
+      };
+    }
+  }
+
+  let reels = [];
+  try {
+    const reelData = await graphFetch(`/${stored.pageId}/video_reels`, token, {
+      fields: 'id,title,description,created_time,permalink_url',
+      limit: '10',
+    });
+    reels = await Promise.all((reelData?.data || []).map(async (reel) => {
+      let views = null;
+      try {
+        const insights = await graphFetch(`/${reel.id}/video_insights`, token, {
+          metric: 'blue_reels_play_count',
+        });
+        const value = insights?.data?.[0]?.values?.[0]?.value;
+        views = num(typeof value === 'object' ? value?.value : value);
+      } catch { views = null; }
+      return {
+        id: String(reel.id),
+        title: reel.title || reel.description || '',
+        publishedAt: reel.created_time || null,
+        views,
+        likes: null,
+        comments: null,
+        url: reel.permalink_url
+          ? (reel.permalink_url.startsWith('http') ? reel.permalink_url : `https://www.facebook.com${reel.permalink_url}`)
+          : null,
+      };
+    }));
+  } catch (error) {
+    if (Number(error?.code) === 190) {
+      return { status: 'reconnect', message: facebookErrorMessage(error, 'Daftar Reels Facebook'), error: facebookErrorInfo(error) };
+    }
+    warnings.push(facebookErrorMessage(error, 'Daftar Reels Facebook'));
+  }
+
+  // Insights diminta per metrik: satu metrik yang tidak tersedia untuk
+  // Page kecil atau sudah deprecated tidak menghapus metrik lainnya.
+  const insights = {};
+  for (const metric of ['page_views_total', 'page_post_engagements', 'page_media_view']) {
     try {
       const insightData = await graphFetch(`/${stored.pageId}/insights`, token, {
-        metric: 'page_views_total,page_post_engagements',
+        metric,
         period: 'days_28',
       });
-      insights = {};
       for (const item of insightData?.data || []) {
         const values = item.values || [];
         const latest = values[values.length - 1]?.value;
-        insights[item.name] = num(typeof latest === 'object' ? latest?.value : latest);
+        const parsed = num(typeof latest === 'object' ? latest?.value : latest);
+        if (parsed != null) insights[item.name] = parsed;
       }
-      if (!Object.keys(insights).length) insights = null;
     } catch (error) {
-      if (error?.code === 190) throw error;
-      insights = null;
+      if (Number(error?.code) === 190) {
+        return { status: 'reconnect', message: facebookErrorMessage(error, 'Insights Facebook'), error: facebookErrorInfo(error) };
+      }
+      warnings.push(facebookErrorMessage(error, `Insights Facebook ${metric}`));
     }
-    return {
-      status: 'ok',
-      pageId: String(page.id || stored.pageId),
-      name: page.name || stored.name || FACEBOOK_PAGE_NAME,
-      followerCount: num(page.followers_count ?? page.fan_count),
-      fanCount: num(page.fan_count),
-      link: page.link || null,
-      videos: reels,
-      insights,
-      ...(reelsMessage ? { message: reelsMessage } : {}),
-    };
-  } catch (error) {
-    if (error?.code === 190) {
-      return { status: 'reconnect', message: 'Izin Facebook kedaluwarsa atau dicabut. Hubungkan ulang lewat menu Data.' };
-    }
-    return { status: 'error', message: 'Gagal membaca Facebook Graph API. Data Facebook sementara lewat Buffer.' };
   }
+
+  return {
+    status: warnings.length ? 'partial' : 'ok',
+    pageId: String(page.id || stored.pageId),
+    name: page.name || stored.name || FACEBOOK_PAGE_NAME,
+    followerCount: num(page.followers_count ?? page.fan_count),
+    fanCount: num(page.fan_count),
+    link: page.link || null,
+    videos: reels,
+    insights: Object.keys(insights).length ? insights : null,
+    ...(warnings.length ? { warnings, message: warnings.join(' ') } : {}),
+  };
 }
 
 async function handleChannelLive(req, env, url, session) {
@@ -551,12 +592,12 @@ async function handleChannelLive(req, env, url, session) {
     fetchedAt: new Date().toISOString(),
     cached: false,
     tiktokConnected: tiktok.status === 'ok' || Boolean(await env.TASKS_KV.get('tiktok-refresh')),
-    facebookConnected: facebook.status === 'ok' || Boolean(await env.TASKS_KV.get('facebook-page')),
+    facebookConnected: ['ok', 'partial'].includes(facebook.status) || Boolean(await env.TASKS_KV.get('facebook-page')),
     youtube,
     tiktok,
     facebook,
   };
-  if (youtube.status === 'ok' || tiktok.status === 'ok' || facebook.status === 'ok') {
+  if (youtube.status === 'ok' || tiktok.status === 'ok' || ['ok', 'partial'].includes(facebook.status)) {
     await env.TASKS_KV.put('channel-live', JSON.stringify(payload), { expirationTtl: LIVE_CACHE_TTL });
   }
   return json(payload);

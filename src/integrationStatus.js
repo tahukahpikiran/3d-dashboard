@@ -19,8 +19,9 @@ function liveLabel(liveEntry, { connectedFlag = false, bufferFallback = false } 
   if (!liveEntry && !connectedFlag) return null;
   // Token tersimpan tidak menutupi izin yang kedaluwarsa/dicabut.
   if (liveEntry?.status === 'reconnect') return { label: 'Perlu hubungkan ulang', tone: 'warn' };
-  if (liveEntry?.status === 'ok' || connectedFlag) return { label: 'Terhubung', tone: 'ok' };
   if (liveEntry?.status === 'error') return { label: 'Gagal dibaca', tone: 'error' };
+  if (liveEntry?.status === 'partial') return { label: 'Sebagian terhubung', tone: 'warn' };
+  if (liveEntry?.status === 'ok' || connectedFlag) return { label: 'Terhubung', tone: 'ok' };
   if (liveEntry?.status === 'not_configured') {
     return bufferFallback
       ? { label: 'Lewat Buffer', tone: 'info' }

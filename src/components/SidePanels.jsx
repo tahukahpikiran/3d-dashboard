@@ -204,7 +204,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
   const youtubeConnected = Boolean(youtubeQueue?.connected || live?.youtube?.status === 'ok');
   const tiktokConnected = Boolean(live?.tiktok?.status === 'ok' || live?.tiktokConnected);
   const facebookChannel = channelData?.channels?.find((channel) => channel.platform === 'facebook');
-  const facebookConnected = Boolean(live?.facebook?.status === 'ok' || live?.facebookConnected);
+  const facebookConnected = Boolean(['ok', 'partial'].includes(live?.facebook?.status) || live?.facebookConnected);
 
   useEffect(() => {
     if (openChannel !== undefined) return;
@@ -294,7 +294,7 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
 
   const youtubeBadge = !loggedIn ? 'Belum login' : youtubeConnected ? 'Terhubung' : youtubeQueue || live ? 'Belum terhubung' : 'Memeriksa…';
   const tiktokBadge = !loggedIn ? 'Belum login' : tiktokConnected ? 'Terhubung' : live ? 'Belum terhubung' : 'Memeriksa…';
-  const facebookBadge = !loggedIn ? 'Lewat Buffer' : facebookConnected ? 'Terhubung' : live ? 'Belum terhubung' : 'Memeriksa…';
+  const facebookBadge = !loggedIn ? 'Lewat Buffer' : live?.facebook?.status === 'partial' ? 'Sebagian terhubung' : live?.facebook?.status === 'error' ? 'Gagal dibaca' : live?.facebook?.status === 'reconnect' ? 'Perlu hubungkan ulang' : facebookConnected ? 'Terhubung' : live ? 'Belum terhubung' : 'Memeriksa…';
 
   return (
       <div className="data-panel-body">
@@ -395,12 +395,12 @@ function BackendSettings({ config, onSave, channelData, live, setLive, youtubeQu
 
           <ChannelAccordion
             id="facebook" platform="facebook" name="Facebook"
-            badge={facebookBadge} badgeTone={facebookConnected ? 'ok' : loggedIn ? 'warn' : 'info'}
+            badge={facebookBadge} badgeTone={live?.facebook?.status === 'ok' ? 'ok' : loggedIn ? 'warn' : 'info'}
             open={openChannel === 'facebook'} onToggle={() => toggleChannel('facebook')}
           >
             <p className="panel-note" role="status">
-              {loggedIn && live?.facebook?.status === 'ok'
-                ? `Terhubung langsung (${live.facebook.name || 'Page Tahukah Pikiran'}), follower ${numberOrDash(live.facebook.followerCount)}.`
+              {loggedIn && ['ok', 'partial'].includes(live?.facebook?.status)
+                ? `Terhubung langsung (${live.facebook.name || 'Page Tahukah Pikiran'}), follower ${numberOrDash(live.facebook.followerCount)}.${live.facebook.message ? ` ${live.facebook.message}` : ''}`
                 : loggedIn && live?.facebook?.message
                   ? live.facebook.message
                   : facebookChannel
