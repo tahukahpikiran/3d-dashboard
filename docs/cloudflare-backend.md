@@ -358,7 +358,14 @@ MP4 maks 24 MB dicek signature) sehingga status menjadi terupload
 menunggu keputusan user. Kuro membaca antrean perintah lewat
 `GET /kuro/flow-generate-queue` dan menandai mulai/gagal lewat
 `POST /kuro/flow-scenes/:episodeId/:sceneId/generate-cloud/start|fail`.
-Tidak ada file yang diunduh ke perangkat user. Jalur manual tetap
+Worker hook/cron yang tidak punya live browser tidak boleh menandai
+perintah mulai/gagal; ia hanya melaporkan perintah aktif ke main agent
+yang menjalankan browser cloud. Bila perintah terlanjur ditandai gagal
+oleh handler tanpa browser, Kuro memulihkannya lewat
+`POST /kuro/flow-scenes/:episodeId/:sceneId/generate-cloud/resume`
+(hanya perintah gagal dari dashboard yang belum punya klip;
+`requestedAt` dan estimasi kredit dipertahankan agar batas harian tidak
+dobel). Tidak ada file yang diunduh ke perangkat user. Jalur manual tetap
 cadangan: user generate sendiri di Flow lalu upload klip/ZIP. Dashboard tab Long-form menampilkan daftar
 adegan per bab dengan prompt siap salin, tombol Generate via Kuro
 (cloud) dan batch prioritas, tombol Buka Google Flow, slot

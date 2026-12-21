@@ -71,7 +71,9 @@
 // 8 detik = 10 kredit, maks 50 kredit perintah per hari WIB) dan
 // menaikkan wake-version; eksekusi generate dilakukan Kuro dari browser
 // cloud-nya, bukan script di repo ini. Kuro membaca antrean lewat
-// GET /kuro/flow-generate-queue, menandai mulai/gagal, dan mengunggah
+// GET /kuro/flow-generate-queue, menandai mulai/gagal, memulihkan perintah
+// yang terlanjur gagal oleh handler tanpa browser (POST .../generate-cloud/
+// resume, mempertahankan requestedAt dan estimasi kredit), dan mengunggah
 // klip hasil lewat POST /kuro/flow-scenes/:episodeId/:sceneId/clip-upload
 // sehingga status menjadi terupload untuk persetujuan user.
 //
@@ -1162,7 +1164,7 @@ async function writeFlowScenes(env, scenes) {
   await env.TASKS_KV.put('flow-scenes', JSON.stringify(scenes.slice(-400)));
 }
 function cleanFlowDecision(item) {
-  if (!item || !['approve', 'regenerate', 'upload', 'cloud_request', 'cloud_cancel', 'cloud_upload', 'cloud_failed'].includes(item.decision)) return null;
+  if (!item || !['approve', 'regenerate', 'upload', 'cloud_request', 'cloud_cancel', 'cloud_upload', 'cloud_failed', 'cloud_resumed'].includes(item.decision)) return null;
   return {
     decision: item.decision,
     note: cleanText(item.note, 2000),
@@ -1947,7 +1949,7 @@ export default {
         creditEstimate: scenes.reduce((total, scene) => total + (scene.cloudRequest.creditEstimate || 0), 0),
       });
     }
-    const flowCloudKuro = url.pathname.match(/^\/kuro\/flow-scenes\/([^/]+)\/([^/]+)\/generate-cloud\/(start|fail)$/);
+    const flowCloudKuro = url.pathname.match(/^\/kuro\/flow-scenes\/([^/]+)\/([^/]+)\/generate-cloud\/(start|fail|resume)$/);
     if (flowCloudKuro && req.method === 'POST') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const scenes = await readFlowScenes(env);
@@ -1963,6 +1965,31 @@ export default {
         }
         scene.cloudRequest = { ...scene.cloudRequest, status: 'dikerjakan', startedAt: now };
         scene.status = 'dikerjakan_cloud';
+      } else if (flowCloudKuro[3] === 'resume') {
+        // Pemulihan perintah yang terlanjur ditandai gagal oleh handler
+        // tanpa akses live browser, padahal perintah user masih berlaku.
+        // requestedAt dan creditEstimate dipertahankan supaya batas kredit
+        // harian tidak terhitung dobel; hanya perintah gagal dari dashboard
+        // yang belum punya klip yang boleh dipulihkan.
+        if (scene.status !== 'menunggu_generate'
+          || scene.cloudRequest?.status !== 'gagal'
+          || scene.cloudRequest?.requestedBy !== 'dashboard'
+          || scene.clip) {
+          return json({
+            error: 'not_resumable',
+            message: 'Hanya perintah cloud gagal dari dashboard yang belum punya klip yang bisa dipulihkan.',
+          }, 409);
+        }
+        scene.cloudRequest = {
+          ...scene.cloudRequest, status: 'dikerjakan', startedAt: now,
+          finishedAt: null, failureNote: '',
+        };
+        scene.status = 'dikerjakan_cloud';
+        scene.decisions = [...(scene.decisions || []), {
+          decision: 'cloud_resumed',
+          note: note || 'Perintah cloud dipulihkan setelah terlanjur gagal oleh handler tanpa browser.',
+          at: now,
+        }].slice(-20);
       } else {
         if (!['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
           || !['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status)) {
@@ -1980,18 +2007,21 @@ export default {
       scene.updatedAt = now;
       await writeFlowScenes(env, scenes);
       await audit(env, {
-        event: flowCloudKuro[3] === 'start' ? 'flow_cloud_start' : 'flow_cloud_failed',
+        event: flowCloudKuro[3] === 'start' ? 'flow_cloud_start'
+          : flowCloudKuro[3] === 'resume' ? 'flow_cloud_resumed' : 'flow_cloud_failed',
         episodeId: scene.episodeId, sceneId: scene.id,
       });
       await appendActivity(env, {
         employeeId: 'animator', scope: 'longform', refId: scene.episodeId,
         title: flowCloudKuro[3] === 'start'
           ? `Generate cloud dimulai: ${scene.title}`.slice(0, 120)
-          : `Generate cloud gagal: ${scene.title}`.slice(0, 120),
-        detail: flowCloudKuro[3] === 'start'
-          ? `Kuro generate adegan ${scene.id} di Google Flow dari browser cloud, estimasi ${scene.cloudRequest.creditEstimate} kredit.`
-          : note,
-        status: flowCloudKuro[3] === 'start' ? 'dikerjakan' : 'bermasalah',
+          : flowCloudKuro[3] === 'resume'
+            ? `Generate cloud dilanjutkan: ${scene.title}`.slice(0, 120)
+            : `Generate cloud gagal: ${scene.title}`.slice(0, 120),
+        detail: flowCloudKuro[3] === 'fail'
+          ? note
+          : `Kuro generate adegan ${scene.id} di Google Flow dari browser cloud, estimasi ${scene.cloudRequest.creditEstimate} kredit.`,
+        status: flowCloudKuro[3] === 'fail' ? 'bermasalah' : 'dikerjakan',
       });
       return json({ scene });
     }
