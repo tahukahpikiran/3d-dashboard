@@ -41,7 +41,7 @@ export const employees = [
       'Aset muncul tepat pada kata yang diucapkan',
       'Transisi penuh saat ilustrasi masuk dan mengambil alih layar',
       'Caption kinetik dan voice over kalem',
-      'Render video final Shorts, plus animasi stickman long-form',
+      'Render video final Shorts, plus klip long-form 2D flat Google Flow',
     ],
     output: 'Video final utama + Part 2 yang siap diperiksa Qila.',
     assignWhen: 'Produksi video dari naskah, atau perbaikan visual dan transisi.',
@@ -181,7 +181,7 @@ export const employees = [
     summary: 'Produser jalur long-form, bukan merangkap semua pekerjaan. Laras memegang keseluruhan episode 5–7 menit dan penanggung jawab hasil akhirnya, sementara eksekusinya dibagi ke pekerja yang sesuai.',
     responsibilities: [
       'Struktur bab, hook, dan urutan adegan episode',
-      'Storyboard dan rencana tes adegan stickman',
+      'Storyboard dan rencana adegan 2D flat Google Flow',
       'Kebutuhan SFX dan background sound',
       'Koordinasi Rara untuk riset dan naskah episode',
       'Koordinasi Nino untuk animasi dan render, Qila untuk QC',
@@ -189,7 +189,7 @@ export const employees = [
     ],
     output: 'Rencana episode utuh dan hasil akhir episode panjang yang siap kamu nilai.',
     assignWhen: 'Urusan episode panjang secara utuh, cukup satu perintah ke Laras.',
-    handoff: 'Episode full menunggu persetujuan gaya stickman darimu sebelum dirender.',
+    handoff: 'Episode full dirakit setelah semua adegan 2D flat disetujui dan gerbang Konfirmasi final kamu putuskan.',
     templates: ['Siapkan tes adegan long-form berikutnya', 'Susun struktur episode long-form berikutnya', 'Evaluasi pilot episode panjang'],
     activities: {
       desk: 'Merancang episode',

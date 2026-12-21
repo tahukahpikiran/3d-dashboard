@@ -51,17 +51,17 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
   }, [tab, onLoadActivity]);
 
   const tabs = [
-    { id: 'batch', label: 'Batch', Icon: Layers, badge: 0 },
-    { id: 'konfirmasi', label: 'Konfirmasi', Icon: BadgeCheck, badge: pendingCount },
-    { id: 'longform', label: 'Long-form', Icon: Clapperboard, badge: longformGateCount },
-    { id: 'log', label: 'Log proses', Icon: Activity, badge: currentWorkCount },
-    { id: 'papan', label: 'Papan tugas', Icon: ListTodo, badge: decisionCount },
+    { id: 'batch', label: 'Batch', Icon: Layers, badge: 0, badgeLabel: '' },
+    { id: 'konfirmasi', label: 'Konfirmasi', Icon: BadgeCheck, badge: pendingCount, badgeLabel: `${pendingCount} final siap ditinjau` },
+    { id: 'longform', label: 'Long-form', Icon: Clapperboard, badge: longformGateCount, badgeLabel: `${longformGateCount} gerbang perlu keputusan` },
+    { id: 'log', label: 'Log proses', Icon: Activity, badge: currentWorkCount, badgeLabel: `${currentWorkCount} pekerjaan berjalan` },
+    { id: 'papan', label: 'Papan tugas', Icon: ListTodo, badge: decisionCount, badgeLabel: `${decisionCount} perlu keputusan` },
   ];
 
   return (
     <div className="tabs task-tabs">
       <div className="tab-list task-tab-list" role="tablist" aria-label="Tugas">
-        {tabs.map(({ id, label, Icon, badge }) => (
+        {tabs.map(({ id, label, Icon, badge, badgeLabel }) => (
           <button
             key={id}
             type="button"
@@ -72,7 +72,7 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
           >
             <Icon aria-hidden="true" />
             <span className="queue-tab-label">{label}</span>
-            {badge > 0 ? <span className="queue-count-badge" aria-label={`${badge} perlu keputusan`}>{badge}</span> : null}
+            {badge > 0 ? <span className="queue-count-badge" aria-label={badgeLabel}>{badge}</span> : null}
           </button>
         ))}
       </div>
@@ -156,6 +156,10 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
                 <div className="task-list">
                   {group.map((task) => {
                     const employee = employeeById(task.employeeId);
+                    // Tugas backend hanya bisa diputuskan (Setujui/Tolak);
+                    // ubah status dan hapus tidak punya jalur backend,
+                    // jadi kontrolnya tidak ditampilkan agar tidak mati.
+                    const backendTask = task.source === 'kuro' || task.source === 'remote';
                     const gateManaged = isGateManagedTask(task, longformEpisodes);
                     const pendingGate = gateManaged ? pendingGateForTask(task, longformEpisodes) : null;
                     return (
@@ -165,7 +169,7 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
                           <div className="task-meta">
                             <span className="employee-tag" style={{ '--employee': employee.color }}>{employee.name} · {employee.role}</span>
                             <span>Prioritas {PRIORITY[task.priority] ?? task.priority}</span>
-                            {task.source === 'kuro' ? <span>Dari Kuro</span> : <span>Lokal</span>}
+                            {backendTask ? <span>Backend</span> : <span>Lokal</span>}
                             {gateManaged
                               ? <span className="status status-persetujuan">{pendingGate ? `Keputusan di gerbang ${pendingGate.gate.label}` : 'Keputusan di gerbang Long-form'}</span>
                               : (task.sensitive || task.status === 'persetujuan') ? <span className="status status-persetujuan">Butuh persetujuan</span> : null}
@@ -177,9 +181,11 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
                           <AttachmentButtons task={task} onOpen={(attachment, item) => setAttachmentSelection({ attachment, task: item })} />
                         </div>
                         <div className="task-actions">
-                          <select aria-label={`Ubah status ${task.title}`} value={task.status} onChange={(e) => onStatusChange(task.id, e.target.value)}>
-                            {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                          </select>
+                          {!backendTask ? (
+                            <select aria-label={`Ubah status ${task.title}`} value={task.status} onChange={(e) => onStatusChange(task.id, e.target.value)}>
+                              {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            </select>
+                          ) : null}
                           {gateManaged ? (
                             <button type="button" className="button approve" onClick={() => setPickedTab('longform')}>
                               {pendingGate ? `Buka gerbang ${pendingGate.gate.label}` : 'Buka tab Long-form'}
@@ -190,7 +196,7 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
                               <button type="button" className="button reject" onClick={() => onReject(task)}>Tolak</button>
                             </>
                           ) : null}
-                          <button type="button" className="icon-button" aria-label={`Hapus tugas ${task.title}`} onClick={() => onDelete(task.id)}><Trash2 aria-hidden="true" /></button>
+                          {!backendTask ? <button type="button" className="icon-button" aria-label={`Hapus tugas ${task.title}`} onClick={() => onDelete(task.id)}><Trash2 aria-hidden="true" /></button> : null}
                         </div>
                       </article>
                     );

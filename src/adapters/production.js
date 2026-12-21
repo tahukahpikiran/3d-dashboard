@@ -90,7 +90,7 @@ export function longformEpisodeForTask(task, episodes) {
     });
     if (byNumber) return byNumber;
   }
-  if (task.employeeId === 'laras' && /long-?form|episode/.test(text) && episodes.length === 1) {
+  if (task.employeeId === 'long-form' && /long-?form|episode/.test(text) && episodes.length === 1) {
     return episodes[0];
   }
   return null;
@@ -215,19 +215,47 @@ const wibDateKey = (date) => new Intl.DateTimeFormat('en-CA', {
 }).format(date);
 
 /**
- * Estimasi kredit perintah cloud hari ini (WIB), mengikuti aturan
- * backend: perintah yang dibatalkan tidak dihitung, yang gagal tetap
- * dihitung karena kredit mungkin sudah terpakai.
+ * Estimasi kredit perintah cloud hari ini (WIB), rumus yang sama
+ * persis dengan backend: hitung dari riwayat keputusan cloud_request
+ * hari ini per adegan (perintah berulang pada adegan yang sama tetap
+ * terhitung, bukan hanya cloudRequest terakhir), perintah yang
+ * dibatalkan lewat cloud_cancel tidak dihitung, yang gagal tetap
+ * dihitung karena kredit mungkin sudah terpakai. Perintah aktif
+ * (diminta/dikerjakan) dari hari sebelumnya ikut batas hari ini
+ * karena generate-nya baru berjalan sekarang.
  */
 export function flowCreditOrderedToday(scenes, now = new Date()) {
   const today = wibDateKey(now);
-  return (scenes || []).reduce((total, scene) => {
+  let total = 0;
+  for (const scene of scenes || []) {
+    const unmatched = [];
+    const decisions = [...(scene?.decisions || [])]
+      .sort((a, b) => String(a?.at || '').localeCompare(String(b?.at || '')));
+    for (const item of decisions) {
+      if (item?.decision === 'cloud_request') unmatched.push(item);
+      else if (item?.decision === 'cloud_cancel' && unmatched.length) unmatched.pop();
+    }
+    for (const item of unmatched) {
+      const at = new Date(item.at);
+      if (!Number.isNaN(at.getTime()) && wibDateKey(at) === today) {
+        total += Number(item.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
+      }
+    }
     const request = scene?.cloudRequest;
-    if (!request?.requestedAt || request.status === 'dibatalkan') return total;
+    if (!request?.requestedAt) continue;
     const requested = new Date(request.requestedAt);
-    if (Number.isNaN(requested.getTime()) || wibDateKey(requested) !== today) return total;
-    return total + (Number(request.creditEstimate) || 0);
-  }, 0);
+    if (Number.isNaN(requested.getTime())) continue;
+    const requestedDay = wibDateKey(requested);
+    if (['diminta', 'dikerjakan'].includes(request.status) && requestedDay < today) {
+      total += Number(request.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
+    } else if (request.status !== 'dibatalkan' && requestedDay === today
+      && !unmatched.some((item) => new Date(item.at).getTime() === requested.getTime())) {
+      // Data lama tanpa riwayat keputusan yang cocok: cloudRequest
+      // hari ini tetap terhitung sekali.
+      total += Number(request.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
+    }
+  }
+  return total;
 }
 
 /** Keputusan per adegan: approve atau regenerate; hanya sesi login. */

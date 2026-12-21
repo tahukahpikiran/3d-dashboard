@@ -913,7 +913,7 @@ function matchLongformEpisode(task, episodes) {
     });
     if (byNumber) return byNumber;
   }
-  if (task.employeeId === 'laras' && /long-?form|episode/.test(text) && episodes.length === 1) {
+  if (task.employeeId === 'long-form' && /long-?form|episode/.test(text) && episodes.length === 1) {
     return episodes[0];
   }
   return null;
@@ -1056,9 +1056,12 @@ function cleanActivityEntry(entry, now) {
   const id = cleanText(entry.id, 80).trim();
   const attachments = entry.attachments === undefined ? [] : cleanAttachments(entry.attachments);
   if (!attachments) return null;
+  const parsedAt = cleanDate(entry.at, now);
   return {
     id: /^[A-Za-z0-9._-]{1,80}$/.test(id) ? id : `act-${now.replace(/[^0-9]/g, '')}-${Math.random().toString(36).slice(2, 8)}`,
-    at: cleanDate(entry.at, now),
+    // Waktu masa depan di-clamp ke sekarang agar log tidak melompat
+    // mendahului kejadian nyata dan mengacaukan urutan/label terbaru.
+    at: parsedAt > now ? now : parsedAt,
     employeeId,
     scope: entry.scope,
     refId,
@@ -1238,16 +1241,47 @@ function flowWibDateKey(date = new Date()) {
     timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(date);
 }
-// Kredit perintah hari ini (WIB). Perintah dibatalkan tidak dihitung;
-// gagal tetap dihitung karena kredit Flow mungkin sudah terpakai.
+// Kredit perintah hari ini (WIB), rumus yang sama persis dengan
+// frontend flowCreditOrderedToday: hitung dari riwayat keputusan
+// cloud_request hari ini per adegan (perintah berulang pada adegan
+// yang sama tetap terhitung, bukan hanya cloudRequest terakhir yang
+// tertimpa perintah berikutnya). Perintah yang dibatalkan lewat
+// cloud_cancel tidak dihitung; yang gagal tetap dihitung karena
+// kredit Flow mungkin sudah terpakai. Perintah aktif
+// (diminta/dikerjakan) dari hari sebelumnya ikut batas hari ini
+// karena generate-nya baru berjalan sekarang.
 function flowCloudCreditsUsedToday(scenes, now = new Date()) {
   const today = flowWibDateKey(now);
-  return scenes.reduce((total, scene) => {
-    const request = scene.cloudRequest;
-    if (!request || request.status === 'dibatalkan' || !request.requestedAt) return total;
-    if (flowWibDateKey(new Date(request.requestedAt)) !== today) return total;
-    return total + (Number(request.creditEstimate) || 0);
-  }, 0);
+  let total = 0;
+  for (const scene of scenes || []) {
+    const unmatched = [];
+    const decisions = [...(scene?.decisions || [])]
+      .sort((a, b) => String(a?.at || '').localeCompare(String(b?.at || '')));
+    for (const item of decisions) {
+      if (item?.decision === 'cloud_request') unmatched.push(item);
+      else if (item?.decision === 'cloud_cancel' && unmatched.length) unmatched.pop();
+    }
+    for (const item of unmatched) {
+      const at = new Date(item.at);
+      if (!Number.isNaN(at.getTime()) && flowWibDateKey(at) === today) {
+        total += Number(item.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
+      }
+    }
+    const request = scene?.cloudRequest;
+    if (!request?.requestedAt) continue;
+    const requested = new Date(request.requestedAt);
+    if (Number.isNaN(requested.getTime())) continue;
+    const requestedDay = flowWibDateKey(requested);
+    if (['diminta', 'dikerjakan'].includes(request.status) && requestedDay < today) {
+      total += Number(request.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
+    } else if (request.status !== 'dibatalkan' && requestedDay === today
+      && !unmatched.some((item) => new Date(item.at).getTime() === requested.getTime())) {
+      // Data lama tanpa riwayat keputusan yang cocok: cloudRequest
+      // hari ini tetap terhitung sekali.
+      total += Number(request.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
+    }
+  }
+  return total;
 }
 function newFlowCloudRequest(now, batchId = '') {
   return {
@@ -1273,10 +1307,14 @@ async function writeFlowScenes(env, scenes) {
 }
 function cleanFlowDecision(item) {
   if (!item || !['approve', 'regenerate', 'upload', 'cloud_request', 'cloud_cancel', 'cloud_upload', 'cloud_failed', 'cloud_resumed'].includes(item.decision)) return null;
+  const credit = Number(item.creditEstimate);
   return {
     decision: item.decision,
     note: cleanText(item.note, 2000),
     at: cleanDate(item.at, new Date().toISOString()),
+    ...(Number.isFinite(credit) && credit > 0
+      ? { creditEstimate: Math.min(Math.floor(credit), FLOW_CLOUD_DAILY_CREDIT_CAP) }
+      : {}),
   };
 }
 // Membersihkan adegan dari Kuro. Field milik user (status, klip, catatan,
@@ -1335,7 +1373,7 @@ function mergeFlowScene(cleaned, existing, now) {
     clip: existing.clip || null,
     flowShareUrl: cleanFlowShareUrl(existing.flowShareUrl),
     userNote: cleanText(existing.userNote, 2000),
-    decisions: Array.isArray(existing.decisions) ? existing.decisions.slice(-20) : [],
+    decisions: Array.isArray(existing.decisions) ? existing.decisions.slice(-100) : [],
     uploadedAt: cleanDate(existing.uploadedAt),
     approvedAt: cleanDate(existing.approvedAt),
     updatedAt: now,
@@ -1807,7 +1845,7 @@ export default {
       scene.status = 'terupload';
       scene.uploadedAt = now;
       scene.approvedAt = null;
-      scene.decisions = [...(scene.decisions || []), { decision: 'upload', note: name, at: now }].slice(-20);
+      scene.decisions = [...(scene.decisions || []), { decision: 'upload', note: name, at: now }].slice(-100);
       scene.updatedAt = now;
       await writeFlowScenes(env, scenes);
       if (oldKey && oldKey !== key) {
@@ -1867,6 +1905,16 @@ export default {
       const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowDecision[1])
         && item.id === decodeURIComponent(flowDecision[2]));
       if (!scene) return json({ error: 'not found' }, 404);
+      // Perintah cloud yang masih aktif tidak boleh ditimpa keputusan
+      // Setujui/Minta generate ulang: status adegan akan bertabrakan
+      // dengan generate yang sedang antre/berjalan.
+      if (['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
+        || ['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status)) {
+        return json({
+          error: 'cloud_request_active',
+          message: 'Perintah generate cloud adegan ini masih aktif. Tunggu selesai atau batalkan perintahnya dulu sebelum Setujui / Minta generate ulang.',
+        }, 409);
+      }
       const body = await req.json().catch(() => ({}));
       const note = cleanText(body?.note, 2000);
       const approve = flowDecision[3] === 'approve';
@@ -1885,7 +1933,7 @@ export default {
       scene.userNote = approve ? scene.userNote : note;
       scene.decisions = [...(scene.decisions || []), {
         decision: flowDecision[3], note, at: now,
-      }].slice(-20);
+      }].slice(-100);
       scene.updatedAt = now;
       await writeFlowScenes(env, scenes);
       await audit(env, {
@@ -1940,7 +1988,8 @@ export default {
           decision: 'cloud_request',
           note: `Batch prioritas via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
           at: now,
-        }].slice(-20);
+          creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+        }].slice(-100);
         scene.updatedAt = now;
       }
       await writeFlowScenes(env, scenes);
@@ -1991,7 +2040,8 @@ export default {
         decision: 'cloud_request',
         note: `Generate via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
         at: now,
-      }].slice(-20);
+        creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+      }].slice(-100);
       scene.updatedAt = now;
       await writeFlowScenes(env, scenes);
       await audit(env, {
@@ -2030,7 +2080,7 @@ export default {
       scene.status = scene.clip ? 'generate_ulang' : 'menunggu_generate';
       scene.decisions = [...(scene.decisions || []), {
         decision: 'cloud_cancel', note: 'Perintah generate cloud dibatalkan user', at: now,
-      }].slice(-20);
+      }].slice(-100);
       scene.updatedAt = now;
       await writeFlowScenes(env, scenes);
       await audit(env, {
@@ -2098,7 +2148,7 @@ export default {
           decision: 'cloud_resumed',
           note: note || 'Perintah cloud dipulihkan setelah terlanjur gagal oleh handler tanpa browser.',
           at: now,
-        }].slice(-20);
+        }].slice(-100);
       } else {
         if (!['diminta_cloud', 'dikerjakan_cloud'].includes(scene.status)
           || !['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status)) {
@@ -2111,7 +2161,7 @@ export default {
         scene.status = scene.clip ? 'generate_ulang' : 'menunggu_generate';
         scene.decisions = [...(scene.decisions || []), {
           decision: 'cloud_failed', note, at: now,
-        }].slice(-20);
+        }].slice(-100);
       }
       scene.updatedAt = now;
       await writeFlowScenes(env, scenes);
@@ -2177,7 +2227,7 @@ export default {
       scene.approvedAt = null;
       scene.decisions = [...(scene.decisions || []), {
         decision: 'cloud_upload', note: name, at: now,
-      }].slice(-20);
+      }].slice(-100);
       scene.updatedAt = now;
       await writeFlowScenes(env, scenes);
       if (oldKey && oldKey !== key) {
@@ -2239,6 +2289,9 @@ export default {
       const bytes = await req.arrayBuffer();
       if (!bytes.byteLength) return json({ error: 'empty preview' }, 400);
       if (bytes.byteLength > PREVIEW_MAX_BYTES) return json({ error: 'preview_too_large', maxBytes: PREVIEW_MAX_BYTES }, 413);
+      if (!attachmentBytesLookValid(bytes, 'mp4')) {
+        return json({ error: 'preview_content_mismatch', message: 'Isi file bukan MP4 yang valid.' }, 415);
+      }
       await env.TASKS_KV.put(`preview:${previewMatch[1]}`, bytes);
       await audit(env, { event: 'preview_upload', previewKey: previewMatch[1], size: bytes.byteLength });
       return json({ ok: true, key: previewMatch[1], size: bytes.byteLength });

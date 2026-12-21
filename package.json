@@ -18,6 +18,9 @@
     "dev": "vite",
     "preview": "vite preview",
     "sync:channels": "node scripts/fetch-channel-data.mjs --out public/channel-data.json",
+    "test": "node scripts/test-integration-status.mjs && node scripts/test-batch-selection.mjs",
+    "test:batch-selection": "node scripts/test-batch-selection.mjs",
+    "test:integration-status": "node scripts/test-integration-status.mjs",
     "tiktok:exchange": "node scripts/tiktok-exchange-code.mjs"
   },
   "type": "module",

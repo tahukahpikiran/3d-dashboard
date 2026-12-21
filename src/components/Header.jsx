@@ -45,7 +45,7 @@ export default function Header({ activeCount, approvalCount, productionCount, mo
       >
         {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
         {productionCount ? (
-          <span className="hamburger-badge" aria-label={`${productionCount} final siap ditinjau`}>{productionCount}</span>
+          <span className="hamburger-badge" aria-label={`${productionCount} perlu keputusan`}>{productionCount}</span>
         ) : null}
       </button>
       <nav id="topbar-menu" className={`topbar-actions ${menuOpen ? 'open' : ''}`} aria-label="Panel dashboard">
@@ -56,7 +56,8 @@ export default function Header({ activeCount, approvalCount, productionCount, mo
         <button className="nav-button nav-tasks" type="button" onClick={() => openPanel('tasks')}>
           <ListTodo aria-hidden="true" />
           Tugas <span>{activeCount}</span>
-          {productionCount ? <span className="nav-final-badge">{productionCount} final siap ditinjau</span> : null}
+          {productionCount ? <span className="nav-final-badge">{productionCount} perlu keputusan</span> : null}
+          {approvalCount ? <span>{approvalCount} persetujuan tugas</span> : null}
         </button>
         <button className="nav-button nav-schedule" type="button" onClick={() => openPanel('schedule')}>
           <CalendarDays aria-hidden="true" />
@@ -68,7 +69,7 @@ export default function Header({ activeCount, approvalCount, productionCount, mo
         </button>
         <button className="nav-button nav-data" type="button" onClick={() => openPanel('data')}>
           <Database aria-hidden="true" />
-          Data {approvalCount ? <span>{approvalCount} perlu keputusan</span> : null}
+          Data
         </button>
       </nav>
     </header>

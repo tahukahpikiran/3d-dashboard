@@ -16,15 +16,17 @@ function nextScheduleIndex(schedule) {
     const [itemHour, itemMinute] = item.time.split('.').map(Number);
     return itemHour * 60 + itemMinute > now;
   });
-  return index === -1 ? 0 : index;
+  // Lewat slot terakhir hari ini: slot berikutnya adalah besok.
+  return index === -1 ? { index: 0, tomorrow: true } : { index, tomorrow: false };
 }
 
 export function SchedulePanel({ schedule, channelData, backendConfig, youtubeQueue, queueMessage }) {
-  const [nextIndex, setNextIndex] = useState(() => nextScheduleIndex(schedule));
+  const [nextSlot, setNextSlot] = useState(() => nextScheduleIndex(schedule));
+  const nextIndex = nextSlot.index;
   const loggedIn = backendReady(backendConfig);
   const [queueTab, setQueueTab] = useState(() => (loggedIn ? 'youtube' : 'tiktok'));
   useEffect(() => {
-    const timer = setInterval(() => setNextIndex(nextScheduleIndex(schedule)), 60_000);
+    const timer = setInterval(() => setNextSlot(nextScheduleIndex(schedule)), 60_000);
     return () => clearInterval(timer);
   }, [schedule]);
 
@@ -34,10 +36,14 @@ export function SchedulePanel({ schedule, channelData, backendConfig, youtubeQue
     ['Part 2', schedule.slice(3)],
   ];
   const queues = queueByChannel(channelData, youtubeQueue);
+  // Badge antrean jujur: belum login/belum terbaca tampil strip,
+  // bukan 0 yang terbaca seolah antrean memang kosong.
+  const youtubeKnown = loggedIn && !queueMessage && Boolean(youtubeQueue?.connected);
+  const bufferKnown = channelData?.sources?.buffer?.status === 'connected';
   const queueTabs = [
-    { id: 'youtube', label: 'YouTube', count: queues.youtube.length },
-    { id: 'tiktok', label: 'TikTok', count: queues.tiktok.length },
-    { id: 'facebook', label: 'Facebook', count: queues.facebook.length },
+    { id: 'youtube', label: 'YouTube', count: youtubeKnown ? queues.youtube.length : null },
+    { id: 'tiktok', label: 'TikTok', count: bufferKnown ? queues.tiktok.length : null },
+    { id: 'facebook', label: 'Facebook', count: bufferKnown ? queues.facebook.length : null },
   ];
   const onQueueTabKeyDown = (event) => {
     if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
@@ -61,7 +67,7 @@ export function SchedulePanel({ schedule, channelData, backendConfig, youtubeQue
                 <div className={`schedule-item ${index === nextIndex ? 'next' : ''}`} key={`${item.time}-${item.label}`}>
                   <time>{item.time}</time>
                   <div><strong>{item.label}</strong><span>{item.route}</span></div>
-                  {index === nextIndex ? <em>Berikutnya</em> : null}
+                  {index === nextIndex ? <em>{nextSlot.tomorrow ? 'Berikutnya besok' : 'Berikutnya'}</em> : null}
                 </div>
               );
             })}
@@ -87,7 +93,7 @@ export function SchedulePanel({ schedule, channelData, backendConfig, youtubeQue
               >
                 <PlatformIcon platform={id} />
                 <span className="queue-tab-label">{label}</span>
-                <span className="queue-count-badge" aria-label={`${count} antrean`}>{count}</span>
+                <span className="queue-count-badge" aria-label={count == null ? 'antrean belum diketahui' : `${count} antrean`}>{count ?? '—'}</span>
               </button>
             ))}
           </div>

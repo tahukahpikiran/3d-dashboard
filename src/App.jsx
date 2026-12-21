@@ -98,15 +98,26 @@ export default function App() {
   const [routineLoading, setRoutineLoading] = useState(false);
   const [routineMessage, setRoutineMessage] = useState('');
   const [motionEnabled, setMotionEnabled] = useState(() => {
-    try { return localStorage.getItem('tahukah-office-motion') !== 'off'; } catch { return true; }
+    // Pilihan manual tersimpan menang; tanpa pilihan, hormati
+    // prefers-reduced-motion sebagai default awal Gerak Mati.
+    try {
+      const saved = localStorage.getItem('tahukah-office-motion');
+      if (saved === 'on' || saved === 'off') return saved === 'on';
+    } catch { /* abaikan */ }
+    try { return !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
   });
   const toastTimer = useRef(null);
   const backendConnected = Boolean(import.meta.env.VITE_API_BASE_URL?.trim());
 
   useEffect(() => { saveState(state); }, [state]);
-  useEffect(() => {
-    try { localStorage.setItem('tahukah-office-motion', motionEnabled ? 'on' : 'off'); } catch { /* abaikan */ }
-  }, [motionEnabled]);
+  // Hanya pilihan manual yang disimpan, supaya default dari
+  // prefers-reduced-motion tidak membeku jadi pilihan tersimpan.
+  const toggleMotion = useCallback(() => {
+    setMotionEnabled((value) => {
+      try { localStorage.setItem('tahukah-office-motion', value ? 'off' : 'on'); } catch { /* abaikan */ }
+      return !value;
+    });
+  }, []);
 
   const loadChannelData = useCallback(async () => {
     setChannelDataLoading(true);
@@ -158,27 +169,47 @@ export default function App() {
   );
   useEffect(() => {
     let cancelled = false;
+    let inFlight = false;
     async function refresh() {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const tasks = backendReady(backendConfig)
           ? await fetchBackendTasks(backendConfig)
           : await fetchRemoteTasks();
         if (!cancelled) setRemoteTasks(tasks);
-      } catch { /* backend belum siap, pertahankan data terakhir */ }
+      } catch { /* backend belum siap, pertahankan data terakhir */ } finally {
+        inFlight = false;
+      }
     }
     refresh();
-    let timer;
-    function schedule() {
-      clearInterval(timer);
-      const base = backendReady(backendConfig) ? 5000 : 60000;
-      timer = setInterval(refresh, document.visibilityState === 'hidden' ? Math.max(base, 30000) : base);
-    }
-    schedule();
-    document.addEventListener('visibilitychange', schedule);
-    return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', schedule); };
+    const base = backendReady(backendConfig) ? 5000 : 60000;
+    // Polling berhenti saat tab tersembunyi; begitu terlihat lagi,
+    // data langsung disegarkan sekali.
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') refresh();
+    }, base);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [backendConfig]);
+  const routineInFlightRef = useRef(null);
   const loadRoutine = useCallback(async () => {
     if (!backendReady(backendConfig)) { setBatches([]); setWorkSchedules([]); setLongformEpisodes([]); setLongformMessage(''); setActivityEntries([]); setActivityBackendActive(false); setActivitySummary({}); return; }
+    // Satu polling rutin pada satu waktu untuk sesi yang sama; sesi
+    // berganti di tengah jalan menunggu giliran berikutnya selesai.
+    const flightKey = `${backendConfig.url}|${backendConfig.token}`;
+    if (routineInFlightRef.current) {
+      if (routineInFlightRef.current.key === flightKey) return;
+      await routineInFlightRef.current.promise.catch(() => {});
+      if (routineInFlightRef.current?.key === flightKey) return;
+    }
+    let releaseFlight;
+    const flight = { key: flightKey, promise: new Promise((resolve) => { releaseFlight = resolve; }) };
+    routineInFlightRef.current = flight;
+    try {
     setRoutineLoading(true);
     const [batchResult, scheduleResult, longformResult, summaryResult] = await Promise.allSettled([
       fetchBatches(backendConfig),
@@ -208,11 +239,21 @@ export default function App() {
       ? 'Pekerjaan rutin belum bisa dibaca. Worker mungkin belum diperbarui.'
       : '');
     setRoutineLoading(false);
+    } finally {
+      if (routineInFlightRef.current === flight) routineInFlightRef.current = null;
+      releaseFlight();
+    }
   }, [backendConfig]);
   useEffect(() => {
     loadRoutine();
-    const timer = setInterval(loadRoutine, 30000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') loadRoutine();
+    }, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadRoutine();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [loadRoutine]);
   useEffect(() => {
     if (activeModal === 'tasks' || activeModal === 'employee' || activeModal === 'evaluation') loadRoutine();
@@ -321,7 +362,13 @@ export default function App() {
   async function decideTask(task, decision) {
     const label = decision === 'approve' ? 'Setujui' : 'Tolak';
     if (!confirm(`${label} tugas "${task.title}"?`)) return;
-    if (task.source === 'kuro' && backendReady(backendConfig)) {
+    if ((task.source === 'kuro' || task.source === 'remote') && !backendReady(backendConfig)) {
+      // Tugas backend tidak bisa diputuskan lokal; jangan tampilkan
+      // sukses palsu saat sesi kedaluwarsa/belum login.
+      showToast('Sesi login kedaluwarsa. Login lagi di menu Data untuk memutuskan tugas backend ini.', 'error');
+      return;
+    }
+    if ((task.source === 'kuro' || task.source === 'remote') && backendReady(backendConfig)) {
       try {
         const data = await decideBackendTask(backendConfig, task.id, decision);
         setRemoteTasks((current) => current.map((item) => (item.id === task.id ? data.task : item)));
@@ -385,7 +432,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Header activeCount={activeCount} approvalCount={approvalCount} productionCount={productionCount} motionEnabled={motionEnabled} onToggleMotion={() => setMotionEnabled((value) => !value)} onOpen={setActiveModal} />
+      <Header activeCount={activeCount} approvalCount={approvalCount} productionCount={productionCount} motionEnabled={motionEnabled} onToggleMotion={toggleMotion} onOpen={setActiveModal} />
       <main className="office-page">
         <OfficePanel
           employees={employees}

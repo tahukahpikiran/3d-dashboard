@@ -51,7 +51,7 @@
   --focus-ring: rgb(94 234 212 / 0.42);
   --backdrop: rgb(6 8 12 / 0.72);
   --backdrop-soft: rgb(6 8 12 / 0.18);
-  --warn: var(--warn);
+  --warn: #FBBF24;
   --sky-soft: rgb(125 211 252 / 0.06);
   --mint-soft: rgb(94 234 212 / 0.06);
 }
@@ -1183,6 +1183,8 @@ a.button { text-decoration: none; }
     display: flex;
     flex-direction: row;
     gap: 0.5rem;
+    max-width: calc(100% - 1rem);
+    overflow-x: auto;
     padding: 0.45rem;
     border: 1px solid var(--dock-line);
     border-radius: 1rem;
@@ -1405,3 +1407,12 @@ a.button { text-decoration: none; }
 .activity-entry-detail p { margin: 0.6rem 0 0; }
 .activity-load-more { margin-top: 0.8rem; white-space: nowrap; }
 .employee-panel .current-work-line { margin-bottom: 0.9rem; }
+
+/* HP: ukuran font isian minimal 16px agar iOS tidak auto-zoom saat fokus. */
+@media (max-width: 760px) {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea,
+  .flow-prompt-label textarea, .flow-zip-pairing select,
+  .flow-share-row input, .history-search input {
+    font-size: 16px;
+  }
+}

@@ -373,6 +373,9 @@ function FlowSceneCard({
           ) : null}
           {!readOnly && scene.clip ? (
             <div className="production-decision flow-scene-decision">
+              {display.active ? (
+                <p className="panel-note" role="status">Perintah cloud adegan ini masih aktif. Keputusan Setujui / Minta generate ulang dibuka lagi setelah perintah selesai atau dibatalkan.</p>
+              ) : null}
               <label>
                 Catatan bila minta generate ulang
                 <textarea
@@ -386,7 +389,7 @@ function FlowSceneCard({
                 <button
                   className="button approve"
                   type="button"
-                  disabled={locked || scene.status === 'disetujui'}
+                  disabled={locked || display.active || scene.status === 'disetujui'}
                   onClick={() => decide('approve')}
                 >
                   <Check aria-hidden="true" /> {busy === 'approve' ? 'Menyimpan…' : 'Setujui adegan'}
@@ -394,7 +397,7 @@ function FlowSceneCard({
                 <button
                   className="button reject"
                   type="button"
-                  disabled={locked}
+                  disabled={locked || display.active}
                   onClick={() => decide('regenerate')}
                 >
                   <RotateCcw aria-hidden="true" /> {busy === 'regenerate' ? 'Menyimpan…' : 'Minta generate ulang'}
@@ -455,13 +458,16 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
   useEffect(() => {
     if (!hasActiveScene) return undefined;
     let alive = true;
+    let inFlight = false;
     const timer = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || inFlight) return;
+      inFlight = true;
       fetchFlowScenes(backendConfig, episode.id)
         .then((data) => {
           if (alive && Array.isArray(data?.scenes)) setScenes(data.scenes);
         })
-        .catch(() => { /* status lokal dipertahankan, polling berikutnya mencoba lagi */ });
+        .catch(() => { /* status lokal dipertahankan, polling berikutnya mencoba lagi */ })
+        .finally(() => { inFlight = false; });
     }, 15000);
     return () => { alive = false; clearInterval(timer); };
   }, [backendConfig, episode.id, hasActiveScene]);

@@ -68,13 +68,21 @@ assert.equal(
   'Belum terhubung',
 );
 
-// Token tersimpan walau bacaan terakhir gagal: tetap terhubung.
+// Token tersimpan tidak menutupi error/reconnect bacaan terakhir:
+// status jujur sesuai semantik integrationStatus saat ini.
 assert.equal(
   integrationStatus(sync, 'facebook', {
     loggedIn: true,
     live: { facebook: { status: 'error' }, facebookConnected: true },
   }).label,
-  'Terhubung',
+  'Gagal dibaca',
+);
+assert.equal(
+  integrationStatus(sync, 'facebook', {
+    loggedIn: true,
+    live: { facebook: { status: 'reconnect' }, facebookConnected: true },
+  }).label,
+  'Perlu hubungkan ulang',
 );
 
 // Buffer gagal sinkronisasi dan integrasi tanpa sumber nyata.

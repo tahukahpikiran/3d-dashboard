@@ -1642,7 +1642,11 @@ export function createOffice(container, employees, onSelect) {
     zoomBy(factor) {
       cinematic = null;
       const offset = camera.position.clone().sub(controls.target);
-      const distance = THREE.MathUtils.clamp(offset.length() * factor, 4, 46);
+      // Jarak tujuan tidak boleh di bawah minDistance OrbitControls:
+      // controls.update() akan menarik kamera balik dan zoom terasa terkunci.
+      const distance = THREE.MathUtils.clamp(
+        offset.length() * factor, controls.minDistance, controls.maxDistance,
+      );
       cameraGoal = {
         position: controls.target.clone().add(offset.normalize().multiplyScalar(distance)),
         target: controls.target.clone(),
