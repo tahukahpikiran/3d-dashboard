@@ -155,14 +155,31 @@ export async function saveFlowShareLink(config, episodeId, sceneId, url) {
 export const FLOW_CLOUD_CREDIT_PER_SCENE = 10;
 export const FLOW_CLOUD_DAILY_CREDIT_CAP = 50;
 
+// Pool dua akun Google Flow milik user, rumus sama persis dengan
+// backend. Registry hanya label dan jatah, tanpa email/kredensial.
+// Kredit bulanan AI Plus adalah cadangan, hanya perintah eksplisit.
+export const FLOW_ACCOUNTS = [
+  { id: 'channel', label: 'Akun channel', plan: 'Gratis', dailyCap: 50, monthlyReserve: 0, defaultConnected: true },
+  { id: 'ai-plus', label: 'Akun AI Plus', plan: 'AI Plus', dailyCap: 50, monthlyReserve: 200, defaultConnected: false },
+];
+export const flowAccountLabel = (id) => FLOW_ACCOUNTS.find((a) => a.id === id)?.label || 'Akun channel';
+const normalizeAccountId = (id) => (FLOW_ACCOUNTS.some((a) => a.id === id) ? id : 'channel');
+const normalizeCreditSource = (v) => (v === 'bulanan_plus' ? 'bulanan_plus' : 'harian');
+
 /**
  * Perintah generate serba cloud per adegan. Klik ini adalah persetujuan
  * pemakaian kredit Flow user (estimasi Veo 3.1 Lite 8 detik = 10 kredit);
  * backend menolak perintah dobel dan perintah melewati 50 kredit/hari.
  */
-export async function requestFlowCloudGenerate(config, episodeId, sceneId) {
+export async function requestFlowCloudGenerate(config, episodeId, sceneId, options = {}) {
   const path = `/flow-scenes/${encodeURIComponent(episodeId)}/${encodeURIComponent(sceneId)}/generate-cloud`;
-  return productionFetch(config, path, { method: 'POST', body: JSON.stringify({}) });
+  return productionFetch(config, path, {
+    method: 'POST',
+    body: JSON.stringify({
+      ...(options.accountId ? { accountId: options.accountId } : {}),
+      ...(options.creditSource ? { creditSource: options.creditSource } : {}),
+    }),
+  });
 }
 
 /** Batalkan perintah cloud yang belum mulai dikerjakan Kuro. */
@@ -198,6 +215,26 @@ export function flowNextBatchScenes(scenes, remainingCredit = FLOW_CLOUD_DAILY_C
     .sort((a, b) => ((a.order ?? 999) - (b.order ?? 999))
       || String(a.id || '').localeCompare(String(b.id || '')))
     .slice(0, maxScenes);
+}
+
+/**
+ * Pembagian batch berikutnya ke pool akun: adegan urut order terkecil
+ * diisi ke akun terhubung yang masih berjatah harian (channel dulu,
+ * lalu AI Plus), sama seperti backend. Cadangan bulanan tidak dipakai.
+ */
+export function flowNextBatchAllocation(scenes, accountsUsage) {
+  const slots = [];
+  for (const account of (accountsUsage || []).filter((a) => a.connected)) {
+    const count = Math.floor(Math.max(0, account.remainingToday || 0) / FLOW_CLOUD_CREDIT_PER_SCENE);
+    for (let i = 0; i < count; i += 1) slots.push(account.id);
+  }
+  if (!slots.length) return [];
+  return [...(scenes || [])]
+    .filter((scene) => scene?.status === 'menunggu_generate' && !scene.clip)
+    .sort((a, b) => ((a.order ?? 999) - (b.order ?? 999))
+      || String(a.id || '').localeCompare(String(b.id || '')))
+    .slice(0, slots.length)
+    .map((scene, index) => ({ scene, accountId: slots[index] }));
 }
 
 /**
@@ -260,7 +297,7 @@ const wibDateKey = (date) => new Intl.DateTimeFormat('en-CA', {
  * (diminta/dikerjakan) dari hari sebelumnya ikut batas hari ini
  * karena generate-nya baru berjalan sekarang.
  */
-export function flowCreditOrderedToday(scenes, now = new Date()) {
+export function flowCreditOrderedToday(scenes, now = new Date(), accountId = null) {
   const today = wibDateKey(now);
   let total = 0;
   for (const scene of scenes || []) {
@@ -268,10 +305,12 @@ export function flowCreditOrderedToday(scenes, now = new Date()) {
     const decisions = [...(scene?.decisions || [])]
       .sort((a, b) => String(a?.at || '').localeCompare(String(b?.at || '')));
     for (const item of decisions) {
-      if (item?.decision === 'cloud_request') unmatched.push(item);
+      if (['cloud_request', 'cloud_rerouted'].includes(item?.decision)) unmatched.push(item);
       else if (item?.decision === 'cloud_cancel' && unmatched.length) unmatched.pop();
     }
     for (const item of unmatched) {
+      if (normalizeCreditSource(item.creditSource) === 'bulanan_plus') continue;
+      if (accountId && normalizeAccountId(item.accountId) !== accountId) continue;
       const at = new Date(item.at);
       if (!Number.isNaN(at.getTime()) && wibDateKey(at) === today) {
         total += Number(item.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
@@ -279,6 +318,8 @@ export function flowCreditOrderedToday(scenes, now = new Date()) {
     }
     const request = scene?.cloudRequest;
     if (!request?.requestedAt) continue;
+    if (normalizeCreditSource(request.creditSource) === 'bulanan_plus') continue;
+    if (accountId && normalizeAccountId(request.accountId) !== accountId) continue;
     const requested = new Date(request.requestedAt);
     if (Number.isNaN(requested.getTime())) continue;
     const requestedDay = wibDateKey(requested);
@@ -292,6 +333,51 @@ export function flowCreditOrderedToday(scenes, now = new Date()) {
     }
   }
   return total;
+}
+
+/** Kredit cadangan bulanan AI Plus terpakai bulan ini (WIB). */
+export function flowReserveUsedThisMonth(scenes, now = new Date()) {
+  const month = wibDateKey(now).slice(0, 7);
+  let total = 0;
+  for (const scene of scenes || []) {
+    const unmatched = [];
+    const decisions = [...(scene?.decisions || [])]
+      .sort((a, b) => String(a?.at || '').localeCompare(String(b?.at || '')));
+    for (const item of decisions) {
+      if (['cloud_request', 'cloud_rerouted'].includes(item?.decision)) unmatched.push(item);
+      else if (item?.decision === 'cloud_cancel' && unmatched.length) unmatched.pop();
+    }
+    for (const item of unmatched) {
+      if (normalizeCreditSource(item.creditSource) !== 'bulanan_plus') continue;
+      const at = new Date(item.at);
+      if (!Number.isNaN(at.getTime()) && wibDateKey(at).slice(0, 7) === month) {
+        total += Number(item.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
+      }
+    }
+  }
+  return total;
+}
+
+/**
+ * Jatah per akun dari data adegan + status terhubung dari backend
+ * (accounts pada respons /flow-scenes). Tanpa data backend, akun
+ * channel dianggap terhubung dan AI Plus belum, seperti registry.
+ */
+export function flowAccountsUsage(scenes, accountsState, now = new Date()) {
+  const stateById = new Map((accountsState || []).map((a) => [a.id, a]));
+  return FLOW_ACCOUNTS.map((account) => {
+    const state = stateById.get(account.id);
+    const usedToday = flowCreditOrderedToday(scenes, now, account.id);
+    const reserveUsed = account.monthlyReserve ? flowReserveUsedThisMonth(scenes, now) : 0;
+    return {
+      ...account,
+      connected: state ? Boolean(state.connected) : account.defaultConnected,
+      creditsUsedToday: usedToday,
+      remainingToday: Math.max(0, account.dailyCap - usedToday),
+      reserveUsedThisMonth: reserveUsed,
+      reserveRemaining: Math.max(0, account.monthlyReserve - reserveUsed),
+    };
+  });
 }
 
 /** Keputusan per adegan: approve atau regenerate; hanya sesi login. */

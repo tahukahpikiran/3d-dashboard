@@ -5,9 +5,10 @@ import {
 } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
 import {
-  FLOW_CLOUD_CREDIT_PER_SCENE, FLOW_CLOUD_DAILY_CREDIT_CAP, GOOGLE_FLOW_URL,
+  FLOW_CLOUD_CREDIT_PER_SCENE, GOOGLE_FLOW_URL,
   LONGFORM_GATE_KEYS, cancelFlowCloudGenerate, decideFlowScene, decideLongformGate,
-  fetchFlowScenes, flowCreditOrderedToday, flowNextBatchScenes, flowSceneDisplayStatus,
+  fetchFlowScenes, flowAccountLabel, flowAccountsUsage, flowNextBatchAllocation,
+  flowSceneDisplayStatus,
   hasActiveFlowCloudRequest,
   requestFlowCloudGenerate,
   requestFlowCloudNextBatch, saveFlowShareLink, uploadFlowClip,
@@ -128,7 +129,7 @@ function StageDetail({ episode, stage, employees, backendConfig, readOnly, onEpi
 
 function FlowSceneCard({
   episode, scene, backendConfig, readOnly, showToast, onSceneChange, onOpenAttachment,
-  actionsLocked = false, onBusyChange,
+  actionsLocked = false, onBusyChange, accountsUsage = [],
 }) {
   const [note, setNote] = useState('');
   const [shareUrl, setShareUrl] = useState(scene.flowShareUrl || '');
@@ -199,15 +200,36 @@ function FlowSceneCard({
 
   async function requestCloud() {
     if (locked) return;
+    const dailyAccount = accountsUsage.find(
+      (a) => a.connected && a.remainingToday >= FLOW_CLOUD_CREDIT_PER_SCENE,
+    );
+    const reserveAccount = !dailyAccount
+      ? accountsUsage.find((a) => a.id === 'ai-plus' && a.connected
+        && a.reserveRemaining >= FLOW_CLOUD_CREDIT_PER_SCENE)
+      : null;
+    const account = dailyAccount || reserveAccount;
+    if (!account) {
+      showToast('Jatah harian semua akun Flow terhubung sudah habis hari ini.', 'warn');
+      return;
+    }
+    const useReserve = Boolean(reserveAccount);
     if (!confirm(
-      `Perintahkan Kuro generate adegan "${scene.title}" di Google Flow dari browser cloud?\n\n`
-      + `Estimasi kredit: ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit gratis (Veo 3.1 Lite, 8 detik). `
+      `Perintahkan Kuro generate adegan "${scene.title}" di Google Flow dari browser cloud `
+      + `memakai ${account.label}?\n\n`
+      + (useReserve
+        ? `Jatah harian habis, jadi perintah ini memakai ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit `
+          + `cadangan bulanan AI Plus (sisa ${account.reserveRemaining} kredit bulan ini). `
+        : `Estimasi kredit: ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit jatah harian ${account.label} `
+          + `(sisa ${account.remainingToday} kredit hari ini). `)
       + 'Tidak ada file yang diunduh ke perangkatmu; klip hasil langsung masuk slot adegan ini '
       + 'untuk kamu setujui.',
     )) return;
     setBusy('cloud');
     try {
-      const data = await requestFlowCloudGenerate(backendConfig, episode.id, scene.id);
+      const data = await requestFlowCloudGenerate(backendConfig, episode.id, scene.id, {
+        accountId: account.id,
+        creditSource: useReserve ? 'bulanan_plus' : 'harian',
+      });
       onSceneChange(data.scene);
       showToast(
         `Perintah generate cloud terkirim untuk "${scene.title}". Kuro akan mengerjakannya dari browser cloud.`,
@@ -307,7 +329,9 @@ function FlowSceneCard({
       {display.active && scene.cloudRequest ? (
         <p className="flow-scene-failed-note">
           Perintah cloud sejak {formatUpdated(scene.cloudRequest.requestedAt)} WIB,
-          estimasi {scene.cloudRequest.creditEstimate} kredit ({scene.cloudRequest.model}).
+          estimasi {scene.cloudRequest.creditEstimate} kredit ({scene.cloudRequest.model})
+          {' '}di {flowAccountLabel(scene.cloudRequest.accountId)}
+          {scene.cloudRequest.creditSource === 'bulanan_plus' ? ' dari cadangan bulanan' : ''}.
         </p>
       ) : null}
       {detailOpen ? (
@@ -419,6 +443,7 @@ function FlowSceneCard({
 
 function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpenAttachment }) {
   const [scenes, setScenes] = useState(null);
+  const [accountsState, setAccountsState] = useState(null);
   const [state, setState] = useState('loading');
   const [zipClips, setZipClips] = useState(null);
   const [zipSkipped, setZipSkipped] = useState([]);
@@ -447,6 +472,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       .then((data) => {
         if (!alive) return;
         setScenes(Array.isArray(data?.scenes) ? data.scenes : []);
+        setAccountsState(Array.isArray(data?.accounts) ? data.accounts : null);
         setState('ready');
       })
       .catch((error) => {
@@ -471,6 +497,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       fetchFlowScenes(backendConfig, episode.id)
         .then((data) => {
           if (alive && Array.isArray(data?.scenes)) setScenes(data.scenes);
+          if (alive && Array.isArray(data?.accounts)) setAccountsState(data.accounts);
         })
         .catch(() => { /* status lokal dipertahankan, polling berikutnya mencoba lagi */ })
         .finally(() => { inFlight = false; });
@@ -557,15 +584,19 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
     }
   }
 
-  const creditToday = flowCreditOrderedToday(scenes || []);
-  const remainingCredit = Math.max(0, FLOW_CLOUD_DAILY_CREDIT_CAP - creditToday);
+  const accountsUsage = flowAccountsUsage(scenes || [], accountsState);
+  const creditToday = accountsUsage.reduce((total, a) => total + a.creditsUsedToday, 0);
+  const remainingCredit = accountsUsage
+    .filter((a) => a.connected)
+    .reduce((total, a) => total + a.remainingToday, 0);
   const waitingWithoutClip = (scenes || []).filter(
     (scene) => scene.status === 'menunggu_generate' && !scene.clip,
   );
-  const nextBatchScenes = flowNextBatchScenes(scenes || [], remainingCredit);
+  const nextBatchAllocation = flowNextBatchAllocation(scenes || [], accountsUsage);
+  const nextBatchScenes = nextBatchAllocation.map((item) => item.scene);
   const nextBatchCreditEstimate = nextBatchScenes.length * FLOW_CLOUD_CREDIT_PER_SCENE;
-  const nextBatchList = nextBatchScenes
-    .map((scene) => `${scene.order}. ${scene.title}`)
+  const nextBatchList = nextBatchAllocation
+    .map(({ scene, accountId }) => `${scene.order}. ${scene.title} (${flowAccountLabel(accountId)})`)
     .join(' · ');
 
   async function requestNextBatch() {
@@ -574,10 +605,11 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       `Perintahkan Kuro generate ${nextBatchScenes.length} adegan berikutnya berurutan `
       + 'di Google Flow dari browser cloud?\n\n'
       + `Adegan yang diambil (order terkecil dulu, tanpa melompati):\n`
-      + nextBatchScenes.map((scene) => `- ${scene.order}. ${scene.title}`).join('\n')
-      + `\n\nEstimasi total: ${nextBatchCreditEstimate} kredit gratis `
+      + nextBatchAllocation.map(({ scene, accountId }) => `- ${scene.order}. ${scene.title} — ${flowAccountLabel(accountId)}`).join('\n')
+      + `\n\nEstimasi total: ${nextBatchCreditEstimate} kredit jatah harian `
       + `(Veo 3.1 Lite 8 detik = ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit per adegan; `
-      + `sisa batas hari ini ${remainingCredit} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit). `
+      + `sisa jatah harian akun terhubung ${remainingCredit} kredit). `
+      + 'Cadangan bulanan AI Plus tidak dipakai batch rutin. '
       + 'Hanya adegan yang masih menunggu generate dan belum punya klip yang diambil; '
       + 'adegan yang sudah diminta, terupload, atau disetujui tidak diperintah ulang. '
       + 'Tidak ada file yang diunduh ke perangkatmu.',
@@ -645,7 +677,20 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
           <dl>
             <div><dt>Gaya terkunci</dt><dd>2D flat, konsisten Shorts</dd></div>
             <div><dt>Progres adegan</dt><dd>{approved}/{scenes.length} disetujui · {uploaded}/{scenes.length} terupload</dd></div>
-            <div><dt>Kredit perintah hari ini</dt><dd>{creditToday}/{FLOW_CLOUD_DAILY_CREDIT_CAP} kredit</dd></div>
+            <div><dt>Kredit perintah hari ini</dt><dd>{creditToday} kredit dari semua akun</dd></div>
+            {accountsUsage.map((account) => (
+              <div key={account.id}>
+                <dt>{account.label} ({account.plan})</dt>
+                <dd>
+                  {account.connected
+                    ? `${account.creditsUsedToday}/${account.dailyCap} kredit harian terpakai, sisa ${account.remainingToday}`
+                    : 'Belum terhubung, menunggu login akun ini'}
+                  {account.monthlyReserve
+                    ? ` · cadangan bulanan sisa ${account.reserveRemaining}/${account.monthlyReserve} kredit`
+                    : ''}
+                </dd>
+              </div>
+            ))}
             <div><dt>Langkah berikutnya</dt><dd>{nextStep}</dd></div>
           </dl>
           <p className="longform-note">
@@ -680,7 +725,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
             mulai order terkecil tanpa melompati.
             {nextBatchScenes.length
               ? ` Batch ini mengambil ${nextBatchList} — estimasi ${nextBatchCreditEstimate} kredit `
-                + `dari sisa batas hari ini ${remainingCredit} kredit.`
+                + `dari sisa jatah harian akun terhubung ${remainingCredit} kredit.`
               : waitingWithoutClip.length
                 ? ` Masih ada ${waitingWithoutClip.length} adegan menunggu, tapi sisa batas `
                   + `hari ini ${remainingCredit} kredit belum cukup untuk `
@@ -787,6 +832,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
                 showToast={showToast}
                 onOpenAttachment={onOpenAttachment}
                 actionsLocked={cloudBusy || zipBusy}
+                accountsUsage={accountsUsage}
                 onBusyChange={onSceneBusyChange}
                 onSceneChange={(updated) => setScenes((current) => (current || [])
                   .map((item) => (item.id === updated.id ? updated : item)))}

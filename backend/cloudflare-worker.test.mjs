@@ -362,7 +362,7 @@ test('gerbang Flow: keputusan/antrean user dipertahankan, approve saat cloud akt
   });
   assert.equal(capped.status, 409);
   assert.equal(capped.data.error, 'daily_credit_cap');
-  assert.equal(capped.data.creditsUsedToday, 50);
+  assert.equal(capped.data.accounts.find((a) => a.id === 'channel').creditsUsedToday, 50);
 });
 
 test('tugas sensitif: Kuro tidak bisa keluar dari persetujuan, activity user tidak bisa dipalsukan', async () => {
@@ -554,4 +554,87 @@ test('activity scope system hanya boleh employeeId system', async () => {
   });
   assert.equal(proper.status, 201);
   assert.deepEqual(env.TASKS_KV.read('activity-log').map((e) => e.employeeId), ['system']);
+});
+
+test('pool dua akun Flow: batch membagi urut per jatah akun, cadangan bulanan hanya eksplisit, reroute antar akun', async () => {
+  const env = makeEnv();
+  const scenes = Array.from({ length: 12 }, (_, i) => flowSceneSeed(`s${i + 1}`, { order: i + 1 }));
+  env.TASKS_KV.seed('flow-scenes', scenes);
+  const session = await login(env);
+
+  // AI Plus belum terhubung: batch hanya memakai akun channel (5 adegan).
+  const batch1 = await call(env, '/flow-scenes/longform-episode-01/generate-cloud-priority', {
+    method: 'POST', token: session, body: {},
+  });
+  assert.equal(batch1.status, 200);
+  assert.equal(batch1.data.scenes.length, 5);
+  assert.ok(batch1.data.allocations.every((a) => a.accountId === 'channel'));
+
+  // Hubungkan AI Plus, batch berikutnya mengambil 5 adegan di akun itu.
+  const connected = await kuro(env, '/kuro/flow-accounts/ai-plus/connected', {
+    method: 'POST', body: { connected: true },
+  });
+  assert.equal(connected.status, 200);
+  assert.equal(connected.data.accounts.find((a) => a.id === 'ai-plus').connected, true);
+  const batch2 = await call(env, '/flow-scenes/longform-episode-01/generate-cloud-priority', {
+    method: 'POST', token: session, body: {},
+  });
+  assert.equal(batch2.status, 200);
+  assert.equal(batch2.data.scenes.length, 5);
+  assert.ok(batch2.data.allocations.every((a) => a.accountId === 'ai-plus'));
+
+  // Jatah harian dua akun habis: batch rutin ditolak, cadangan tidak tersentuh.
+  const batch3 = await call(env, '/flow-scenes/longform-episode-01/generate-cloud-priority', {
+    method: 'POST', token: session, body: {},
+  });
+  assert.equal(batch3.status, 409);
+  const daily = await call(env, '/flow-scenes/longform-episode-01/s11/generate-cloud', {
+    method: 'POST', token: session, body: {},
+  });
+  assert.equal(daily.status, 409);
+  // Perintah eksplisit cadangan bulanan berhasil dan tercatat sumbernya.
+  const reserve = await call(env, '/flow-scenes/longform-episode-01/s11/generate-cloud', {
+    method: 'POST', token: session, body: { accountId: 'ai-plus', creditSource: 'bulanan_plus' },
+  });
+  assert.equal(reserve.status, 200);
+  assert.equal(reserve.data.scene.cloudRequest.accountId, 'ai-plus');
+  assert.equal(reserve.data.scene.cloudRequest.creditSource, 'bulanan_plus');
+  const listed = await call(env, '/flow-scenes?episodeId=longform-episode-01', { token: session });
+  const plus = listed.data.accounts.find((a) => a.id === 'ai-plus');
+  assert.equal(plus.creditsUsedToday, 50);
+  assert.equal(plus.reserveUsedThisMonth, 10);
+  assert.equal(plus.reserveRemaining, 190);
+
+  // Reroute: perintah s1 di channel gagal login, dialihkan ke AI Plus
+  // hanya bila jatah hariannya cukup; di sini habis, jadi tetap gagal.
+  const failNoSlot = await kuro(env, '/kuro/flow-scenes/longform-episode-01/s1/generate-cloud/fail', {
+    method: 'POST', body: { note: 'login terhalang', reroute: true },
+  });
+  assert.equal(failNoSlot.data.scene.status, 'menunggu_generate');
+  assert.equal(failNoSlot.data.scene.cloudRequest.status, 'gagal');
+
+  // Env baru: channel penuh, AI Plus kosong, reroute berhasil satu kali.
+  const env2 = makeEnv();
+  env2.TASKS_KV.seed('flow-scenes', [
+    flowSceneSeed('r1', {
+      status: 'diminta_cloud',
+      cloudRequest: {
+        status: 'diminta', requestedAt: new Date().toISOString(), requestedBy: 'dashboard',
+        creditEstimate: 10, model: 'Veo 3.1 Lite', durationSeconds: 8,
+        accountId: 'channel', creditSource: 'harian', batchId: '',
+        startedAt: null, finishedAt: null, failureNote: '',
+      },
+      decisions: [{
+        decision: 'cloud_request', note: 'x', at: new Date().toISOString(),
+        creditEstimate: 10, accountId: 'channel', creditSource: 'harian',
+      }],
+    }),
+  ]);
+  await kuro(env2, '/kuro/flow-accounts/ai-plus/connected', { method: 'POST', body: { connected: true } });
+  const rerouted = await kuro(env2, '/kuro/flow-scenes/longform-episode-01/r1/generate-cloud/fail', {
+    method: 'POST', body: { note: 'kredit akun channel ternyata habis', reroute: true },
+  });
+  assert.equal(rerouted.data.scene.status, 'diminta_cloud');
+  assert.equal(rerouted.data.scene.cloudRequest.accountId, 'ai-plus');
+  assert.equal(rerouted.data.scene.cloudRequest.status, 'diminta');
 });

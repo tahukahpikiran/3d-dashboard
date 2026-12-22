@@ -196,6 +196,7 @@ const COLLECTIONS = {
   batches: { key: 'production-batches', limit: 24, idOf: (item) => item.id },
   longform: { key: 'longform-episodes', limit: 24, idOf: (item) => item.id },
   flowScenes: { key: 'flow-scenes', limit: 400, idOf: (item) => `${item.episodeId}/${item.id}` },
+  flowAccounts: { key: 'flow-accounts', limit: 10, idOf: (item) => item.id },
   activity: { key: 'activity-log', limit: 500, idOf: (item) => item.id },
   audit: { key: 'audit', limit: 200, idOf: (item) => item.id || `${item.at}|${item.event}` },
 };
@@ -1502,6 +1503,43 @@ const FLOW_SCENE_STATUSES = [
 const FLOW_CLOUD_CREDIT_PER_SCENE = 10;
 const FLOW_CLOUD_DAILY_CREDIT_CAP = 50;
 const FLOW_CLOUD_REQUEST_STATUSES = ['diminta', 'dikerjakan', 'selesai', 'gagal', 'dibatalkan'];
+// Pool dua akun Google Flow milik user. Registry hanya label dan jatah,
+// tanpa email dan tanpa kredensial. Kredit antar-akun tidak bisa
+// digabung; dashboard membagi adegan ke akun yang masih berjatah.
+// Kredit bulanan AI Plus adalah cadangan: batch rutin dan perintah
+// per adegan biasa hanya memakai jatah harian, cadangan hanya lewat
+// perintah eksplisit creditSource 'bulanan_plus'.
+const FLOW_ACCOUNTS = [
+  { id: 'channel', label: 'Akun channel', plan: 'Gratis', dailyCap: 50, monthlyReserve: 0, defaultConnected: true },
+  { id: 'ai-plus', label: 'Akun AI Plus', plan: 'AI Plus', dailyCap: 50, monthlyReserve: 200, defaultConnected: false },
+];
+const FLOW_DEFAULT_ACCOUNT_ID = 'channel';
+const flowAccountById = (id) => FLOW_ACCOUNTS.find((a) => a.id === id) || FLOW_ACCOUNTS[0];
+const normalizeFlowAccountId = (id) => (FLOW_ACCOUNTS.some((a) => a.id === id) ? id : FLOW_DEFAULT_ACCOUNT_ID);
+const normalizeFlowCreditSource = (v) => (v === 'bulanan_plus' ? 'bulanan_plus' : 'harian');
+async function readFlowAccountsState(env) {
+  const { list } = await readCollection(env, 'flowAccounts');
+  const byId = new Map((list || []).map((item) => [item.id, item]));
+  return FLOW_ACCOUNTS.map((account) => ({
+    ...account,
+    connected: byId.has(account.id) ? Boolean(byId.get(account.id).connected) : account.defaultConnected,
+    connectedAt: byId.get(account.id)?.connectedAt || null,
+  }));
+}
+function flowAccountsUsage(scenes, accountsState, now = new Date()) {
+  return accountsState.map((account) => {
+    const usedToday = flowCloudCreditsUsedToday(scenes, now, account.id);
+    const reserveUsed = account.monthlyReserve ? flowReserveCreditsUsedThisMonth(scenes, now) : 0;
+    return {
+      id: account.id, label: account.label, plan: account.plan,
+      connected: account.connected, connectedAt: account.connectedAt,
+      dailyCap: account.dailyCap, creditsUsedToday: usedToday,
+      remainingToday: Math.max(0, account.dailyCap - usedToday),
+      monthlyReserve: account.monthlyReserve, reserveUsedThisMonth: reserveUsed,
+      reserveRemaining: Math.max(0, account.monthlyReserve - reserveUsed),
+    };
+  });
+}
 function cleanFlowCloudRequest(item) {
   if (!item || typeof item !== 'object') return null;
   if (!FLOW_CLOUD_REQUEST_STATUSES.includes(item.status)) return null;
@@ -1515,6 +1553,8 @@ function cleanFlowCloudRequest(item) {
       : FLOW_CLOUD_CREDIT_PER_SCENE,
     model: cleanText(item.model, 80) || 'Veo 3.1 Lite',
     durationSeconds: 8,
+    accountId: normalizeFlowAccountId(item.accountId),
+    creditSource: normalizeFlowCreditSource(item.creditSource),
     batchId: cleanText(item.batchId, 80),
     startedAt: cleanDate(item.startedAt),
     finishedAt: cleanDate(item.finishedAt),
@@ -1535,7 +1575,7 @@ function flowWibDateKey(date = new Date()) {
 // kredit Flow mungkin sudah terpakai. Perintah aktif
 // (diminta/dikerjakan) dari hari sebelumnya ikut batas hari ini
 // karena generate-nya baru berjalan sekarang.
-function flowCloudCreditsUsedToday(scenes, now = new Date()) {
+function flowCloudCreditsUsedToday(scenes, now = new Date(), accountId = null) {
   const today = flowWibDateKey(now);
   let total = 0;
   for (const scene of scenes || []) {
@@ -1543,10 +1583,12 @@ function flowCloudCreditsUsedToday(scenes, now = new Date()) {
     const decisions = [...(scene?.decisions || [])]
       .sort((a, b) => String(a?.at || '').localeCompare(String(b?.at || '')));
     for (const item of decisions) {
-      if (item?.decision === 'cloud_request') unmatched.push(item);
+      if (['cloud_request', 'cloud_rerouted'].includes(item?.decision)) unmatched.push(item);
       else if (item?.decision === 'cloud_cancel' && unmatched.length) unmatched.pop();
     }
     for (const item of unmatched) {
+      if (normalizeFlowCreditSource(item.creditSource) === 'bulanan_plus') continue;
+      if (accountId && normalizeFlowAccountId(item.accountId) !== accountId) continue;
       const at = new Date(item.at);
       if (!Number.isNaN(at.getTime()) && flowWibDateKey(at) === today) {
         total += Number(item.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
@@ -1554,6 +1596,8 @@ function flowCloudCreditsUsedToday(scenes, now = new Date()) {
     }
     const request = scene?.cloudRequest;
     if (!request?.requestedAt) continue;
+    if (normalizeFlowCreditSource(request.creditSource) === 'bulanan_plus') continue;
+    if (accountId && normalizeFlowAccountId(request.accountId) !== accountId) continue;
     const requested = new Date(request.requestedAt);
     if (Number.isNaN(requested.getTime())) continue;
     const requestedDay = flowWibDateKey(requested);
@@ -1568,7 +1612,30 @@ function flowCloudCreditsUsedToday(scenes, now = new Date()) {
   }
   return total;
 }
-function newFlowCloudRequest(now, batchId = '') {
+// Kredit cadangan bulanan AI Plus terpakai bulan ini (WIB), dari
+// riwayat keputusan creditSource 'bulanan_plus' yang tidak dibatalkan.
+function flowReserveCreditsUsedThisMonth(scenes, now = new Date()) {
+  const month = flowWibDateKey(now).slice(0, 7);
+  let total = 0;
+  for (const scene of scenes || []) {
+    const unmatched = [];
+    const decisions = [...(scene?.decisions || [])]
+      .sort((a, b) => String(a?.at || '').localeCompare(String(b?.at || '')));
+    for (const item of decisions) {
+      if (['cloud_request', 'cloud_rerouted'].includes(item?.decision)) unmatched.push(item);
+      else if (item?.decision === 'cloud_cancel' && unmatched.length) unmatched.pop();
+    }
+    for (const item of unmatched) {
+      if (normalizeFlowCreditSource(item.creditSource) !== 'bulanan_plus') continue;
+      const at = new Date(item.at);
+      if (!Number.isNaN(at.getTime()) && flowWibDateKey(at).slice(0, 7) === month) {
+        total += Number(item.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
+      }
+    }
+  }
+  return total;
+}
+function newFlowCloudRequest(now, batchId = '', accountId = FLOW_DEFAULT_ACCOUNT_ID, creditSource = 'harian') {
   return {
     status: 'diminta',
     requestedAt: now,
@@ -1576,6 +1643,8 @@ function newFlowCloudRequest(now, batchId = '') {
     creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
     model: 'Veo 3.1 Lite',
     durationSeconds: 8,
+    accountId: normalizeFlowAccountId(accountId),
+    creditSource: normalizeFlowCreditSource(creditSource),
     batchId,
     startedAt: null,
     finishedAt: null,
@@ -1595,7 +1664,7 @@ function flowSceneIsProtected(scene) {
     || ['diminta_cloud', 'dikerjakan_cloud', 'terupload', 'disetujui', 'generate_ulang'].includes(scene?.status));
 }
 function cleanFlowDecision(item) {
-  if (!item || !['approve', 'regenerate', 'upload', 'cloud_request', 'cloud_cancel', 'cloud_upload', 'cloud_failed', 'cloud_resumed'].includes(item.decision)) return null;
+  if (!item || !['approve', 'regenerate', 'upload', 'cloud_request', 'cloud_cancel', 'cloud_upload', 'cloud_failed', 'cloud_resumed', 'cloud_rerouted'].includes(item.decision)) return null;
   const credit = Number(item.creditEstimate);
   return {
     decision: item.decision,
@@ -1604,6 +1673,8 @@ function cleanFlowDecision(item) {
     ...(Number.isFinite(credit) && credit > 0
       ? { creditEstimate: Math.min(Math.floor(credit), FLOW_CLOUD_DAILY_CREDIT_CAP) }
       : {}),
+    ...(item.accountId ? { accountId: normalizeFlowAccountId(item.accountId) } : {}),
+    ...(item.creditSource ? { creditSource: normalizeFlowCreditSource(item.creditSource) } : {}),
   };
 }
 // Membersihkan adegan dari Kuro. Field milik user (status, klip, catatan,
@@ -2182,7 +2253,8 @@ export default {
       const scenes = list
         .filter((scene) => !episodeId || scene.episodeId === episodeId)
         .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
-      return json({ scenes, revision });
+      const accounts = flowAccountsUsage(list, await readFlowAccountsState(env));
+      return json({ scenes, accounts, revision });
     }
     if (url.pathname === '/kuro/flow-scenes' && req.method === 'GET') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -2191,7 +2263,8 @@ export default {
       const scenes = list
         .filter((scene) => !episodeId || scene.episodeId === episodeId)
         .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
-      return json({ scenes, revision });
+      const accounts = flowAccountsUsage(list, await readFlowAccountsState(env));
+      return json({ scenes, accounts, revision });
     }
     if (url.pathname === '/flow-scenes' && req.method === 'PUT') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -2438,6 +2511,7 @@ export default {
     if (flowCloudBatch && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
       const episodeId = decodeURIComponent(flowCloudBatch[1]);
+      const accountsState = await readFlowAccountsState(env);
       const now = new Date().toISOString();
       const batchId = `cloud-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const result = await mutateCollection(env, 'flowScenes', (scenes, { attempt }) => {
@@ -2463,28 +2537,38 @@ export default {
             message: 'Tidak ada adegan menunggu generate tanpa klip. Yang sudah diminta, terupload, atau disetujui tidak diperintah ulang.',
           }] };
         }
-        const used = flowCloudCreditsUsedToday(scenes);
-        const affordable = Math.floor((FLOW_CLOUD_DAILY_CREDIT_CAP - used) / FLOW_CLOUD_CREDIT_PER_SCENE);
-        if (affordable <= 0) {
+        // Pool dua akun: adegan urut diisi ke akun terhubung yang masih
+        // berjatah harian, akun channel dulu lalu AI Plus. Kredit
+        // bulanan Plus tidak dipakai batch rutin.
+        const usage = flowAccountsUsage(scenes, accountsState);
+        const slots = [];
+        for (const account of usage.filter((a) => a.connected)) {
+          const count = Math.floor(account.remainingToday / FLOW_CLOUD_CREDIT_PER_SCENE);
+          for (let i = 0; i < count; i += 1) slots.push(account.id);
+        }
+        if (!slots.length) {
           return { fail: [409, {
             error: 'daily_credit_cap',
-            message: `Batas perintah hari ini sudah ${used} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit gratis. Tunggu kredit Flow refresh besok.`,
-            creditsUsedToday: used, dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
+            message: 'Jatah perintah harian semua akun Flow terhubung sudah habis hari ini. Tunggu kredit Flow refresh besok, atau pakai cadangan bulanan AI Plus lewat perintah eksplisit per adegan.',
+            accounts: usage,
           }] };
         }
-        const chosen = eligible.slice(0, affordable);
-        for (const scene of chosen) {
-          scene.cloudRequest = newFlowCloudRequest(now, batchId);
+        const chosen = eligible.slice(0, slots.length);
+        chosen.forEach((scene, index) => {
+          const accountId = slots[index];
+          scene.cloudRequest = newFlowCloudRequest(now, batchId, accountId);
           scene.status = 'diminta_cloud';
           scene.decisions = [...(scene.decisions || []), {
             decision: 'cloud_request',
-            note: `Batch adegan berikutnya berurutan via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
+            note: `Batch adegan berikutnya berurutan via Kuro (cloud) di ${flowAccountById(accountId).label}, estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit harian`,
             at: now,
             creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+            accountId,
+            creditSource: 'harian',
           }].slice(-100);
           scene.updatedAt = now;
-        }
-        return { value: { chosen, used, skipped: eligible.length - chosen.length } };
+        });
+        return { value: { chosen, used: flowCloudCreditsUsedToday(scenes), skipped: eligible.length - chosen.length } };
       });
       if (result.response) return result.response;
       const { chosen, used, skipped } = result.value;
@@ -2496,12 +2580,15 @@ export default {
       await appendActivity(env, {
         employeeId: 'user', scope: 'longform', refId: episodeId,
         title: `Perintah generate cloud: ${chosen.length} adegan berikutnya`.slice(0, 120),
-        detail: `Kuro diminta generate ${chosen.map((scene) => scene.title).join('; ')} di Google Flow dari browser cloud. Estimasi total ${creditEstimate} kredit gratis.`,
+        detail: `Kuro diminta generate ${chosen.map((scene) => `${scene.title} (${flowAccountById(scene.cloudRequest?.accountId).label})`).join('; ')} di Google Flow dari browser cloud. Estimasi total ${creditEstimate} kredit harian.`,
         status: 'dikerjakan',
       }, { fromUser: true });
       await bumpWakeVersion(env);
       return json({
         scenes: chosen, creditEstimate,
+        allocations: chosen.map((scene) => ({
+          sceneId: scene.id, accountId: normalizeFlowAccountId(scene.cloudRequest?.accountId),
+        })),
         creditsUsedToday: used + creditEstimate,
         dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
         skippedForCredit: skipped,
@@ -2511,6 +2598,10 @@ export default {
     const flowCloudRequest = url.pathname.match(/^\/flow-scenes\/([^/]+)\/([^/]+)\/generate-cloud$/);
     if (flowCloudRequest && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
+      const body = await req.json().catch(() => ({}));
+      const wantedAccountId = body?.accountId ? normalizeFlowAccountId(body.accountId) : null;
+      const creditSource = normalizeFlowCreditSource(body?.creditSource);
+      const accountsState = await readFlowAccountsState(env);
       const now = new Date().toISOString();
       const result = await mutateCollection(env, 'flowScenes', (scenes, { attempt }) => {
         const scene = scenes.find((item) => item.episodeId === decodeURIComponent(flowCloudRequest[1])
@@ -2526,21 +2617,42 @@ export default {
             message: 'Adegan ini tidak sedang menunggu generate, jadi perintah cloud tidak dibuat dobel.',
           }] };
         }
-        const used = flowCloudCreditsUsedToday(scenes);
-        if (used + FLOW_CLOUD_CREDIT_PER_SCENE > FLOW_CLOUD_DAILY_CREDIT_CAP) {
-          return { fail: [409, {
-            error: 'daily_credit_cap',
-            message: `Batas perintah hari ini sudah ${used} dari ${FLOW_CLOUD_DAILY_CREDIT_CAP} kredit gratis. Tunggu kredit Flow refresh besok.`,
-            creditsUsedToday: used, dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
-          }] };
+        const usage = flowAccountsUsage(scenes, accountsState);
+        let account = null;
+        if (creditSource === 'bulanan_plus') {
+          // Cadangan bulanan hanya lewat perintah eksplisit ini.
+          account = usage.find((a) => a.id === 'ai-plus' && a.connected) || null;
+          if (!account) {
+            return { fail: [409, { error: 'account_not_connected', message: 'Akun AI Plus belum terhubung, cadangan bulanannya belum bisa dipakai.', accounts: usage }] };
+          }
+          if (account.reserveRemaining < FLOW_CLOUD_CREDIT_PER_SCENE) {
+            return { fail: [409, { error: 'reserve_exhausted', message: `Cadangan bulanan AI Plus tersisa ${account.reserveRemaining} kredit bulan ini.`, accounts: usage }] };
+          }
+        } else {
+          const candidates = usage.filter((a) => a.connected
+            && (!wantedAccountId || a.id === wantedAccountId)
+            && a.remainingToday >= FLOW_CLOUD_CREDIT_PER_SCENE);
+          account = candidates[0] || null;
+          if (!account) {
+            return { fail: [409, {
+              error: 'daily_credit_cap',
+              message: wantedAccountId
+                ? `Jatah harian ${flowAccountById(wantedAccountId).label} sudah habis atau akunnya belum terhubung.`
+                : 'Jatah harian semua akun Flow terhubung sudah habis hari ini. Tunggu refresh besok, atau pakai cadangan bulanan AI Plus lewat perintah eksplisit.',
+              accounts: usage,
+            }] };
+          }
         }
-        scene.cloudRequest = newFlowCloudRequest(now);
+        const used = flowCloudCreditsUsedToday(scenes, new Date(), account.id);
+        scene.cloudRequest = newFlowCloudRequest(now, '', account.id, creditSource);
         scene.status = 'diminta_cloud';
         scene.decisions = [...(scene.decisions || []), {
           decision: 'cloud_request',
-          note: `Generate via Kuro (cloud), estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit`,
+          note: `Generate via Kuro (cloud) di ${account.label}, estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit ${creditSource === 'bulanan_plus' ? 'cadangan bulanan' : 'harian'}`,
           at: now,
           creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+          accountId: account.id,
+          creditSource,
         }].slice(-100);
         scene.updatedAt = now;
         return { value: { scene, used } };
@@ -2555,12 +2667,13 @@ export default {
       await appendActivity(env, {
         employeeId: 'user', scope: 'longform', refId: scene.episodeId,
         title: `Perintah generate cloud: ${scene.title}`.slice(0, 120),
-        detail: `Kuro diminta generate adegan ${scene.id} di Google Flow dari browser cloud. Estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit gratis.`,
+        detail: `Kuro diminta generate adegan ${scene.id} di Google Flow dari browser cloud memakai ${flowAccountById(scene.cloudRequest?.accountId).label} (${scene.cloudRequest?.creditSource === 'bulanan_plus' ? 'cadangan bulanan' : 'jatah harian'}). Estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit.`,
         status: 'dikerjakan',
       }, { fromUser: true });
       await bumpWakeVersion(env);
       return json({
         scene, creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+        accountId: normalizeFlowAccountId(scene.cloudRequest?.accountId),
         creditsUsedToday: used + FLOW_CLOUD_CREDIT_PER_SCENE,
         dailyCap: FLOW_CLOUD_DAILY_CREDIT_CAP,
         revision: result.revision,
@@ -2607,6 +2720,30 @@ export default {
       await bumpWakeVersion(env);
       return json({ scene, revision: result.revision });
     }
+    const flowAccountConnected = url.pathname.match(/^\/kuro\/flow-accounts\/([^/]+)\/connected$/);
+    if (flowAccountConnected && req.method === 'POST') {
+      if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
+      const accountId = decodeURIComponent(flowAccountConnected[1]);
+      if (!FLOW_ACCOUNTS.some((a) => a.id === accountId)) return json({ error: 'unknown account' }, 404);
+      const body = await req.json().catch(() => ({}));
+      const connected = body?.connected !== false;
+      const now = new Date().toISOString();
+      const result = await mutateCollection(env, 'flowAccounts', (list) => {
+        const existing = list.find((item) => item.id === accountId);
+        if (existing) {
+          existing.connected = connected;
+          existing.connectedAt = connected ? (existing.connectedAt || now) : null;
+          existing.updatedAt = now;
+        } else {
+          list.push({ id: accountId, connected, connectedAt: connected ? now : null, updatedAt: now });
+        }
+        return { value: list };
+      });
+      if (result.response) return result.response;
+      await audit(env, { event: 'flow_account_connected', accountId, connected });
+      const scenes = await readFlowScenes(env);
+      return json({ accounts: flowAccountsUsage(scenes, await readFlowAccountsState(env)), revision: result.revision });
+    }
     if (url.pathname === '/kuro/flow-generate-queue' && req.method === 'GET') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const { list, revision } = await readCollection(env, 'flowScenes');
@@ -2617,6 +2754,7 @@ export default {
           || ((a.priority || 999) - (b.priority || 999)) || (a.order - b.order));
       return json({
         scenes,
+        accounts: flowAccountsUsage(list, await readFlowAccountsState(env)),
         creditEstimate: scenes.reduce((total, scene) => total + (scene.cloudRequest.creditEstimate || 0), 0),
         revision,
       });
@@ -2626,6 +2764,7 @@ export default {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       const body = await req.json().catch(() => ({}));
       const note = cleanText(body?.note, 2000);
+      const accountsState = await readFlowAccountsState(env);
       if (flowCloudKuro[3] === 'fail' && !note.trim()) {
         return json({ error: 'note_required', message: 'Tulis alasan gagalnya.' }, 400);
       }
@@ -2677,13 +2816,37 @@ export default {
           || !['diminta', 'dikerjakan'].includes(scene.cloudRequest?.status)) {
           return { fail: [409, { error: 'not_active', message: 'Tidak ada perintah cloud aktif untuk adegan ini.' }] };
         }
-        scene.cloudRequest = {
-          ...scene.cloudRequest, status: 'gagal', finishedAt: now, failureNote: note,
-        };
-        scene.status = scene.clip ? 'generate_ulang' : 'menunggu_generate';
-        scene.decisions = [...(scene.decisions || []), {
-          decision: 'cloud_failed', note, at: now,
-        }].slice(-100);
+        const fromAccountId = normalizeFlowAccountId(scene.cloudRequest?.accountId);
+        // Pengalihan: bila akun gagal (login/kredit) dan akun terhubung
+        // lain masih berjatah harian, perintah yang sama pindah akun
+        // tanpa perintah baru dan tanpa eksekusi dobel. Kredit akun asal
+        // tetap terhitung hari ini karena mungkin sudah terpakai.
+        const rerouteTo = body?.reroute
+          ? flowAccountsUsage(scenes, accountsState).find((a) => a.connected
+            && a.id !== fromAccountId
+            && a.remainingToday >= FLOW_CLOUD_CREDIT_PER_SCENE)
+          : null;
+        if (rerouteTo) {
+          scene.cloudRequest = {
+            ...scene.cloudRequest, status: 'diminta', accountId: rerouteTo.id,
+            creditSource: 'harian', startedAt: null, finishedAt: null, failureNote: '',
+          };
+          scene.status = 'diminta_cloud';
+          scene.decisions = [...(scene.decisions || []), {
+            decision: 'cloud_rerouted',
+            note: `Dialihkan dari ${flowAccountById(fromAccountId).label} ke ${rerouteTo.label}: ${note}`,
+            at: now, accountId: rerouteTo.id, creditSource: 'harian',
+            creditEstimate: FLOW_CLOUD_CREDIT_PER_SCENE,
+          }].slice(-100);
+        } else {
+          scene.cloudRequest = {
+            ...scene.cloudRequest, status: 'gagal', finishedAt: now, failureNote: note,
+          };
+          scene.status = scene.clip ? 'generate_ulang' : 'menunggu_generate';
+          scene.decisions = [...(scene.decisions || []), {
+            decision: 'cloud_failed', note, at: now, accountId: fromAccountId,
+          }].slice(-100);
+        }
       }
       scene.updatedAt = now;
       return { value: scene };
@@ -2704,7 +2867,7 @@ export default {
             : `Generate cloud gagal: ${scene.title}`.slice(0, 120),
         detail: flowCloudKuro[3] === 'fail'
           ? note
-          : `Kuro generate adegan ${scene.id} di Google Flow dari browser cloud, estimasi ${scene.cloudRequest.creditEstimate} kredit.`,
+          : `Kuro generate adegan ${scene.id} di Google Flow dari browser cloud memakai ${flowAccountById(scene.cloudRequest?.accountId).label}, estimasi ${scene.cloudRequest.creditEstimate} kredit.`,
         status: flowCloudKuro[3] === 'fail' ? 'bermasalah' : 'dikerjakan',
       });
       return json({ scene, revision: result.revision });
