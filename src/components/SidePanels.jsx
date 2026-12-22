@@ -4,21 +4,7 @@ import { ChannelQueueList, PlatformIcon, formatWib, queueByChannel } from './Cha
 import { integrationStatus } from '../integrationStatus.js';
 import { backendReady, loginBackend, logoutBackend } from '../adapters/taskBridge.js';
 import { connectFacebook, connectTikTok, connectYouTube, liveChannelStore, useLiveChannelStore } from '../adapters/liveChannel.js';
-
-function nextScheduleIndex(schedule) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date());
-  const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? 0);
-  const minute = Number(parts.find((part) => part.type === 'minute')?.value ?? 0);
-  const now = hour * 60 + minute;
-  const index = schedule.findIndex((item) => {
-    const [itemHour, itemMinute] = item.time.split('.').map(Number);
-    return itemHour * 60 + itemMinute > now;
-  });
-  // Lewat slot terakhir hari ini: slot berikutnya adalah besok.
-  return index === -1 ? { index: 0, tomorrow: true } : { index, tomorrow: false };
-}
+import { defaultOpenGroupIndex, nextScheduleIndex, wibMinutes } from '../scheduleGroups.js';
 
 export function SchedulePanel({ schedule, channelData, backendConfig, youtubeQueue, queueMessage }) {
   const [nextSlot, setNextSlot] = useState(() => nextScheduleIndex(schedule));
@@ -35,6 +21,9 @@ export function SchedulePanel({ schedule, channelData, backendConfig, youtubeQue
     ['Video utama', schedule.slice(0, 3)],
     ['Part 2', schedule.slice(3)],
   ];
+  // Grup yang expand mengikuti slot mendatang terdekat, bukan grup
+  // pertama: sore hari Part 2 yang terbuka, pagi hari video utama.
+  const openGroupIndex = defaultOpenGroupIndex(groups.map(([, items]) => items), wibMinutes());
   const queues = queueByChannel(channelData, youtubeQueue);
   // Badge antrean jujur: belum login/belum terbaca tampil strip,
   // bukan 0 yang terbaca seolah antrean memang kosong.
@@ -58,7 +47,7 @@ export function SchedulePanel({ schedule, channelData, backendConfig, youtubeQue
   return (
     <div className="accordion-stack">
       {groups.map(([label, items], groupIndex) => (
-        <details className="accordion" key={label} open={groupIndex === 0}>
+        <details className="accordion" key={label} open={groupIndex === openGroupIndex}>
           <summary>{label}</summary>
           <div className="accordion-body schedule-list">
             {items.map((item, itemIndex) => {

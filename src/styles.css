@@ -1045,6 +1045,7 @@ a.button { text-decoration: none; }
   font: inherit; font-size: 0.86rem; line-height: 1.5;
 }
 .flow-scene-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 0.65rem; }
+.flow-scene-actions .button { font-size: 0.9rem; }
 .flow-scene-detail .attachment-buttons { margin-top: 0.65rem; }
 .flow-scene-decision { border-top: 1px solid var(--line); padding-top: 0.7rem; }
 .flow-batch-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 0.7rem; padding: 0.65rem 0.8rem; border: 1px solid var(--line); background: var(--paper-hover); min-width: 0; }
@@ -1428,9 +1429,18 @@ a.button { text-decoration: none; }
 /* HP: ukuran font isian minimal 16px agar iOS tidak auto-zoom saat fokus. */
 @media (max-width: 760px) {
   input:not([type="checkbox"]):not([type="radio"]), select, textarea,
-  .flow-prompt-label textarea, .flow-zip-pairing select,
+  .flow-zip-pairing select,
   .flow-share-row input, .history-search input {
     font-size: 16px;
+  }
+  /* Prompt Flow hanya dibaca dan disalin, tidak diketik, jadi ikut
+     skala UI 0,75 seperti label dan tombol salinnya; area sentuh
+     tombol tetap dijaga minimal 40px. */
+  .flow-prompt-label textarea {
+    font-size: 0.86rem;
+  }
+  .flow-scene-actions .button {
+    min-height: 40px;
   }
   /* Placeholder ikut skala UI 0,75 (12px); teks yang diketik tetap
      16px di atas agar iOS tidak auto-zoom saat fokus. */
