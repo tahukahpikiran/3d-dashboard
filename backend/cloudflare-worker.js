@@ -1325,6 +1325,11 @@ function cleanActivityEntry(entry, now) {
   if (!ACTIVITY_STATUSES.includes(entry.status)) return null;
   const employeeId = cleanText(entry.employeeId, 40).trim();
   if (!/^[a-z][a-z0-9-]{0,39}$/.test(employeeId)) return null;
+  // Pekerjaan sistem (deploy, audit, perbaikan dashboard) bukan
+  // pekerjaan employee konten: scope 'system' hanya boleh dicatat
+  // sebagai employeeId 'system' agar tidak mewarnai status/label
+  // employee mana pun (kasus log Laras 21 Des 2026).
+  if (entry.scope === 'system' && employeeId !== 'system') return null;
   const refId = cleanText(entry.refId, 120).trim();
   if (refId && !/^[A-Za-z0-9._:-]{1,120}$/.test(refId)) return null;
   const id = cleanText(entry.id, 80).trim();
@@ -1793,7 +1798,7 @@ export default {
         }
         const summary = {};
         for (const [employeeId, entry] of latest) {
-          if (entry.status !== 'dikerjakan') continue;
+          if (entry.status !== 'dikerjakan' || entry.scope === 'system') continue;
           summary[employeeId] = {
             title: cleanText(entry.title, 60), at: entry.at,
             scope: entry.scope, refId: entry.refId || '',

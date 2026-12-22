@@ -534,3 +534,24 @@ test('PUT basi dengan baseRevision digabung per id/updatedAt, tabrakan setara ja
   const after = await kuro(env, '/batches');
   assert.equal(after.data.batches.find((b) => b.id === 'batch-a').label, 'Batch A diperbarui');
 });
+
+test('activity scope system hanya boleh employeeId system', async () => {
+  const env = makeEnv();
+  const misattributed = await kuro(env, '/activity', {
+    method: 'POST',
+    body: {
+      employeeId: 'long-form', scope: 'system', refId: '',
+      title: 'Menunggu deploy Worker', detail: '', status: 'menunggu_konfirmasi',
+    },
+  });
+  assert.equal(misattributed.status, 400);
+  const proper = await kuro(env, '/activity', {
+    method: 'POST',
+    body: {
+      employeeId: 'system', scope: 'system', refId: '',
+      title: 'Menunggu deploy Worker', detail: '', status: 'menunggu_konfirmasi',
+    },
+  });
+  assert.equal(proper.status, 201);
+  assert.deepEqual(env.TASKS_KV.read('activity-log').map((e) => e.employeeId), ['system']);
+});

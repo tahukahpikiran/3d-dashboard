@@ -42,6 +42,13 @@
  * berstatus menunggu adalah tahap masa depan, jadi tidak mewarnai
  * status (tetap dihitung sebagai pekerjaan rutin aktif di dock).
  *
+ * Entri scope 'system' adalah pekerjaan sistem (deploy, audit,
+ * perbaikan dashboard), bukan pekerjaan employee konten: entri
+ * seperti itu tidak pernah mewarnai status, label, atau hitungan
+ * pekerjaan employee, walau employeeId-nya salah tercatat ke
+ * employee konten pada data lama. Ia tetap tampil di Log proses
+ * global sebagai riwayat sistem.
+ *
  * Hitungan tidak dobel: pekerjaan berjalan dihitung per kunci unik
  * employee+scope+ref (judul bila ref kosong), sehingga entri backend
  * dan entri turunan untuk pekerjaan yang sama terhitung sekali.
@@ -143,6 +150,7 @@ export function deriveCurrentWork(entries = [], { employeeId = '', scope = '', r
     .sort((a, b) => (timeOf(b.at) ?? 0) - (timeOf(a.at) ?? 0));
   for (const entry of sorted) {
     if (employeeId && entry.employeeId !== employeeId) continue;
+    if (employeeId && entry.scope === 'system') continue;
     if (scope && entry.scope !== scope) continue;
     if (refId && entry.refId !== refId) continue;
     if (terminals.some((terminal) => terminalCloses(terminal, entry))) continue;
@@ -198,10 +206,11 @@ function summaryIsStale(summaryItem, employeeId, entries) {
 export function activityLabelByEmployee(entries = [], summary = {}) {
   const labels = {};
   for (const entry of deriveCurrentWork(entries)) {
+    if (entry.scope === 'system') continue;
     if (!labels[entry.employeeId]) labels[entry.employeeId] = shortActivityLabel(entry.title);
   }
   for (const [employeeId, item] of Object.entries(summary || {})) {
-    if (labels[employeeId] || !item?.title) continue;
+    if (labels[employeeId] || !item?.title || item.scope === 'system') continue;
     if (summaryIsStale(item, employeeId, entries || [])) continue;
     labels[employeeId] = shortActivityLabel(item.title);
   }
@@ -275,7 +284,7 @@ function taskSignals(employeeId, tasks) {
 
 function activitySignals(employeeId, entries) {
   return (entries || [])
-    .filter((entry) => entry.employeeId === employeeId)
+    .filter((entry) => entry.employeeId === employeeId && entry.scope !== 'system')
     .map((entry) => ({
       employeeId,
       status: normalizeEmployeeStatus(entry.status),
@@ -344,7 +353,7 @@ export function deriveEmployeeState({
 } = {}) {
   const entries = activityEntries || [];
   const openWork = deriveCurrentWork(entries, { employeeId });
-  const summaryValid = Boolean(summaryItem?.title)
+  const summaryValid = Boolean(summaryItem?.title) && summaryItem.scope !== 'system'
     && !summaryIsStale(summaryItem, employeeId, entries);
   const summaryWork = !openWork.length && summaryValid
     ? {

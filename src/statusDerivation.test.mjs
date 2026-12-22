@@ -177,3 +177,30 @@ test('tahap bermasalah lama gugur oleh tahap selesai lebih baru', () => {
   assert.equal(state.status, 'siap');
   assert.equal(state.routineActiveCount, 0);
 });
+
+test('entri scope system tidak mewarnai status atau label employee', () => {
+  // Kasus log Laras 21 Des 2026: pekerjaan sistem menunggu deploy
+  // Worker salah tercatat ke employee konten.
+  const entries = [
+    entry('a1', 'long-form', 'menunggu_konfirmasi', T(21), {
+      scope: 'system', refId: '', title: 'Perbaikan risiko sedang terverifikasi, menunggu deploy Worker',
+    }),
+    entry('a2', 'long-form', 'dikerjakan', T(21, 10), {
+      scope: 'system', refId: '', title: 'Memperbaiki dashboard',
+    }),
+  ];
+  const state = deriveEmployeeState({
+    employeeId: 'long-form',
+    tasks: [{ id: 't1', employeeId: 'long-form', status: 'dikerjakan', title: 'Produksi Episode 1', updatedAt: T(21, 8) }],
+    activityEntries: entries,
+    summaryItem: { title: 'Memperbaiki dashboard', at: T(21, 10), scope: 'system' },
+  });
+  assert.equal(state.status, 'dikerjakan');
+  assert.equal(state.currentWorkCount, 0);
+  assert.deepEqual(activityLabelByEmployee(entries, {
+    'long-form': { title: 'Memperbaiki dashboard', at: T(21, 10), scope: 'system' },
+  }), {});
+  assert.deepEqual(deriveCurrentWork(entries, { employeeId: 'long-form' }), []);
+  // Di Log proses global pekerjaan sistem tetap terlihat berjalan.
+  assert.equal(currentWorkCount(entries), 1);
+});
