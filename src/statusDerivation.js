@@ -54,6 +54,18 @@
  * dan entri turunan untuk pekerjaan yang sama terhitung sekali.
  */
 
+/**
+ * Entri log milik satu employee untuk tab Log per karakter.
+ * Entri scope system tidak pernah masuk, termasuk data lama yang
+ * salah atribusi ke employee konten; ia hanya tampil di Log
+ * proses global sebagai riwayat sistem.
+ */
+export function employeeActivityEntries(entries = [], employeeId) {
+  return (entries || []).filter(
+    (entry) => entry && entry.employeeId === employeeId && entry.scope !== 'system',
+  );
+}
+
 const CANONICAL = {
   siap: 'siap',
   menunggu: 'menunggu',

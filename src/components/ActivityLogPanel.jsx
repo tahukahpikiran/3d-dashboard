@@ -25,6 +25,15 @@ const ACTIVITY_STATUS_LABEL = {
   info: 'Info',
 };
 
+/**
+ * Nama pelaku entri log. Entri scope system selalu tampil sebagai
+ * Sistem, termasuk data lama yang salah atribusi ke employee konten.
+ */
+export function activityActorName(employees, entry) {
+  if (entry?.scope === 'system') return 'Sistem';
+  return employeeName(employees, entry?.employeeId) || '';
+}
+
 /** Baris ringkas pekerjaan yang sedang berjalan. */
 export function CurrentWorkLine({ entry, employees }) {
   if (!entry) return null;
@@ -33,7 +42,7 @@ export function CurrentWorkLine({ entry, employees }) {
       <LoaderCircle aria-hidden="true" />
       <span>
         <strong>Sedang dikerjakan:</strong>{' '}
-        {employeeName(employees, entry.employeeId) ? `${employeeName(employees, entry.employeeId)} · ` : ''}
+        {activityActorName(employees, entry) ? `${activityActorName(employees, entry)} · ` : ''}
         {entry.title}
         {entry.detail ? ` — ${entry.detail}` : ''}
         {entry.at ? ` (${formatUpdated(entry.at)} WIB)` : ''}
@@ -60,8 +69,8 @@ function ActivityEntry({ entry, employees, backendConfig }) {
             <strong>{entry.title}</strong>
             <small>
               {formatUpdated(entry.at)} WIB
-              {employeeName(employees, entry.employeeId)
-                ? ` · ${employeeName(employees, entry.employeeId)}` : ''}
+              {activityActorName(employees, entry)
+                ? ` · ${activityActorName(employees, entry)}` : ''}
               {` · ${SCOPE_LABEL[entry.scope] || entry.scope}`}
             </small>
           </span>
@@ -75,7 +84,7 @@ function ActivityEntry({ entry, employees, backendConfig }) {
         <div className="activity-entry-detail" id={detailId}>
           <dl>
             <div><dt>Waktu</dt><dd>{formatUpdated(entry.at)} WIB</dd></div>
-            <div><dt>Pekerja</dt><dd>{employeeName(employees, entry.employeeId) || entry.employeeId || 'Kuro'}</dd></div>
+            <div><dt>Pekerja</dt><dd>{activityActorName(employees, entry) || entry.employeeId || 'Kuro'}</dd></div>
             <div><dt>Scope</dt><dd>{SCOPE_LABEL[entry.scope] || entry.scope}</dd></div>
             {entry.refId ? <div><dt>Referensi</dt><dd>{entry.refId}</dd></div> : null}
             <div>
@@ -179,7 +188,7 @@ export default function ActivityLogPanel({
           <ul>
             {current.map((entry) => (
               <li key={entry.id}>
-                <strong>{employeeName(employees, entry.employeeId) || 'Kuro'}</strong>
+                <strong>{activityActorName(employees, entry) || 'Kuro'}</strong>
                 <span>{entry.title}{entry.detail ? ` — ${entry.detail}` : ''}</span>
                 <time>{formatUpdated(entry.at)} WIB</time>
               </li>

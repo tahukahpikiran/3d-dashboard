@@ -4,7 +4,7 @@ import { Activity, ArrowRight, Check, ClipboardList, ListTodo, LoaderCircle, Pac
 import { STATUS_LABEL, formatUpdated } from './ProductionPanel.jsx';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
 import { ActivityEntryList, CurrentWorkLine } from './ActivityLogPanel.jsx';
-import { deriveCurrentWork } from '../statusDerivation.js';
+import { deriveCurrentWork, employeeActivityEntries } from '../statusDerivation.js';
 
 const ROUTINE_ORDER = { bermasalah: 0, revisi: 0, dikerjakan: 1, menunggu_konfirmasi: 2, menunggu: 3, terjadwal: 4, tayang: 5, selesai: 6 };
 
@@ -177,7 +177,7 @@ export default function EmployeePanel({ employee, status, currentWork, currentWo
     }
   }
 
-  const employeeLog = activityEntries.filter((entry) => entry.employeeId === employee.id);
+  const employeeLog = employeeActivityEntries(activityEntries, employee.id);
   // Baris sedang dikerjakan + badge Log dari derivasi bersama App:
   // entri dikerjakan yang sudah ditutup selesai tidak tampil lagi.
   const openWork = deriveCurrentWork(employeeLog, { employeeId: employee.id });

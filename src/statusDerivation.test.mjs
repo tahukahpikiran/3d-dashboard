@@ -5,6 +5,7 @@ import {
   currentWorkCount,
   deriveCurrentWork,
   deriveEmployeeState,
+  employeeActivityEntries,
   latestCurrentWork,
   normalizeEmployeeStatus,
 } from './statusDerivation.js';
@@ -203,4 +204,15 @@ test('entri scope system tidak mewarnai status atau label employee', () => {
   assert.deepEqual(deriveCurrentWork(entries, { employeeId: 'long-form' }), []);
   // Di Log proses global pekerjaan sistem tetap terlihat berjalan.
   assert.equal(currentWorkCount(entries), 1);
+  // Tab Log per karakter tidak menampilkan entri sistem sama sekali,
+  // termasuk data lama yang salah atribusi ke Laras.
+  const mixed = [
+    ...entries,
+    entry('a3', 'long-form', 'selesai', T(21, 11), { scope: 'longform', title: 'Produksi Episode 1' }),
+    entry('a4', 'animator', 'selesai', T(21, 12), { scope: 'longform' }),
+  ];
+  assert.deepEqual(
+    employeeActivityEntries(mixed, 'long-form').map((item) => item.id),
+    ['a3'],
+  );
 });
