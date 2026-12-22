@@ -119,7 +119,8 @@
 const CORS = {
   'Access-Control-Allow-Origin': 'https://tahukahpikiran.github.io',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-File-Name',
+  'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-File-Name,If-None-Match',
+  'Access-Control-Expose-Headers': 'ETag',
 };
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
@@ -128,6 +129,21 @@ const SECURITY = {
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { 'Content-Type': 'application/json', ...CORS, ...SECURITY },
 });
+// Respons koleksi ber-ETag revisi: polling frontend mengirim
+// If-None-Match, Worker cukup membaca kunci rev (tanpa data koleksi)
+// dan menjawab 304 bila tidak berubah. Hemat bacaan KV polling.
+const jsonEtag = (data, etag) => new Response(JSON.stringify(data), {
+  status: 200,
+  headers: { 'Content-Type': 'application/json', ...CORS, ...SECURITY, ETag: etag },
+});
+const notModified = (etag) => new Response(null, {
+  status: 304, headers: { ...CORS, ...SECURITY, ETag: etag },
+});
+const etagForRevisions = (parts) => `"${parts.map(([name, rev]) => `${name}:${rev}`).join('.')}"`;
+function ifNoneMatchHits(req, etag) {
+  const header = req.headers.get('If-None-Match') || '';
+  return header.split(',').map((value) => value.trim().replace(/^W\//, '')).includes(etag);
+}
 
 const SESSION_TTL = 5 * 24 * 60 * 60; // 5 hari, detik
 const LOGIN_MAX_FAIL = 5;
@@ -244,6 +260,39 @@ async function readCollection(env, name) {
   const { list, revision } = await readCollectionRaw(env, name);
   return { list, revision: revision.rev };
 }
+async function readRevision(env, name) {
+  return parseRevisionRecord(await env.TASKS_KV.get(`rev:${COLLECTIONS[name].key}`));
+}
+async function readCollectionData(env, name) {
+  const raw = await env.TASKS_KV.get(COLLECTIONS[name].key);
+  const list = raw ? JSON.parse(raw) : [];
+  return Array.isArray(list) ? list : [];
+}
+// Baca kondisional satu/beberapa koleksi untuk polling: baca kunci
+// rev dulu; bila ETag klien cocok, data koleksi tidak dibaca sama
+// sekali (304). Bila berubah, hanya data yang dibaca (rev tidak
+// dibaca ulang). Urutan tulis data-lalu-rev membuat rev baru tidak
+// mendahului datanya; klien tetap memaksa baca penuh berkala sebagai
+// pengaman eventual consistency.
+async function readCollectionsConditional(req, env, names) {
+  const revisions = {};
+  const parts = [];
+  for (const name of names) {
+    const revision = await readRevision(env, name);
+    revisions[name] = revision.rev;
+    parts.push([name, revision.rev]);
+  }
+  const etag = etagForRevisions(parts);
+  if (ifNoneMatchHits(req, etag)) return { notModified: true, etag, revisions };
+  const lists = {};
+  for (const name of names) lists[name] = await readCollectionData(env, name);
+  return { notModified: false, etag, revisions, lists };
+}
+// Bentuk kanonis daftar untuk deteksi tidak-berubah: updatedAt
+// diabaikan karena sinkronisasi mencap ulang waktu walau isi sama.
+function canonicalList(list) {
+  return JSON.stringify(list, (key, value) => (key === 'updatedAt' ? undefined : value));
+}
 // Mutator harus murni dan bisa dijalankan ulang di atas data terbaru:
 // terima draft (salinan daftar terbaru) + {revision, attempt}, kembalikan
 // {list?, value?, changed?} atau {fail: [status, body]}. Mutator tidak
@@ -264,13 +313,27 @@ async function mutateCollection(env, name, mutator, maxAttempts = 4) {
         return { response: json(outcome.fail[1], outcome.fail[0]), revision: start.revision.rev };
       }
       if (outcome?.changed === false) {
-        return { value: outcome.value, list: start.list, revision: start.revision.rev };
+        return { value: outcome.value, list: start.list, revision: start.revision.rev, changed: false };
       }
       const nextList = (outcome?.list || draft).slice(-config.limit);
+      // Hemat tulis: isi sama (selain updatedAt yang dicap ulang
+      // sinkronisasi) berarti tidak ada yang perlu ditulis; daftar
+      // lama dengan updatedAt aslinya dipertahankan.
+      if (canonicalList(nextList) === canonicalList(start.list)) {
+        return { value: outcome?.value, list: start.list, revision: start.revision.rev, changed: false };
+      }
       // Verifikasi sebelum tulis: ada penulis lain sejak kita membaca?
-      const before = await readCollectionRaw(env, name);
-      latestRevision = before.revision.rev;
-      if (before.revision.rev !== start.revision.rev || before.hash !== start.hash) continue;
+      // Cukup baca kunci rev (berisi rev+hash isi) bila catatan rev
+      // lengkap; data lama tanpa rev lengkap diverifikasi penuh.
+      if (start.revision.hash) {
+        const before = await readRevision(env, name);
+        latestRevision = before.rev;
+        if (before.rev !== start.revision.rev || before.hash !== start.revision.hash) continue;
+      } else {
+        const before = await readCollectionRaw(env, name);
+        latestRevision = before.revision.rev;
+        if (before.revision.rev !== start.revision.rev || before.hash !== start.hash) continue;
+      }
       const raw = JSON.stringify(nextList);
       const hash = await sha256Hex(raw);
       const token = [...crypto.getRandomValues(new Uint8Array(8))]
@@ -280,13 +343,14 @@ async function mutateCollection(env, name, mutator, maxAttempts = 4) {
       await env.TASKS_KV.put(`rev:${config.key}`, JSON.stringify({
         rev: newRevision, token, hash, updatedAt: new Date().toISOString(),
       }));
-      // Verifikasi sesudah tulis: rev+hash masih milik kita?
-      const after = await readCollectionRaw(env, name);
-      latestRevision = after.revision.rev;
-      if (after.revision.rev !== newRevision || after.revision.token !== token || after.hash !== hash) {
+      // Verifikasi sesudah tulis: rev+token+hash masih milik kita?
+      // Kunci rev saja cukup, data tidak perlu dibaca ulang.
+      const after = await readRevision(env, name);
+      latestRevision = after.rev;
+      if (after.rev !== newRevision || after.token !== token || after.hash !== hash) {
         continue;
       }
-      return { value: outcome?.value, list: nextList, revision: newRevision };
+      return { value: outcome?.value, list: nextList, revision: newRevision, changed: true };
     }
     return {
       response: json({
@@ -341,8 +405,6 @@ async function bumpWakeVersion(env) {
   return withCollectionLock('wake-version', async () => {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const current = Number(await env.TASKS_KV.get('wake-version')) || 0;
-      const check = Number(await env.TASKS_KV.get('wake-version')) || 0;
-      if (check !== current) continue;
       await env.TASKS_KV.put('wake-version', String(current + 1));
       const after = Number(await env.TASKS_KV.get('wake-version')) || 0;
       if (after === current + 1) return after;
@@ -418,7 +480,7 @@ async function handleLogin(req, env) {
     await audit(env, { event: 'login_gagal', ip, ua: clientUa(req) });
     return json({ error: 'unauthorized' }, 401);
   }
-  await env.TASKS_KV.delete(failKey);
+  if (failRaw) await env.TASKS_KV.delete(failKey);
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const token = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   const hash = await sha256Hex(token);
@@ -1354,6 +1416,21 @@ function cleanActivityEntry(entry, now) {
 // Entri employeeId 'user' adalah catatan keputusan user dan hanya
 // boleh dibuat handler sesi dashboard di dalam Worker ini. Jalur
 // eksternal token Kuro tidak boleh memalsukannya.
+function activitySummaryOf(list) {
+  const latest = new Map();
+  for (const entry of [...list].sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))) {
+    if (!latest.has(entry.employeeId)) latest.set(entry.employeeId, entry);
+  }
+  const summary = {};
+  for (const [employeeId, entry] of latest) {
+    if (entry.status !== 'dikerjakan' || entry.scope === 'system') continue;
+    summary[employeeId] = {
+      title: cleanText(entry.title, 60), at: entry.at,
+      scope: entry.scope, refId: entry.refId || '',
+    };
+  }
+  return summary;
+}
 async function appendActivity(env, entry, { fromUser = false } = {}) {
   const now = new Date().toISOString();
   const cleaned = cleanActivityEntry(entry, now);
@@ -1361,6 +1438,14 @@ async function appendActivity(env, entry, { fromUser = false } = {}) {
   if (cleaned.employeeId === 'user' && !fromUser) return null;
   const result = await mutateCollection(env, 'activity', (list) => {
     if (list.some((item) => item.id === cleaned.id)) return { changed: false, value: cleaned };
+    // Hemat tulis: entri identik berurutan dalam 2 menit adalah
+    // duplikat retry, bukan kejadian baru; satu entri cukup.
+    const duplicate = list.some((item) => item.employeeId === cleaned.employeeId
+      && item.scope === cleaned.scope && item.refId === cleaned.refId
+      && item.title === cleaned.title && item.detail === cleaned.detail
+      && item.status === cleaned.status
+      && Math.abs(new Date(cleaned.at) - new Date(item.at || 0)) < 120000);
+    if (duplicate) return { changed: false, value: cleaned };
     list.push(cleaned);
     return { value: cleaned };
   });
@@ -1448,7 +1533,6 @@ async function handleAttachment(req, env, key, session, kuro) {
     };
     await env.TASKS_KV.put(`attachment:${key}`, bytes);
     await env.TASKS_KV.put(`attachment-meta:${key}`, JSON.stringify(attachment));
-    await audit(env, { event: 'attachment_upload', attachmentKey: key, name, contentType: spec.contentType, size: bytes.byteLength });
     return json({ ok: true, attachment });
   }
   if (req.method === 'GET') {
@@ -1490,7 +1574,6 @@ async function handleAttachment(req, env, key, session, kuro) {
     if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
     await env.TASKS_KV.delete(`attachment:${key}`);
     await env.TASKS_KV.delete(`attachment-meta:${key}`);
-    await audit(env, { event: 'attachment_delete', attachmentKey: key });
     return json({ ok: true, key });
   }
   return json({ error: 'not found' }, 404);
@@ -1517,14 +1600,17 @@ const FLOW_DEFAULT_ACCOUNT_ID = 'channel';
 const flowAccountById = (id) => FLOW_ACCOUNTS.find((a) => a.id === id) || FLOW_ACCOUNTS[0];
 const normalizeFlowAccountId = (id) => (FLOW_ACCOUNTS.some((a) => a.id === id) ? id : FLOW_DEFAULT_ACCOUNT_ID);
 const normalizeFlowCreditSource = (v) => (v === 'bulanan_plus' ? 'bulanan_plus' : 'harian');
-async function readFlowAccountsState(env) {
-  const { list } = await readCollection(env, 'flowAccounts');
+function flowAccountsStateFromList(list) {
   const byId = new Map((list || []).map((item) => [item.id, item]));
   return FLOW_ACCOUNTS.map((account) => ({
     ...account,
     connected: byId.has(account.id) ? Boolean(byId.get(account.id).connected) : account.defaultConnected,
     connectedAt: byId.get(account.id)?.connectedAt || null,
   }));
+}
+async function readFlowAccountsState(env) {
+  const { list } = await readCollection(env, 'flowAccounts');
+  return flowAccountsStateFromList(list);
 }
 function flowAccountsUsage(scenes, accountsState, now = new Date()) {
   return accountsState.map((account) => {
@@ -1810,9 +1896,10 @@ export default {
     if (url.pathname === '/schedules' && req.method === 'GET') {
       // Baca read-only: sesi dashboard atau token Kuro.
       if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
-      const { list, revision } = await readCollection(env, 'schedules');
-      const schedules = list.sort((a, b) => new Date(a.runAt) - new Date(b.runAt));
-      return json({ schedules, revision });
+      const read = await readCollectionsConditional(req, env, ['schedules']);
+      if (read.notModified) return notModified(read.etag);
+      const schedules = read.lists.schedules.sort((a, b) => new Date(a.runAt) - new Date(b.runAt));
+      return jsonEtag({ schedules, revision: read.revisions.schedules }, read.etag);
     }
     if (url.pathname === '/schedules' && req.method === 'PUT') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -1843,7 +1930,6 @@ export default {
         return { list: next, value: next };
       });
       if (result.response) return result.response;
-      await audit(env, { event: 'schedule_sync', count: result.value.length });
       return json({ schedules: result.value, revision: result.revision });
     }
     const scheduleMatch = url.pathname.match(/^\/schedules\/(.+)$/);
@@ -1862,7 +1948,6 @@ export default {
       });
       if (result.response) return result.response;
       const { schedule: item, before } = result.value;
-      await audit(env, { event: 'schedule_update', scheduleId: item.id, from: before, to: item.status });
       return json({ schedule: item, revision: result.revision });
     }
 
@@ -1872,33 +1957,22 @@ export default {
       // Ringkasan label karakter: satu entri terbaru per employee,
       // hanya bila statusnya dikerjakan. Payload kecil untuk polling
       // dashboard yang sudah ada; entri selesai/revisi tidak ikut.
+      const read = await readCollectionsConditional(req, env, ['activity']);
+      if (read.notModified) return notModified(read.etag);
+      const list = read.lists.activity;
+      const revision = read.revisions.activity;
       if (url.searchParams.get('summary') === '1') {
-        const { list, revision } = await readCollection(env, 'activity');
-        const latest = new Map();
-        for (const entry of list
-          .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))) {
-          if (!latest.has(entry.employeeId)) latest.set(entry.employeeId, entry);
-        }
-        const summary = {};
-        for (const [employeeId, entry] of latest) {
-          if (entry.status !== 'dikerjakan' || entry.scope === 'system') continue;
-          summary[employeeId] = {
-            title: cleanText(entry.title, 60), at: entry.at,
-            scope: entry.scope, refId: entry.refId || '',
-          };
-        }
-        return json({ summary, revision });
+        return jsonEtag({ summary: activitySummaryOf(list), revision }, read.etag);
       }
       const limitParam = Number(url.searchParams.get('limit'));
       const limit = Number.isFinite(limitParam) && limitParam > 0
         ? Math.min(Math.floor(limitParam), 200) : 100;
       const employeeId = cleanText(url.searchParams.get('employeeId'), 40).trim();
-      const { list, revision } = await readCollection(env, 'activity');
       const entries = list
         .filter((entry) => !employeeId || entry.employeeId === employeeId)
         .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))
         .slice(0, limit);
-      return json({ entries, revision });
+      return jsonEtag({ entries, revision }, read.etag);
     }
     if (url.pathname === '/activity' && req.method === 'POST') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -1908,15 +1982,15 @@ export default {
       }
       const entry = await appendActivity(env, body);
       if (!entry) return json({ error: 'invalid activity entry' }, 400);
-      await audit(env, { event: 'activity_add', scope: entry.scope, refId: entry.refId, status: entry.status });
       return json({ entry }, 201);
     }
     if (url.pathname === '/batches' && req.method === 'GET') {
       // Baca read-only: sesi dashboard atau token Kuro.
       if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
-      const { list, revision } = await readCollection(env, 'batches');
-      const batches = list.sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
-      return json({ batches, revision });
+      const read = await readCollectionsConditional(req, env, ['batches']);
+      if (read.notModified) return notModified(read.etag);
+      const batches = read.lists.batches.sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0));
+      return jsonEtag({ batches, revision: read.revisions.batches }, read.etag);
     }
     if (url.pathname === '/batches' && req.method === 'PUT') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -1956,7 +2030,6 @@ export default {
         return { list: next, value: next };
       });
       if (result.response) return result.response;
-      await audit(env, { event: 'batch_sync', count: result.value.length });
       return json({ batches: result.value, revision: result.revision });
     }
     if (url.pathname === '/batches' && req.method === 'POST') {
@@ -1981,7 +2054,6 @@ export default {
       if (!result.value.created) {
         return json({ batch: result.value.batch, created: false, revision: result.revision });
       }
-      await audit(env, { event: 'batch_add', batchId: result.value.batch.id, count: result.value.count });
       return json({ batch: result.value.batch, created: true, revision: result.revision }, 201);
     }
     const videoDecision = url.pathname.match(/^\/batches\/(.+)\/videos\/(.+)\/(approve|revise)$/);
@@ -2088,15 +2160,15 @@ export default {
       });
       if (result.response) return result.response;
       const batch = result.value;
-      await audit(env, { event: 'batch_update', batchId: batch.id, stage: batch.stage });
       return json({ batch, revision: result.revision });
     }
     if (url.pathname === '/longform' && req.method === 'GET') {
       // Baca read-only: sesi dashboard atau token Kuro.
       if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
-      const { list, revision } = await readCollection(env, 'longform');
-      const episodes = list.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
-      return json({ episodes, revision });
+      const read = await readCollectionsConditional(req, env, ['longform']);
+      if (read.notModified) return notModified(read.etag);
+      const episodes = read.lists.longform.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+      return jsonEtag({ episodes, revision: read.revisions.longform }, read.etag);
     }
     if (url.pathname === '/longform' && req.method === 'PUT') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -2133,7 +2205,6 @@ export default {
         return { list: next, value: next };
       });
       if (result.response) return result.response;
-      await audit(env, { event: 'longform_sync', count: result.value.length });
       return json({ episodes: result.value, revision: result.revision });
     }
     const gateDecision = url.pathname.match(/^\/longform\/(.+)\/gates\/([a-z_]+)\/(approve|revise)$/);
@@ -2255,18 +2326,19 @@ export default {
       });
       if (result.response) return result.response;
       const episode = result.value;
-      await audit(env, { event: 'longform_update', episodeId: episode.id, stage: episode.stage });
       return json({ episode, revision: result.revision });
     }
     if (url.pathname === '/flow-scenes' && req.method === 'GET') {
       if (!session) return json({ error: 'unauthorized' }, 401);
       const episodeId = cleanText(url.searchParams.get('episodeId'), 80).trim();
-      const { list, revision } = await readCollection(env, 'flowScenes');
+      const read = await readCollectionsConditional(req, env, ['flowScenes', 'flowAccounts']);
+      if (read.notModified) return notModified(read.etag);
+      const list = read.lists.flowScenes;
       const scenes = list
         .filter((scene) => !episodeId || scene.episodeId === episodeId)
         .sort((a, b) => (a.order - b.order) || String(a.id).localeCompare(String(b.id)));
-      const accounts = flowAccountsUsage(list, await readFlowAccountsState(env));
-      return json({ scenes, accounts, revision });
+      const accounts = flowAccountsUsage(list, flowAccountsStateFromList(read.lists.flowAccounts));
+      return jsonEtag({ scenes, accounts, revision: read.revisions.flowScenes }, read.etag);
     }
     if (url.pathname === '/kuro/flow-scenes' && req.method === 'GET') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
@@ -2329,7 +2401,6 @@ export default {
         return { list: scenes, value: scenes.filter((scene) => touchedEpisodes.has(scene.episodeId)) };
       });
       if (result.response) return result.response;
-      await audit(env, { event: 'flow_scenes_sync', count: cleaned.length });
       return json({ scenes: result.value, revision: result.revision });
     }
     const flowClipDownload = url.pathname.match(/^\/kuro\/flow-scenes\/([^/]+)\/([^/]+)\/clip$/);
@@ -2409,10 +2480,6 @@ export default {
         await env.TASKS_KV.delete(`attachment:${oldKey}`);
         await env.TASKS_KV.delete(`attachment-meta:${oldKey}`);
       }
-      await audit(env, {
-        event: 'flow_clip_upload', ip: clientIp(req),
-        episodeId: uploadedScene.episodeId, sceneId: uploadedScene.id, size: bytes.byteLength,
-      });
       await appendActivity(env, {
         employeeId: 'user', scope: 'longform', refId: uploadedScene.episodeId,
         title: `Klip Flow terupload: ${uploadedScene.title}`.slice(0, 120),
@@ -2445,10 +2512,6 @@ export default {
       });
       if (result.response) return result.response;
       const scene = result.value;
-      await audit(env, {
-        event: 'flow_share_link', ip: clientIp(req),
-        episodeId: scene.episodeId, sceneId: scene.id,
-      });
       await appendActivity(env, {
         employeeId: 'user', scope: 'longform', refId: scene.episodeId,
         title: `Link Share Flow dicatat: ${scene.title}`.slice(0, 120),
@@ -2865,11 +2928,6 @@ export default {
       });
       if (result.response) return result.response;
       const scene = result.value;
-      await audit(env, {
-        event: flowCloudKuro[3] === 'start' ? 'flow_cloud_start'
-          : flowCloudKuro[3] === 'resume' ? 'flow_cloud_resumed' : 'flow_cloud_failed',
-        episodeId: scene.episodeId, sceneId: scene.id,
-      });
       await appendActivity(env, {
         employeeId: 'animator', scope: 'longform', refId: scene.episodeId,
         title: flowCloudKuro[3] === 'start'
@@ -2956,10 +3014,6 @@ export default {
         await env.TASKS_KV.delete(`attachment:${oldKey}`);
         await env.TASKS_KV.delete(`attachment-meta:${oldKey}`);
       }
-      await audit(env, {
-        event: 'flow_cloud_clip_upload', episodeId: uploadedScene.episodeId,
-        sceneId: uploadedScene.id, size: bytes.byteLength,
-      });
       await appendActivity(env, {
         employeeId: 'animator', scope: 'longform', refId: uploadedScene.episodeId,
         title: `Klip hasil generate cloud terupload: ${uploadedScene.title}`.slice(0, 120),
@@ -2999,7 +3053,6 @@ export default {
       });
       if (result.response) return result.response;
       const merged = result.value;
-      await audit(env, { event: 'flow_scene_update', episodeId: merged.episodeId, sceneId: merged.id });
       return json({ scene: merged, revision: result.revision });
     }
     const attachmentMatch = url.pathname.match(/^\/attachments\/([A-Za-z0-9._-]{1,120})$/);
@@ -3020,7 +3073,6 @@ export default {
         return json({ error: 'preview_content_mismatch', message: 'Isi file bukan MP4 yang valid.' }, 415);
       }
       await env.TASKS_KV.put(`preview:${previewMatch[1]}`, bytes);
-      await audit(env, { event: 'preview_upload', previewKey: previewMatch[1], size: bytes.byteLength });
       return json({ ok: true, key: previewMatch[1], size: bytes.byteLength });
     }
     if (previewMatch && req.method === 'GET') {
@@ -3069,7 +3121,6 @@ export default {
     if (previewMatch && req.method === 'DELETE') {
       if (!kuro) return json({ error: session ? 'forbidden' : 'unauthorized' }, session ? 403 : 401);
       await env.TASKS_KV.delete(`preview:${previewMatch[1]}`);
-      await audit(env, { event: 'preview_delete', previewKey: previewMatch[1] });
       return json({ ok: true, key: previewMatch[1] });
     }
     if (url.pathname === '/audit' && req.method === 'GET') {
@@ -3079,10 +3130,29 @@ export default {
     }
     if (url.pathname === '/tasks' && req.method === 'GET') {
       if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
-      const episodes = await readLongform(env);
-      const { list, revision } = await readCollection(env, 'tasks');
-      const tasks = list.map((task) => annotateLongformTask(task, episodes));
-      return json({ tasks, revision });
+      const read = await readCollectionsConditional(req, env, ['tasks', 'longform']);
+      if (read.notModified) return notModified(read.etag);
+      const tasks = read.lists.tasks.map((task) => annotateLongformTask(task, read.lists.longform));
+      return jsonEtag({ tasks, revision: read.revisions.tasks }, read.etag);
+    }
+    // Polling rutin dashboard dalam satu permintaan: batch, jadwal,
+    // long-form, dan ringkasan log. Sesi dibaca sekali, dan bila
+    // keempat revisi tidak berubah jawabannya 304 tanpa membaca
+    // data koleksi sama sekali. Endpoint per koleksi tetap ada
+    // untuk kompatibilitas.
+    if (url.pathname === '/routine' && req.method === 'GET') {
+      if (!session && !kuro) return json({ error: 'unauthorized' }, 401);
+      const read = await readCollectionsConditional(
+        req, env, ['batches', 'schedules', 'longform', 'activity'],
+      );
+      if (read.notModified) return notModified(read.etag);
+      return jsonEtag({
+        batches: read.lists.batches.sort((a, b) => new Date(a.airStart || 0) - new Date(b.airStart || 0)),
+        schedules: read.lists.schedules.sort((a, b) => new Date(a.runAt) - new Date(b.runAt)),
+        episodes: read.lists.longform.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)),
+        summary: activitySummaryOf(read.lists.activity),
+        revisions: read.revisions,
+      }, read.etag);
     }
     if (url.pathname === '/tasks' && req.method === 'POST') {
       if (!session) return json({ error: kuro ? 'forbidden' : 'unauthorized' }, kuro ? 403 : 401);
@@ -3125,10 +3195,15 @@ export default {
       });
       if (result.response) return result.response;
       await env.TASKS_KV.put(hourKey, String(count + 1), { expirationTtl: 3600 });
-      await audit(env, {
-        event: 'tugas_dibuat', ip: clientIp(req), taskId: task.id,
-        employeeId: task.employeeId, sensitive,
-      });
+      // Audit hanya untuk kejadian keamanan/keputusan user; operasi
+      // rutin sudah tercatat di activity-log, tidak didobel ke audit
+      // (hemat tulis KV).
+      if (sensitive) {
+        await audit(env, {
+          event: 'tugas_dibuat', ip: clientIp(req), taskId: task.id,
+          employeeId: task.employeeId, sensitive,
+        });
+      }
       await bumpWakeVersion(env);
       return json({ task: result.value, revision: result.revision }, 201);
     }
@@ -3229,9 +3304,6 @@ export default {
       });
       if (result.response) return result.response;
       const { task, before } = result.value;
-      if (task.status !== before) {
-        await audit(env, { event: 'status_berubah', taskId: task.id, from: before, to: task.status });
-      }
       return json({ task, revision: result.revision });
     }
     return json({ error: 'not found' }, 404);

@@ -48,13 +48,51 @@ export function backendReady(config) {
   return Boolean(config?.url?.trim() && config?.token?.trim()
     && (!config.expiresAt || new Date(config.expiresAt).getTime() > Date.now()));
 }
-async function backendFetch(config, path, options = {}) {
-  const response = await fetch(`${config.url.replace(/\/$/, '')}${path}`, {
+// Cache ETag polling: GET koleksi menyimpan ETag revisi dari Worker;
+// polling berikutnya mengirim If-None-Match dan Worker menjawab 304
+// tanpa membaca data koleksi di KV. ETag dibuang setelah 5 menit
+// (baca penuh berkala sebagai pengaman eventual consistency KV) dan
+// setiap mutasi dari dashboard ini mengosongkan cache.
+const etagCache = new Map();
+const ETAG_MAX_AGE_MS = 5 * 60 * 1000;
+export async function backendJsonFetch(config, path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const base = config.url.replace(/\/$/, '');
+  const cacheKey = `${base}|${path}`;
+  if (method !== 'GET') {
+    for (const key of [...etagCache.keys()]) {
+      if (key.startsWith(`${base}|`)) etagCache.delete(key);
+    }
+  }
+  const cached = method === 'GET' ? etagCache.get(cacheKey) : null;
+  const fresh = cached && Date.now() - cached.storedAt < ETAG_MAX_AGE_MS;
+  const response = await fetch(`${base}${path}`, {
     ...options,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.token}`, ...(options.headers || {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.token}`,
+      ...(fresh ? { 'If-None-Match': cached.etag } : {}),
+      ...(options.headers || {}),
+    },
   });
-  if (!response.ok) throw new Error(`Backend menolak (${response.status})`);
-  return response.json();
+  if (response.status === 304 && cached) {
+    return JSON.parse(JSON.stringify(cached.data));
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.message || `Backend menolak (${response.status})`);
+    error.status = response.status;
+    error.retryAfterSeconds = data?.retryAfterSeconds;
+    throw error;
+  }
+  const etag = response.headers.get('ETag');
+  if (method === 'GET' && etag) {
+    etagCache.set(cacheKey, { etag, data, storedAt: Date.now() });
+  }
+  return data;
+}
+async function backendFetch(config, path, options = {}) {
+  return backendJsonFetch(config, path, options);
 }
 export async function loginBackend(url, passphrase) {
   const base = url.trim().replace(/\/$/, '');

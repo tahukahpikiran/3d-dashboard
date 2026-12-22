@@ -4,26 +4,11 @@
  * token sesi login dashboard. Buffer tetap dari sinkronisasi 4 jam.
  */
 import { useSyncExternalStore } from 'react';
-import { backendReady } from './taskBridge.js';
+import { backendJsonFetch, backendReady } from './taskBridge.js';
 import { fetchChannelData } from './channelData.js';
 
 async function liveFetch(config, path, options = {}) {
-  const response = await fetch(`${config.url.replace(/\/$/, '')}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.token}`,
-      ...(options.headers || {}),
-    },
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = new Error(data?.message || `Backend menolak (${response.status})`);
-    error.status = response.status;
-    error.retryAfterSeconds = data?.retryAfterSeconds;
-    throw error;
-  }
-  return data;
+  return backendJsonFetch(config, path, options);
 }
 
 export async function fetchLiveChannel(config, { force = false } = {}) {

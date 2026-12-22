@@ -59,7 +59,7 @@ async function call(env, path, { method = 'GET', token = null, body = undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   }), env);
   const data = await response.json().catch(() => null);
-  return { status: response.status, data };
+  return { status: response.status, data, headers: response.headers };
 }
 
 const kuro = (env, path, options = {}) => call(env, path, { ...options, token: env.KURO_TOKEN });
@@ -672,4 +672,102 @@ test('kuota Flow: perintah kemarin yang dieksekusi hari ini terhitung hari ini s
   const channel = listed.data.accounts.find((a) => a.id === 'channel');
   assert.equal(channel.creditsUsedToday, 50);
   assert.equal(channel.remainingToday, 0);
+});
+
+// --- Hemat operasi KV -------------------------------------------------
+// Penghitung operasi mock: baca (get), tulis (put), hapus (delete).
+function countOps(env) {
+  const kv = env.TASKS_KV;
+  const ops = { get: 0, put: 0, delete: 0 };
+  const origGet = kv.get.bind(kv);
+  const origPut = kv.put.bind(kv);
+  const origDelete = kv.delete.bind(kv);
+  kv.get = async (...args) => { ops.get += 1; return origGet(...args); };
+  kv.put = async (...args) => { ops.put += 1; return origPut(...args); };
+  kv.delete = async (...args) => { ops.delete += 1; return origDelete(...args); };
+  ops.reset = () => { ops.get = 0; ops.put = 0; ops.delete = 0; };
+  return ops;
+}
+
+test('hemat KV polling: ETag 304 tanpa membaca data koleksi, /routine satu permintaan', async () => {
+  const env = makeEnv();
+  env.TASKS_KV.seed('tasks', [{ id: 't1', employeeId: 'animator', title: 'x', status: 'selesai' }]);
+  env.TASKS_KV.seed('rev:tasks', { rev: 3, token: 'a', hash: 'h' });
+  env.TASKS_KV.seed('longform-episodes', []);
+  env.TASKS_KV.seed('rev:longform-episodes', { rev: 1, token: 'b', hash: 'h' });
+  const session = await login(env);
+  const ops = countOps(env);
+
+  const first = await call(env, '/tasks', { token: session });
+  assert.equal(first.status, 200);
+  const etag = first.headers.get('ETag');
+  assert.ok(etag);
+  const firstGets = ops.get; // sesi + 2 rev + 2 data
+  assert.equal(firstGets, 5);
+
+  ops.reset();
+  const second = await call(env, '/tasks', { token: session, headers: { 'If-None-Match': etag } });
+  assert.equal(second.status, 304);
+  assert.equal(ops.get, 3); // sesi + 2 rev, data tidak dibaca
+  assert.equal(ops.put, 0);
+
+  // /routine: empat koleksi dalam satu permintaan, 304 saat sama.
+  const routine = await call(env, '/routine', { token: session });
+  assert.equal(routine.status, 200);
+  assert.ok(Array.isArray(routine.data.batches));
+  assert.ok(Array.isArray(routine.data.episodes));
+  ops.reset();
+  const routineAgain = await call(env, '/routine', {
+    token: session, headers: { 'If-None-Match': routine.headers.get('ETag') },
+  });
+  assert.equal(routineAgain.status, 304);
+  assert.equal(ops.get, 5); // sesi + 4 rev saja (dulu 4 permintaan x 3 baca = 12)
+});
+
+test('hemat KV tulis: satu entri log = 2 tulis, tanpa audit rutin; duplikat dan sync sama = 0 tulis', async () => {
+  const env = makeEnv();
+  const ops = countOps(env);
+  const entry = {
+    employeeId: 'animator', scope: 'batch', refId: 'batch-x',
+    title: 'Produksi dimulai', detail: 'detail', status: 'dikerjakan',
+  };
+  const added = await kuro(env, '/activity', { method: 'POST', body: entry });
+  assert.equal(added.status, 201);
+  // Dulu: activity (data+rev) + audit (data+rev) = 4 tulis.
+  assert.equal(ops.put, 2);
+  assert.equal(env.TASKS_KV.read('audit'), null);
+
+  ops.reset();
+  const duplicate = await kuro(env, '/activity', { method: 'POST', body: entry });
+  assert.equal(duplicate.status, 201);
+  assert.equal(ops.put, 0); // duplikat identik < 2 menit dilewati
+
+  const schedules = [{
+    id: 'cek-1', title: 'Cek pra-tayang', employeeId: 'monitor',
+    runAt: '2026-12-23T04:00:00.000Z', status: 'menunggu', result: '',
+    updatedAt: PAST,
+  }];
+  const sync1 = await kuro(env, '/schedules', { method: 'PUT', body: { schedules } });
+  assert.equal(sync1.status, 200);
+  ops.reset();
+  const sync2 = await kuro(env, '/schedules', { method: 'PUT', body: { schedules } });
+  assert.equal(sync2.status, 200);
+  assert.equal(ops.put, 0); // sinkronisasi isi sama tidak menulis ulang
+  assert.equal(sync2.data.revision, sync1.data.revision);
+});
+
+test('hemat KV audit: kejadian keamanan tetap diaudit, operasi rutin tidak', async () => {
+  const env = makeEnv();
+  const session = await login(env); // login_sukses diaudit
+  const auditAfterLogin = env.TASKS_KV.read('audit');
+  assert.equal(auditAfterLogin.length, 1);
+  assert.equal(auditAfterLogin[0].event, 'login_sukses');
+  const ops = countOps(env);
+  const patched = await kuro(env, '/schedules/cek-1', {
+    method: 'PATCH', body: { status: 'selesai', result: 'ok' },
+  });
+  assert.equal(patched.status, 404); // belum ada jadwal; tidak menulis apa pun
+  assert.equal(ops.put, 0);
+  assert.equal(env.TASKS_KV.read('audit').length, 1);
+  assert.ok(session);
 });

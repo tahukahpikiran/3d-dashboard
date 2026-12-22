@@ -14,7 +14,7 @@ const EvaluationPanel = lazy(() => import('./components/EvaluationPanel.jsx'));
 import { employees, integrations, schedule } from './data/employees.js';
 import { createId, loadState, saveState } from './store.js';
 import { fetchWorkSchedules, liveChannelStore, mergeLiveChannelData, useLiveChannelStore } from './adapters/liveChannel.js';
-import { deriveActivityLog, fetchActivity, fetchActivitySummary, fetchBatches, fetchLongform, isGateManagedTask, mergeActivityLog, pendingConfirmationCount, pendingLongformGateCount } from './adapters/production.js';
+import { deriveActivityLog, fetchActivity, fetchActivitySummary, fetchBatches, fetchLongform, fetchRoutine, isGateManagedTask, mergeActivityLog, pendingConfirmationCount, pendingLongformGateCount } from './adapters/production.js';
 import { deriveEmployeeStates } from './statusDerivation.js';
 import { windowBatches, windowSchedules } from './batchSelection.js';
 import { backendReady, decideBackendTask, fetchBackendTasks, fetchRemoteTasks, loadBackendConfig, postBackendTask, saveBackendConfig } from './adapters/taskBridge.js';
@@ -122,6 +122,11 @@ export default function App() {
     () => mergeLiveChannelData(channelData, liveChannel),
     [channelData, liveChannel],
   );
+  const pollingBusyRef = useRef(false);
+  useEffect(() => {
+    pollingBusyRef.current = activeModal === 'tasks' || activeModal === 'employee'
+      || remoteTasks.some((task) => ['menunggu', 'dikerjakan'].includes(task.status));
+  }, [activeModal, remoteTasks]);
   useEffect(() => {
     let cancelled = false;
     let inFlight = false;
@@ -138,17 +143,25 @@ export default function App() {
       }
     }
     refresh();
-    const base = backendReady(backendConfig) ? 5000 : 60000;
-    // Polling berhenti saat tab tersembunyi; begitu terlihat lagi,
-    // data langsung disegarkan sekali.
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') refresh();
-    }, base);
+    // Hemat KV: polling tugas 5 detik hanya saat ada tugas aktif
+    // atau modal tugas/employee terbuka; saat diam 30 detik (dan
+    // ETag membuat polling tanpa perubahan tidak membaca data).
+    // Berhenti saat tab tersembunyi; terlihat lagi langsung segar.
+    let timer = null;
+    const scheduleNext = () => {
+      const busy = pollingBusyRef.current;
+      const delay = backendReady(backendConfig) ? (busy ? 5000 : 30000) : 60000;
+      timer = setTimeout(async () => {
+        if (document.visibilityState === 'visible') await refresh();
+        if (!cancelled) scheduleNext();
+      }, delay);
+    };
+    scheduleNext();
     const onVisible = () => {
       if (document.visibilityState === 'visible') refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
-    return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
+    return () => { cancelled = true; clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [backendConfig]);
   const routineInFlightRef = useRef(null);
   const loadRoutine = useCallback(async () => {
@@ -166,14 +179,37 @@ export default function App() {
     routineInFlightRef.current = flight;
     try {
     setRoutineLoading(true);
-    const [batchResult, scheduleResult, longformResult, summaryResult] = await Promise.allSettled([
-      fetchBatches(backendConfig),
-      fetchWorkSchedules(backendConfig),
-      fetchLongform(backendConfig),
-      // Ringkasan label karakter ikut polling rutin 30 detik yang
-      // sudah ada; payload kecil, tanpa interval baru.
-      fetchActivitySummary(backendConfig),
-    ]);
+    // Satu permintaan /routine (ETag gabungan) menggantikan empat
+    // polling terpisah. Worker lama tanpa /routine (404) jatuh
+    // kembali ke empat endpoint lama.
+    let routineResult = null;
+    try {
+      const routine = await fetchRoutine(backendConfig);
+      if (routine) {
+        routineResult = {
+          batchResult: { status: 'fulfilled', value: { batches: routine.batches } },
+          scheduleResult: { status: 'fulfilled', value: { schedules: routine.schedules } },
+          longformResult: { status: 'fulfilled', value: { episodes: routine.episodes } },
+          summaryResult: { status: 'fulfilled', value: { summary: routine.summary } },
+        };
+      }
+    } catch (error) {
+      if (error?.status !== 404) {
+        routineResult = {
+          batchResult: { status: 'rejected' }, scheduleResult: { status: 'rejected' },
+          longformResult: { status: 'rejected' }, summaryResult: { status: 'rejected' },
+        };
+      }
+    }
+    const [batchResult, scheduleResult, longformResult, summaryResult] = routineResult
+      ? [routineResult.batchResult, routineResult.scheduleResult,
+        routineResult.longformResult, routineResult.summaryResult]
+      : await Promise.allSettled([
+        fetchBatches(backendConfig),
+        fetchWorkSchedules(backendConfig),
+        fetchLongform(backendConfig),
+        fetchActivitySummary(backendConfig),
+      ]);
     if (summaryResult.status === 'fulfilled') {
       setActivitySummary(summaryResult.value?.summary || {});
       setActivityBackendActive(true);
@@ -203,7 +239,7 @@ export default function App() {
     loadRoutine();
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') loadRoutine();
-    }, 30000);
+    }, 60000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') loadRoutine();
     };

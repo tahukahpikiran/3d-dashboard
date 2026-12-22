@@ -3,24 +3,20 @@
  * Batch dan preview video final hanya terbaca dengan sesi login dashboard;
  * token sesi dikirim lewat header Authorization, tidak pernah di URL.
  */
-import { backendReady } from './taskBridge.js';
+import { backendJsonFetch, backendReady } from './taskBridge.js';
 
 async function productionFetch(config, path, options = {}) {
-  const response = await fetch(`${config.url.replace(/\/$/, '')}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.token}`,
-      ...(options.headers || {}),
-    },
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = new Error(data?.message || `Backend menolak (${response.status})`);
-    error.status = response.status;
-    throw error;
-  }
-  return data;
+  return backendJsonFetch(config, path, options);
+}
+
+/**
+ * Polling rutin satu permintaan (batch + jadwal + long-form +
+ * ringkasan log) dengan ETag gabungan. Worker lama yang belum punya
+ * /routine menjawab 404; pemanggil jatuh kembali ke endpoint lama.
+ */
+export async function fetchRoutine(config) {
+  if (!backendReady(config)) return null;
+  return productionFetch(config, '/routine');
 }
 
 export async function fetchBatches(config) {
