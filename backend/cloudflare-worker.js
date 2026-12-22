@@ -1601,7 +1601,19 @@ function flowCloudCreditsUsedToday(scenes, now = new Date(), accountId = null) {
     const requested = new Date(request.requestedAt);
     if (Number.isNaN(requested.getTime())) continue;
     const requestedDay = flowWibDateKey(requested);
-    if (['diminta', 'dikerjakan'].includes(request.status) && requestedDay < today) {
+    // Perintah hari sebelumnya yang baru dieksekusi hari ini tetap
+    // terhitung hari ini, termasuk setelah selesai/gagal: kreditnya
+    // terpakai pada hari eksekusi, bukan hari perintah dibuat.
+    const executedAt = new Date(request.startedAt || request.finishedAt || '');
+    const executedToday = !Number.isNaN(executedAt.getTime()) && flowWibDateKey(executedAt) === today;
+    const decisionCountedToday = unmatched.some((item) => {
+      const at = new Date(item.at);
+      return !Number.isNaN(at.getTime()) && flowWibDateKey(at) === today
+        && normalizeFlowAccountId(item.accountId) === normalizeFlowAccountId(request.accountId);
+    });
+    if (requestedDay < today && request.status !== 'dibatalkan'
+      && (['diminta', 'dikerjakan'].includes(request.status) || executedToday)
+      && !decisionCountedToday) {
       total += Number(request.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
     } else if (request.status !== 'dibatalkan' && requestedDay === today
       && !unmatched.some((item) => new Date(item.at).getTime() === requested.getTime())) {

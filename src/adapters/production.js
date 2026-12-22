@@ -293,9 +293,11 @@ const wibDateKey = (date) => new Intl.DateTimeFormat('en-CA', {
  * hari ini per adegan (perintah berulang pada adegan yang sama tetap
  * terhitung, bukan hanya cloudRequest terakhir), perintah yang
  * dibatalkan lewat cloud_cancel tidak dihitung, yang gagal tetap
- * dihitung karena kredit mungkin sudah terpakai. Perintah aktif
- * (diminta/dikerjakan) dari hari sebelumnya ikut batas hari ini
- * karena generate-nya baru berjalan sekarang.
+ * dihitung karena kredit mungkin sudah terpakai. Perintah dari hari
+ * sebelumnya ikut batas hari ini bila masih aktif (diminta/dikerjakan)
+ * atau baru dieksekusi hari ini (startedAt/finishedAt hari ini),
+ * termasuk setelah selesai: kreditnya terpakai hari ini, bukan hari
+ * perintah dibuat.
  */
 export function flowCreditOrderedToday(scenes, now = new Date(), accountId = null) {
   const today = wibDateKey(now);
@@ -323,7 +325,16 @@ export function flowCreditOrderedToday(scenes, now = new Date(), accountId = nul
     const requested = new Date(request.requestedAt);
     if (Number.isNaN(requested.getTime())) continue;
     const requestedDay = wibDateKey(requested);
-    if (['diminta', 'dikerjakan'].includes(request.status) && requestedDay < today) {
+    const executedAt = new Date(request.startedAt || request.finishedAt || '');
+    const executedToday = !Number.isNaN(executedAt.getTime()) && wibDateKey(executedAt) === today;
+    const decisionCountedToday = unmatched.some((item) => {
+      const at = new Date(item.at);
+      return !Number.isNaN(at.getTime()) && wibDateKey(at) === today
+        && normalizeAccountId(item.accountId) === normalizeAccountId(request.accountId);
+    });
+    if (requestedDay < today && request.status !== 'dibatalkan'
+      && (['diminta', 'dikerjakan'].includes(request.status) || executedToday)
+      && !decisionCountedToday) {
       total += Number(request.creditEstimate) || FLOW_CLOUD_CREDIT_PER_SCENE;
     } else if (request.status !== 'dibatalkan' && requestedDay === today
       && !unmatched.some((item) => new Date(item.at).getTime() === requested.getTime())) {

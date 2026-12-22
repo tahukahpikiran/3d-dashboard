@@ -1432,4 +1432,9 @@ a.button { text-decoration: none; }
   .flow-share-row input, .history-search input {
     font-size: 16px;
   }
+  /* Placeholder ikut skala UI 0,75 (12px); teks yang diketik tetap
+     16px di atas agar iOS tidak auto-zoom saat fokus. */
+  input::placeholder, textarea::placeholder {
+    font-size: 0.75em;
+  }
 }

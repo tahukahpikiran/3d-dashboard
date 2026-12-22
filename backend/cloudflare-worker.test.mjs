@@ -638,3 +638,38 @@ test('pool dua akun Flow: batch membagi urut per jatah akun, cadangan bulanan ha
   assert.equal(rerouted.data.scene.cloudRequest.accountId, 'ai-plus');
   assert.equal(rerouted.data.scene.cloudRequest.status, 'diminta');
 });
+
+test('kuota Flow: perintah kemarin yang dieksekusi hari ini terhitung hari ini setelah selesai', async () => {
+  // Kasus nyata 22 Des 2026: adegan 4 diminta hari sebelumnya,
+  // digenerate hari ini; empat adegan lain diminta hari ini.
+  // Total terpakai akun channel 50, sisa 0, walau adegan 4 sudah selesai.
+  const env = makeEnv();
+  const now = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  const scene = (id, order, requestedMs) => flowSceneSeed(id, {
+    order,
+    status: 'terupload',
+    cloudRequest: {
+      status: 'selesai', requestedAt: iso(requestedMs), requestedBy: 'dashboard',
+      creditEstimate: 10, model: 'Veo 3.1 Lite', durationSeconds: 8,
+      accountId: 'channel', creditSource: 'harian', batchId: '',
+      startedAt: iso(now - 60_000), finishedAt: iso(now - 30_000), failureNote: '',
+    },
+    decisions: [{
+      decision: 'cloud_request', note: 'x', at: iso(requestedMs),
+      creditEstimate: 10, accountId: 'channel', creditSource: 'harian',
+    }],
+  });
+  env.TASKS_KV.seed('flow-scenes', [
+    scene('kemarin', 1, now - 26 * 60 * 60 * 1000),
+    scene('hari-ini-1', 2, now - 4 * 60 * 60 * 1000),
+    scene('hari-ini-2', 3, now - 4 * 60 * 60 * 1000),
+    scene('hari-ini-3', 4, now - 4 * 60 * 60 * 1000),
+    scene('hari-ini-4', 5, now - 4 * 60 * 60 * 1000),
+  ]);
+  const session = await login(env);
+  const listed = await call(env, '/flow-scenes?episodeId=longform-episode-01', { token: session });
+  const channel = listed.data.accounts.find((a) => a.id === 'channel');
+  assert.equal(channel.creditsUsedToday, 50);
+  assert.equal(channel.remainingToday, 0);
+});
