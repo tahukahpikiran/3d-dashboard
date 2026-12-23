@@ -47,6 +47,7 @@
   --status-working: #1D3348;
   --status-approval: #332A45;
   --status-failed: #3A2430;
+  --status-revision: #3F2D16;
   --paper-hover: #232936;
   --focus-ring: rgb(94 234 212 / 0.42);
   --backdrop: rgb(6 8 12 / 0.72);
@@ -351,6 +352,7 @@ p { margin-top: 0; }
 .status-dikerjakan { background: var(--status-working); }
 .status-persetujuan { background: var(--status-approval); }
 .status-gagal { background: var(--status-failed); }
+.status-revisi { background: var(--status-revision); color: var(--warn); }
 /* Tab Tanggung jawab: ringkasan peran, kelompok tanggung jawab/hasil/
    beri tugas/serah terima, dan alur produksi. Aksen halus membedakan
    kelompok tanpa kartu membulat; tahap Kamu ditandai khusus. */
@@ -849,7 +851,6 @@ a.button { text-decoration: none; }
 
 /* Ringkasan batch + konfirmasi final di modal Tugas; pekerjaan rutin di tab employee */
 .status-menunggu_konfirmasi { background: var(--status-approval); }
-.status-revisi { background: var(--status-failed); }
 .status-bermasalah { background: var(--status-failed); }
 .status-terjadwal { background: var(--status-working); }
 .status-tayang { background: var(--status-ready); }

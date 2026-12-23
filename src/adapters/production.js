@@ -478,7 +478,11 @@ export function deriveActivityLog({ tasks = [], batches = [], episodes = [], sch
       push({
         id: `derived-batch-video-${batch.id}-${video.id}`,
         at: video.updatedAt,
-        employeeId: 'qc',
+        // Video menunggu konfirmasi adalah antrean QC/Konfirmasi,
+        // tetapi video revisi dikerjakan ulang animator: sinyal
+        // revisinya milik Nino, bukan Qila (kasus H29/H30 23 Des 2026,
+        // Qila tampil Gagal padahal menunggu konfirmasi final).
+        employeeId: video.status === 'revisi' ? 'animator' : 'qc',
         scope: 'batch',
         refId: batch.id,
         title: `${batch.label} · Video ${video.code}${video.part === 2 ? ' Part 2' : ''}`,
@@ -493,7 +497,12 @@ export function deriveActivityLog({ tasks = [], batches = [], episodes = [], sch
       push({
         id: `derived-longform-${episode.id}-${stage.key}`,
         at: stage.updatedAt,
-        employeeId: (stage.employeeIds || [stage.employeeId])[0],
+        // Gerbang milik user yang diminta revisi dikerjakan ulang
+        // produser long-form: sinyal revisinya milik Laras, bukan
+        // user. Gerbang menunggu konfirmasi tetap milik user.
+        employeeId: stage.status === 'revisi' && (stage.employeeIds || [stage.employeeId])[0] === 'user'
+          ? 'long-form'
+          : (stage.employeeIds || [stage.employeeId])[0],
         scope: 'longform',
         refId: episode.id,
         title: `${episode.code || 'Long-form'} · ${stage.label}`,

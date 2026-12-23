@@ -6,6 +6,7 @@ const STATUS_COLORS = {
   menunggu: '#d9a441',
   dikerjakan: '#4f83a6',
   persetujuan: '#9a6aa6',
+  revisi: '#e07b39',
   gagal: '#c2483d',
 };
 
@@ -1340,7 +1341,7 @@ export function createOffice(container, employees, onSelect) {
   function chooseNextType(view) {
     let type = view.sequence[view.sequenceIndex % view.sequence.length];
     view.sequenceIndex += 1;
-    if (view.status === 'dikerjakan' && (type === 'pantry' || type === 'meeting')) type = 'desk';
+    if ((view.status === 'dikerjakan' || view.status === 'revisi') && (type === 'pantry' || type === 'meeting')) type = 'desk';
     if (view.status === 'persetujuan' && type === 'shelf') type = 'meeting';
     if (view.status === 'gagal' && type === 'pantry') type = 'board';
     if (view.status === 'menunggu' && type === 'desk' && view.sequenceIndex % 3 === 0) type = 'pantry';

@@ -21,11 +21,16 @@
  *   bila ref kosong).
  *
  * Aturan gugur (anti-basi dua arah):
- * - Sinyal gagal/bermasalah/revisi gugur bila ada aktivitas selesai
+ * - Sinyal gagal/bermasalah gugur bila ada aktivitas selesai
  *   atau aktif (dikerjakan/persetujuan) yang lebih baru untuk
  *   employee yang sama: employee sudah bergerak maju. Sebaliknya
  *   kegagalan yang lebih baru dari penyelesaian terakhir tetap
  *   tampil gagal; penyelesaian lama tidak menutupinya.
+ * - Sinyal revisi adalah status tampilannya sendiri, bukan gagal:
+ *   video/tahap yang diminta revisi user dan sedang dikerjakan
+ *   ulang tampil Revisi. Ia hanya gugur oleh penyelesaian atau
+ *   persetujuan yang lebih baru (revisi selesai, kembali menunggu
+ *   keputusan), bukan oleh pekerjaan ulang yang sedang berjalan.
  * - Sinyal snapshot aktif (dikerjakan/persetujuan) gugur bila entri
  *   terminal yang lebih baru menutup pekerjaan yang sama
  *   (scope+ref/judul sama), misalnya gerbang sudah disetujui tetapi
@@ -37,7 +42,8 @@
  *   lain: keputusan yang masih menunggu tetap menunggu.
  *
  * Status kanonik yang dihasilkan sama dengan yang sudah dikenal
- * tampilan: siap, menunggu, dikerjakan, persetujuan, gagal.
+ * tampilan: siap, menunggu, dikerjakan, persetujuan, revisi, gagal.
+ * Prioritasnya gagal > revisi > persetujuan > dikerjakan > menunggu.
  * menunggu_konfirmasi terpetakan ke persetujuan. Pekerjaan rutin
  * berstatus menunggu adalah tahap masa depan, jadi tidak mewarnai
  * status (tetap dihitung sebagai pekerjaan rutin aktif di dock).
@@ -77,7 +83,7 @@ const CANONICAL = {
   terjadwal: 'selesai',
   gagal: 'gagal',
   bermasalah: 'gagal',
-  revisi: 'gagal',
+  revisi: 'revisi',
 };
 
 /** Petakan status mentah platform mana pun ke status kanonik, atau null. */
@@ -86,7 +92,7 @@ export function normalizeEmployeeStatus(raw) {
 }
 
 const TERMINAL_LOG = new Set(['selesai', 'bermasalah', 'revisi', 'menunggu_konfirmasi', 'gagal']);
-const PRIORITY = ['gagal', 'persetujuan', 'dikerjakan', 'menunggu'];
+const PRIORITY = ['gagal', 'revisi', 'persetujuan', 'dikerjakan', 'menunggu'];
 
 function timeOf(value) {
   if (!value) return null;
@@ -330,6 +336,12 @@ function isSuperseded(signal, signals, entries) {
     // Kegagalan lama gugur begitu employee menyelesaikan atau mulai
     // mengerjakan hal lain; kegagalan terbaru tetap tampil.
     return newer.some((other) => ['selesai', 'dikerjakan', 'persetujuan'].includes(other.status));
+  }
+  if (signal.status === 'revisi') {
+    // Revisi yang sedang dikerjakan ulang tetap tampil Revisi
+    // (prioritasnya di atas dikerjakan); ia baru gugur bila ada
+    // penyelesaian atau persetujuan yang lebih baru.
+    return newer.some((other) => ['selesai', 'persetujuan'].includes(other.status));
   }
   if (signal.source === 'activity' && signal.status === 'persetujuan') {
     // Persetujuan dari riwayat gugur oleh aktivitas berikutnya;

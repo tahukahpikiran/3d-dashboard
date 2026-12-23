@@ -2,7 +2,7 @@
 // Jalankan: node --test src/adapters/production.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { flowAccountsUsage, flowCreditOrderedToday } from './production.js';
+import { deriveActivityLog, flowAccountsUsage, flowCreditOrderedToday } from './production.js';
 
 const scene = (id, requestedAt, startedAt, finishedAt, status = 'selesai') => ({
   id,
@@ -39,4 +39,30 @@ test('perintah kemarin yang selesai kemarin tidak terhitung hari ini', () => {
     scene('s3', '2026-12-21T08:55:02.144Z', '2026-12-21T08:59:33.140Z', '2026-12-21T09:02:17.946Z'),
   ];
   assert.equal(flowCreditOrderedToday(scenes, now, 'channel'), 0);
+});
+
+test('sinyal revisi video milik animator, menunggu konfirmasi milik QC', () => {
+  const entries = deriveActivityLog({
+    batches: [{
+      id: 'batch-h28-h32', label: 'Batch H28–H32', stages: [],
+      videos: [
+        { id: 'v1', code: 'H29', part: 1, status: 'revisi', updatedAt: '2026-12-23T04:50:59.306Z', revisionNote: 'Animasi terlambat' },
+        { id: 'v2', code: 'H28', part: 1, status: 'menunggu_konfirmasi', updatedAt: '2026-12-23T02:01:52.722Z' },
+      ],
+    }],
+  });
+  assert.equal(entries.find((e) => e.status === 'revisi').employeeId, 'animator');
+  assert.equal(entries.find((e) => e.status === 'menunggu_konfirmasi').employeeId, 'qc');
+});
+
+test('gerbang long-form revisi milik produser, menunggu konfirmasi milik user', () => {
+  const episode = (status) => ({
+    id: 'longform-episode-01', code: 'Episode 1', title: 'Episode 1', chapters: [],
+    stages: [{
+      key: 'konfirmasi_final', label: 'Konfirmasi final', status,
+      employeeId: 'user', employeeIds: ['user'], updatedAt: '2026-12-23T04:54:47.181Z',
+    }],
+  });
+  assert.equal(deriveActivityLog({ episodes: [episode('revisi')] })[0].employeeId, 'long-form');
+  assert.equal(deriveActivityLog({ episodes: [episode('menunggu_konfirmasi')] })[0].employeeId, 'user');
 });

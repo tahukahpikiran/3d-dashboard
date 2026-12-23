@@ -18,6 +18,7 @@ const entry = (id, employeeId, status, at, extra = {}) => ({
 test('menunggu_konfirmasi terpetakan ke persetujuan di semua sumber', () => {
   assert.equal(normalizeEmployeeStatus('menunggu_konfirmasi'), 'persetujuan');
   assert.equal(normalizeEmployeeStatus('bermasalah'), 'gagal');
+  assert.equal(normalizeEmployeeStatus('revisi'), 'revisi');
   const fromTask = deriveEmployeeState({
     employeeId: 'qc',
     tasks: [{ id: 't1', employeeId: 'qc', status: 'menunggu_konfirmasi', title: 'Cek final', updatedAt: T(20) }],
@@ -215,4 +216,105 @@ test('entri scope system tidak mewarnai status atau label employee', () => {
     employeeActivityEntries(mixed, 'long-form').map((item) => item.id),
     ['a3'],
   );
+});
+
+test('revisi tampil Revisi, bukan Gagal, walau sedang dikerjakan ulang', () => {
+  // Kasus H29/H30 Part 2 23 Des 2026: video diminta revisi user,
+  // Nino/Qila mengerjakan ulang, panel karakter tampil Gagal.
+  const state = deriveEmployeeState({
+    employeeId: 'animator',
+    routine: {
+      schedules: [],
+      stages: [{ key: 'produksi', batchId: 'b1', batchLabel: 'H28-H32', label: 'Produksi', status: 'revisi', updatedAt: T(23, 10) }],
+      longformStages: [],
+    },
+    activityEntries: [entry('a1', 'animator', 'dikerjakan', T(23, 11), { scope: 'batch', refId: 'b1', title: 'Revisi H29 Part 2' })],
+  });
+  assert.equal(state.status, 'revisi');
+});
+
+test('prioritas status: gagal > revisi > persetujuan > dikerjakan > menunggu', () => {
+  const base = (statuses) => deriveEmployeeState({
+    employeeId: 'qc',
+    tasks: statuses.map((status, index) => ({
+      id: `t${index}`, employeeId: 'qc', status, title: `Tugas ${status}`, updatedAt: T(23, 10),
+    })),
+  }).status;
+  assert.equal(base(['menunggu', 'dikerjakan']), 'dikerjakan');
+  assert.equal(base(['dikerjakan', 'persetujuan']), 'persetujuan');
+  assert.equal(base(['persetujuan', 'revisi']), 'revisi');
+  assert.equal(base(['revisi', 'gagal']), 'gagal');
+  assert.equal(base(['revisi', 'bermasalah']), 'gagal');
+});
+
+test('revisi gugur oleh selesai atau persetujuan yang lebih baru', () => {
+  const routine = {
+    schedules: [],
+    stages: [{ key: 'qc', batchId: 'b1', batchLabel: 'H28-H32', label: 'QC', status: 'revisi', updatedAt: T(23, 10) }],
+    longformStages: [],
+  };
+  const done = deriveEmployeeState({
+    employeeId: 'qc',
+    routine,
+    activityEntries: [entry('a1', 'qc', 'selesai', T(23, 12), { scope: 'batch', refId: 'b1', title: 'QC revisi selesai' })],
+  });
+  assert.equal(done.status, 'siap');
+  const backToApproval = deriveEmployeeState({
+    employeeId: 'qc',
+    routine,
+    activityEntries: [entry('a2', 'qc', 'menunggu_konfirmasi', T(23, 12), { scope: 'batch', refId: 'b1', title: 'Final revisi siap ditinjau' })],
+  });
+  assert.equal(backToApproval.status, 'persetujuan');
+});
+
+test('audit tujuh karakter 23 Des 2026: tidak ada label menyesatkan', () => {
+  // Sinyal backend saat user melihat Nino/Qila tampil Gagal:
+  // naskah H28-H32 selesai, revisi H29/H30 dikerjakan Nino, final
+  // menunggu konfirmasi di Qila, revisi v3 long-form dikerjakan
+  // Laras, tayang H23-H27 dikerjakan Mona, penjadwalan H28-H32 dan
+  // evaluasi menunggu masa depan (Saka/Arka tidak mewarnai status).
+  const routine = (stages = [], longformStages = [], schedules = []) => ({ stages, longformStages, schedules });
+  const stage = (key, status, updatedAt) => ({
+    key, batchId: 'batch-h28-h32', batchLabel: 'Batch H28–H32', label: key, status, updatedAt,
+  });
+  const cases = [
+    ['riset-naskah', {
+      routine: routine([stage('naskah', 'selesai', T(23, 8))]),
+    }, 'siap'],
+    ['animator', {
+      routine: routine([stage('produksi', 'selesai', T(23, 8))]),
+      activityEntries: [
+        entry('r1', 'animator', 'revisi', T(23, 11), { scope: 'batch', refId: 'batch-h28-h32', title: 'Batch H28–H32 · Video H29' }),
+        entry('r2', 'animator', 'dikerjakan', T(23, 13), { scope: 'batch', refId: 'batch-h28-h32', title: 'Revisi H29 dan H30 Part 2' }),
+      ],
+    }, 'revisi'],
+    ['qc', {
+      routine: routine([stage('qc', 'selesai', T(23, 9))]),
+      activityEntries: [
+        entry('q1', 'qc', 'menunggu_konfirmasi', T(23, 9), { scope: 'batch', refId: 'batch-h28-h32', title: 'Final batch H28-H32 siap dikonfirmasi' }),
+      ],
+    }, 'persetujuan'],
+    ['scheduler', {
+      routine: routine([stage('penjadwalan', 'menunggu', T(23, 8))]),
+    }, 'siap'],
+    ['monitor', {
+      routine: routine([stage('tayang', 'dikerjakan', T(23, 8))]),
+      activityEntries: [
+        entry('m1', 'monitor', 'selesai', T(23, 7), { scope: 'schedule', refId: 'check-h24-post', title: 'Cek pasca-tayang H24' }),
+      ],
+    }, 'dikerjakan'],
+    ['analis', {
+      routine: routine([stage('evaluasi', 'menunggu', T(23, 8))]),
+    }, 'siap'],
+    ['long-form', {
+      tasks: [{ id: 't1', employeeId: 'long-form', status: 'dikerjakan', title: 'Produksi Episode 1 sampai selesai.', updatedAt: T(23, 12) }],
+      activityEntries: [
+        entry('l1', 'long-form', 'revisi', T(23, 11), { scope: 'longform', refId: 'longform-episode-01', title: 'Episode 1 · Konfirmasi final' }),
+        entry('l2', 'long-form', 'dikerjakan', T(23, 13), { scope: 'longform', refId: 'longform-episode-01', title: 'Revisi v3 Episode 1 dilanjutkan' }),
+      ],
+    }, 'revisi'],
+  ];
+  for (const [employeeId, input, expected] of cases) {
+    assert.equal(deriveEmployeeState({ employeeId, ...input }).status, expected, employeeId);
+  }
 });

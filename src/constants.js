@@ -5,6 +5,7 @@ export const STATUS = {
   dikerjakan: 'Dikerjakan',
   persetujuan: 'Butuh persetujuan',
   selesai: 'Selesai',
+  revisi: 'Revisi',
   gagal: 'Gagal',
 };
 
