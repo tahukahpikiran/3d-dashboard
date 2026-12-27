@@ -284,10 +284,6 @@ function FlowSceneCard({
       <div className="flow-scene-row">
         <div className="flow-scene-main">
           <strong>{scene.order}. {scene.title}</strong>
-          <small>
-            {scene.durationSeconds} detik
-            {scene.uploadedAt ? ` · Terupload ${formatUpdated(scene.uploadedAt)} WIB` : ''}
-          </small>
         </div>
         <span className={`status status-flow-${display.key}`}>{display.label}</span>
         <div className="flow-scene-primary">
@@ -674,31 +670,8 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       </h4>
       {state === 'ready' && scenes.length ? (
         <div className="flow-summary">
-          <dl>
-            <div><dt>Gaya terkunci</dt><dd>2D flat, konsisten Shorts</dd></div>
-            <div><dt>Progres adegan</dt><dd>{approved}/{scenes.length} disetujui · {uploaded}/{scenes.length} terupload</dd></div>
-            <div><dt>Kredit perintah hari ini</dt><dd>{creditToday} kredit dari semua akun</dd></div>
-            {accountsUsage.map((account) => (
-              <div key={account.id}>
-                <dt>{account.label} ({account.plan})</dt>
-                <dd>
-                  {account.connected
-                    ? `${account.creditsUsedToday}/${account.dailyCap} kredit harian terpakai, sisa ${account.remainingToday}`
-                    : 'Belum terhubung, menunggu login akun ini'}
-                  {account.monthlyReserve
-                    ? ` · cadangan bulanan sisa ${account.reserveRemaining}/${account.monthlyReserve} kredit`
-                    : ''}
-                </dd>
-              </div>
-            ))}
-            <div><dt>Langkah berikutnya</dt><dd>{nextStep}</dd></div>
-          </dl>
-          <p className="longform-note">
-            Kuro generate di Google Flow dari browser cloud dan memasang klipnya ke slot
-            adegan, tanpa unduhan ke perangkatmu. Estimasi Veo 3.1 Lite 8 detik =
-            {' '}{FLOW_CLOUD_CREDIT_PER_SCENE} kredit per adegan. Prompt, upload manual,
-            ZIP, dan link Share ada di Detail tiap adegan atau jalur manual di bawah.
-          </p>
+          <p className="longform-note"><strong>Langkah berikutnya:</strong> {nextStep}</p>
+          <p className="longform-note">Kredit hari ini terpakai {creditToday} · sisa jatah harian {remainingCredit} kredit.</p>
         </div>
       ) : null}
       {state === 'loading' ? <p className="empty-copy">Memuat daftar adegan Flow.</p> : null}
@@ -721,16 +694,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       {state === 'ready' && scenes.length && !readOnly ? (
         <div className="flow-batch-row">
           <p className="longform-note">
-            Batch adegan berikutnya berurutan: yang masih menunggu generate tanpa klip,
-            mulai order terkecil tanpa melompati.
-            {nextBatchScenes.length
-              ? ` Batch ini mengambil ${nextBatchList} — estimasi ${nextBatchCreditEstimate} kredit `
-                + `dari sisa jatah harian akun terhubung ${remainingCredit} kredit.`
-              : waitingWithoutClip.length
-                ? ` Masih ada ${waitingWithoutClip.length} adegan menunggu, tapi sisa batas `
-                  + `hari ini ${remainingCredit} kredit belum cukup untuk `
-                  + `${FLOW_CLOUD_CREDIT_PER_SCENE} kredit per adegan.`
-                : ' Tidak ada adegan menunggu generate tanpa klip.'}
+            {nextBatchScenes.length ? `Berikutnya: ${nextBatchList} · estimasi ${nextBatchCreditEstimate} kredit.` : waitingWithoutClip.length ? `${waitingWithoutClip.length} adegan menunggu, sisa kredit hari ini ${remainingCredit}.` : 'Tidak ada adegan menunggu generate.'}
           </p>
           <div className="task-actions flow-scene-actions">
             <button
@@ -863,7 +827,9 @@ export default function LongFormPanel({
       .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)),
     [episodes],
   );
-  const selected = sorted.find((episode) => episode.id === pickedEpisodeId) || sorted[0] || null;
+  const active = sorted.find((e) => !(e.stages||[]).every((st)=>st.status==='selesai'));
+  const selected = sorted.find((episode) => episode.id === pickedEpisodeId) || active || sorted[0] || null;
+  const visibleStages = (selected?.stages || []).filter((st) => !['tes_adegan','persetujuan_gaya'].includes(st.key) || st.status === 'menunggu_konfirmasi');
   const gateWaiting = (selected?.stages || []).some(
     (stage) => LONGFORM_GATE_KEYS.includes(stage.key) && stage.status === 'menunggu_konfirmasi',
   );
@@ -926,18 +892,8 @@ export default function LongFormPanel({
               (stage) => LONGFORM_GATE_KEYS.includes(stage.key) && stage.status === 'menunggu_konfirmasi',
             ) ? <span className="status status-menunggu_konfirmasi">Menunggu keputusanmu</span> : null}
           </header>
-          {selected.note ? <p className="longform-episode-note">{selected.note}</p> : null}
           <CurrentWorkLine entry={latestCurrentWork(activityEntries, 'longform', selected.id)} employees={employees} />
 
-          <ol className="batch-stepper longform-stepper">
-            {(selected.stages || []).map((stage) => (
-              <li key={stage.key} className={selected.stage === stage.key ? 'current' : ''}>
-                <strong>{stage.label}</strong>
-                <small>{stageEmployees(employees, stage)}</small>
-                <span className={`status status-${stage.status}`}>{STATUS_LABEL[stage.status] || stage.status}</span>
-              </li>
-            ))}
-          </ol>
 
           <section className="history-group history-group-videos longform-group" aria-label="Tahap episode">
             <button
@@ -949,12 +905,12 @@ export default function LongFormPanel({
               <Clapperboard aria-hidden="true" />
               <span>Tahap episode</span>
               {gateWaiting ? <span className="status status-menunggu_konfirmasi">Menunggu keputusanmu</span> : null}
-              <span className="task-group-count">{(selected.stages || []).length}</span>
+              <span className="task-group-count">{visibleStages.length}</span>
               <ChevronDown aria-hidden="true" className={stagesOpen ? 'chevron-open' : ''} />
             </button>
             {stagesOpen ? (
             <ul className="longform-stages">
-              {(selected.stages || []).map((stage) => (
+              {visibleStages.map((stage) => (
                 <StageDetail
                   key={stage.key}
                   episode={selected}
