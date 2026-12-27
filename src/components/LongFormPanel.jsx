@@ -332,7 +332,6 @@ function FlowSceneCard({
       ) : null}
       {detailOpen ? (
         <div className="flow-scene-detail">
-          {scene.consistencyNote ? <p className="longform-note">{scene.consistencyNote}</p> : null}
           {scene.qcNote ? <p className="task-result">Catatan QC Kuro: {scene.qcNote}</p> : null}
           {scene.userNote && scene.status === 'generate_ulang'
             ? <p className="task-result">Catatanmu: {scene.userNote}</p> : null}
@@ -670,6 +669,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
       </h4>
       {state === 'ready' && scenes.length ? (
         <div className="flow-summary">
+          <p className="longform-note">Gaya: 2D flat konsisten Shorts, pria kaos teal + teman kaos mustard, otak pink hanya bila disebut, tanpa teks, klip senyap.</p>
           <p className="longform-note"><strong>Langkah berikutnya:</strong> {nextStep}</p>
           <p className="longform-note">Kredit hari ini terpakai {creditToday} · sisa jatah harian {remainingCredit} kredit.</p>
         </div>
@@ -827,7 +827,7 @@ export default function LongFormPanel({
       .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)),
     [episodes],
   );
-  const active = sorted.find((e) => !(e.stages||[]).every((st)=>st.status==='selesai'));
+  const active = sorted.find((e) => (e.stages||[]).some((st)=>st.key==='produksi_bab' && st.status!=='selesai')) || sorted[0];
   const selected = sorted.find((episode) => episode.id === pickedEpisodeId) || active || sorted[0] || null;
   const visibleStages = (selected?.stages || []).filter((st) => !['tes_adegan','persetujuan_gaya'].includes(st.key) || st.status === 'menunggu_konfirmasi');
   const gateWaiting = (selected?.stages || []).some(
@@ -895,6 +895,14 @@ export default function LongFormPanel({
           <CurrentWorkLine entry={latestCurrentWork(activityEntries, 'longform', selected.id)} employees={employees} />
 
 
+          <ol className="batch-stepper longform-stepper" style={{gridTemplateColumns:`repeat(${visibleStages.length}, minmax(0,1fr))`}}>
+            {visibleStages.map((stage) => (
+              <li key={stage.key} className={selected.stage === stage.key ? 'current' : ''} title={stage.label}>
+                <strong>{stage.label.length > 14 ? `${stage.label.slice(0,13)}...` : stage.label}</strong>
+                <span className={`status status-${stage.status}`}>{STATUS_LABEL[stage.status] || stage.status}</span>
+              </li>
+            ))}
+          </ol>
           <section className="history-group history-group-videos longform-group" aria-label="Tahap episode">
             <button
               className="longform-collapse-head"
