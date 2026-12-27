@@ -23,7 +23,13 @@ export default function TaskBoard({ tasks, employees, batches, batchesLoading, b
   // Default: Konfirmasi bila ada final menunggu, selain itu Batch.
   // Begitu user memilih tab sendiri, pilihannya dipertahankan.
   const [pickedTab, setPickedTab] = useState(null);
-  const tab = pickedTab ?? (pendingCount > 0 ? 'konfirmasi' : longformGateCount > 0 ? 'longform' : 'batch');
+  // Produksi per bab long-form sedang berjalan (tahap/bab dikerjakan
+  // atau adegan menunggu keputusan/generate).
+  const longformProducing = (longformEpisodes || []).some((episode) =>
+    (episode.stages || []).some((stage) => stage.key === 'produksi_bab' && ['dikerjakan', 'revisi'].includes(stage.status))
+    || (episode.chapters || []).some((chapter) => ['dikerjakan', 'revisi'].includes(chapter.status)));
+  const tab = pickedTab ?? (pendingCount > 0 ? 'konfirmasi'
+    : (longformGateCount > 0 || longformProducing) ? 'longform' : 'batch');
   // Pilihan manual sub-tab batch: bertahan selama modal Tugas terbuka
   // (termasuk pindah tab), reset otomatis saat modal ditutup karena
   // komponen ini unmount. Sub-tab hanya menampilkan jendela dua batch
