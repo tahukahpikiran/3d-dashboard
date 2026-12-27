@@ -22,6 +22,9 @@ import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.js
 
 async function confirmDialog(title, text, confirmText = 'Ya, lanjut') {
   const result = await Swal.fire({
+    // Modal dashboard memakai <dialog> top layer: SweetAlert harus
+    // dirender di dalam dialog terbuka agar tidak tertutup di belakang.
+    target: document.querySelector('dialog[open]') || document.body,
     title, text, icon: 'question', showCancelButton: true,
     confirmButtonText: confirmText, cancelButtonText: 'Batal',
     confirmButtonColor: '#0f766e', cancelButtonColor: '#64748b',
