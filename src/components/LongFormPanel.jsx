@@ -671,7 +671,7 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
         <div className="flow-summary">
           <p className="longform-note">Gaya: 2D flat konsisten Shorts, pria kaos teal + teman kaos mustard, otak pink hanya bila disebut, tanpa teks, klip senyap.</p>
           <p className="longform-note"><strong>Langkah berikutnya:</strong> {nextStep}</p>
-          <p className="longform-note">Kredit hari ini terpakai {creditToday} · sisa jatah harian {remainingCredit} kredit.</p>
+          <p className="longform-note">Sisa kredit: {accountsUsage.map((a)=>`${a.label} ${a.connected ? `${a.remainingToday} harian${a.monthlyReserve ? ` + ${a.reserveRemaining} cadangan` : ''}` : 'belum terhubung'}`).join(' · ')}.</p>
         </div>
       ) : null}
       {state === 'loading' ? <p className="empty-copy">Memuat daftar adegan Flow.</p> : null}
@@ -856,7 +856,7 @@ export default function LongFormPanel({
       {message ? <p className="panel-note">{message}</p> : null}
       {sorted.length > 1 ? (
         <div className="tab-list batch-subtab-list" role="tablist" aria-label="Pilih episode long-form">
-          {sorted.map((episode) => {
+          {sorted.slice(0,3).map((episode) => {
             const waiting = (episode.stages || []).some(
               (stage) => LONGFORM_GATE_KEYS.includes(stage.key) && stage.status === 'menunggu_konfirmasi',
             );
@@ -874,6 +874,12 @@ export default function LongFormPanel({
               </button>
             );
           })}
+          {sorted.length > 3 ? (
+            <select aria-label="Episode arsip" value={sorted.slice(3).some((e)=>e.id===selected?.id) ? selected.id : ''} onChange={(event)=>setPickedEpisodeId(event.target.value || null)}>
+              <option value="">Arsip episode lama…</option>
+              {sorted.slice(3).map((episode)=>(<option key={episode.id} value={episode.id}>{episode.code || episode.title}</option>))}
+            </select>
+          ) : null}
         </div>
       ) : null}
 

@@ -305,13 +305,18 @@ export default function App() {
     // Tahap long-form aktif milik employee ini (termasuk Laras sebagai
     // produser dan pekerja terkait). Tahap menunggu di masa depan dan
     // episode yang sudah selesai dievaluasi tidak menumpuk di tab Tugas.
-    longformStages: longformEpisodes.flatMap((episode) => {
+    longformStages: longformEpisodes.flatMap((episode, index, all) => {
       const stages = episode.stages || [];
+      // Fokus satu episode aktif: episode produksi terbaru yang belum
+      // tayang. Episode lama yang menunggu evaluasi tidak menahan
+      // status Laras/employee lain.
+      const active = [...all].reverse().find((e) => (e.stages||[]).some((st)=>st.key==='tayang' && st.status!=='selesai'));
+      if (active && episode.id !== active.id) return [];
       if (stages.find((stage) => stage.key === 'evaluasi')?.status === 'selesai') return [];
       return stages
         .filter((stage) => (stage.employeeIds?.length ? stage.employeeIds : [stage.employeeId]).includes(employee.id))
         .filter((stage) => stage.status !== 'menunggu' || episode.stage === stage.key)
-        .map((stage) => ({ ...stage, episodeId: episode.id, episodeTitle: episode.title }));
+        .map((stage) => ({ ...stage, episodeId: episode.id, episodeTitle: episode.title, label: `${episode.code || 'Long-form'} · ${stage.label}` }));
     }),
     loggedIn: backendReady(backendConfig),
     loading: routineLoading,
