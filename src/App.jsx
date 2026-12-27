@@ -33,6 +33,11 @@ function Toast({ toast, onDismiss }) {
     const element = ref.current;
     if (!element) return;
     try {
+      // Dialog modal membuat elemen di luarnya inert (tombol tutup
+      // tidak bisa ditekan di mobile): pindahkan toast ke dalam
+      // dialog yang sedang terbuka sebelum ditampilkan.
+      const dialog = document.querySelector('dialog[open]');
+      if (toast && dialog && element.parentElement !== dialog) dialog.appendChild(element);
       if (toast && !element.matches(':popover-open')) element.showPopover();
       if (!toast && element.matches(':popover-open')) element.hidePopover();
     } catch { /* browser lama: toast tetap tampil lewat CSS */ }
@@ -50,7 +55,7 @@ function Toast({ toast, onDismiss }) {
         <>
           <Icon className="toast-icon" aria-hidden="true" />
           <span className="toast-message">{toast.message}</span>
-          <button type="button" className="toast-close" onClick={onDismiss} aria-label="Tutup notifikasi">
+          <button type="button" className="toast-close" onPointerDown={(event) => { event.stopPropagation(); onDismiss(); }} onClick={onDismiss} aria-label="Tutup notifikasi">
             <X aria-hidden="true" />
           </button>
         </>
