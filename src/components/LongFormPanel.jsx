@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Swal from 'sweetalert2';
 import {
   Archive, BadgeCheck, Check, ChevronDown, Clapperboard, Cloud, Copy, ExternalLink, Film,
   Link2, ListChecks, RefreshCw, RotateCcw, Upload, X,
@@ -19,6 +20,16 @@ import { extractFlowZip } from '../adapters/flowZip.js';
 import { STATUS_LABEL, employeeName, formatDate, formatUpdated } from './ProductionPanel.jsx';
 import { AttachmentButtons, AttachmentPreviewModal } from './ResultAttachment.jsx';
 
+async function confirmDialog(title, text, confirmText = 'Ya, lanjut') {
+  const result = await Swal.fire({
+    title, text, icon: 'question', showCancelButton: true,
+    confirmButtonText: confirmText, cancelButtonText: 'Batal',
+    confirmButtonColor: '#0f766e', cancelButtonColor: '#64748b',
+    reverseButtons: true, focusCancel: true,
+  });
+  return result.isConfirmed;
+}
+
 function stageEmployees(employees, stage) {
   const ids = stage.employeeIds?.length ? stage.employeeIds : [stage.employeeId];
   return ids.map((id) => employeeName(employees, id)).filter(Boolean).join(' + ');
@@ -36,7 +47,7 @@ function GateDecision({ episode, stage, backendConfig, onEpisodeChange, showToas
       return;
     }
     if (decision === 'approve'
-      && !confirm(`Setujui ${gateLabel} episode "${episode.title}"? Tahap berikutnya langsung jalan.`)) return;
+      && !(await confirmDialog(`Setujui ${gateLabel}?`, `Episode "${episode.title}" lanjut ke tahap berikutnya.`, 'Setujui'))) return;
     setBusy(true);
     try {
       const data = await decideLongformGate(backendConfig, episode.id, stage.key, decision, note.trim());
@@ -165,11 +176,11 @@ function FlowSceneCard({
       showToast('Klip melewati 24 MB. Unduh versi 720p dari Flow lalu upload lagi.', 'warn');
       return;
     }
-    if (hasActiveFlowCloudRequest(scene) && !confirm(
-      `Adegan ${scene.order}. "${scene.title}" masih punya perintah generate cloud aktif.\n\n`
-      + 'Upload manual klip ini akan membatalkan perintah cloud adegan itu. '
-      + 'Lanjutkan upload dan batalkan perintah cloud-nya?',
-    )) return;
+    if (hasActiveFlowCloudRequest(scene) && !(await confirmDialog(
+      'Batalkan perintah cloud?',
+      `Adegan ${scene.order}. "${scene.title}" masih punya perintah generate cloud aktif. Upload manual akan membatalkannya.`,
+      'Upload dan batalkan',
+    ))) return;
     setBusy('upload');
     try {
       const data = await uploadFlowClip(backendConfig, episode.id, scene.id, file);
@@ -213,17 +224,15 @@ function FlowSceneCard({
       return;
     }
     const useReserve = Boolean(reserveAccount);
-    if (!confirm(
-      `Perintahkan Kuro generate adegan "${scene.title}" di Google Flow dari browser cloud `
-      + `memakai ${account.label}?\n\n`
+    if (!(await confirmDialog(
+      'Generate via Kuro?',
+      `Adegan "${scene.title}" digenerate di Google Flow memakai ${account.label}. `
       + (useReserve
-        ? `Jatah harian habis, jadi perintah ini memakai ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit `
-          + `cadangan bulanan AI Plus (sisa ${account.reserveRemaining} kredit bulan ini). `
-        : `Estimasi kredit: ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit jatah harian ${account.label} `
-          + `(sisa ${account.remainingToday} kredit hari ini). `)
-      + 'Tidak ada file yang diunduh ke perangkatmu; klip hasil langsung masuk slot adegan ini '
-      + 'untuk kamu setujui.',
-    )) return;
+        ? `Jatah harian habis, memakai ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit cadangan bulanan AI Plus (sisa ${account.reserveRemaining}).`
+        : `Estimasi ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit jatah harian (sisa ${account.remainingToday}).`)
+      + ' Klip hasil langsung masuk slot adegan ini.',
+      'Generate',
+    ))) return;
     setBusy('cloud');
     try {
       const data = await requestFlowCloudGenerate(backendConfig, episode.id, scene.id, {
@@ -552,14 +561,11 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
     const cloudAffected = chosen
       .map((clip) => ({ clip, scene: sceneById.get(pairing[clip.name]) }))
       .filter(({ scene }) => scene && hasActiveFlowCloudRequest(scene));
-    if (cloudAffected.length && !confirm(
-      'Adegan tujuan berikut masih punya perintah generate cloud aktif:\n'
-      + cloudAffected
-        .map(({ clip, scene }) => `- ${scene.order}. "${scene.title}" (klip ${clip.name})`)
-        .join('\n')
-      + '\n\nUpload ZIP ini akan membatalkan perintah cloud adegan-adegan itu. '
-      + 'Lanjutkan upload dan batalkan perintah cloud-nya?',
-    )) return;
+    if (cloudAffected.length && !(await confirmDialog(
+      'Batalkan perintah cloud?',
+      `Upload ZIP akan membatalkan perintah cloud: ${cloudAffected.map(({scene})=>`${scene.order}. ${scene.title}`).join(', ')}.`,
+      'Upload dan batalkan',
+    ))) return;
     setZipBusy(true);
     let done = 0;
     try {
@@ -596,19 +602,11 @@ function FlowScenesSection({ episode, backendConfig, readOnly, showToast, onOpen
 
   async function requestNextBatch() {
     if (cloudBusy || zipBusy || busySceneIds.size || !nextBatchScenes.length) return;
-    if (!confirm(
-      `Perintahkan Kuro generate ${nextBatchScenes.length} adegan berikutnya berurutan `
-      + 'di Google Flow dari browser cloud?\n\n'
-      + `Adegan yang diambil (order terkecil dulu, tanpa melompati):\n`
-      + nextBatchAllocation.map(({ scene, accountId }) => `- ${scene.order}. ${scene.title} — ${flowAccountLabel(accountId)}`).join('\n')
-      + `\n\nEstimasi total: ${nextBatchCreditEstimate} kredit jatah harian `
-      + `(Veo 3.1 Lite 8 detik = ${FLOW_CLOUD_CREDIT_PER_SCENE} kredit per adegan; `
-      + `sisa jatah harian akun terhubung ${remainingCredit} kredit). `
-      + 'Cadangan bulanan AI Plus tidak dipakai batch rutin. '
-      + 'Hanya adegan yang masih menunggu generate dan belum punya klip yang diambil; '
-      + 'adegan yang sudah diminta, terupload, atau disetujui tidak diperintah ulang. '
-      + 'Tidak ada file yang diunduh ke perangkatmu.',
-    )) return;
+    if (!(await confirmDialog(
+      `Generate ${nextBatchScenes.length} adegan?`,
+      `${nextBatchList}. Estimasi total ${nextBatchCreditEstimate} kredit jatah harian (sisa ${remainingCredit}). Cadangan bulanan tidak dipakai.`,
+      'Generate',
+    ))) return;
     setCloudBusy(true);
     try {
       const data = await requestFlowCloudNextBatch(backendConfig, episode.id);

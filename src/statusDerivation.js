@@ -112,7 +112,7 @@ export function normalizeTitle(title) {
 export function shortActivityLabel(title) {
   let text = String(title || '').replace(/\s+/g, ' ').trim();
   // "Episode 1 · Tes adegan" / "H28-H32 · Produksi" -> bagian prosesnya.
-  if (text.includes(' · ')) text = text.split(' · ').slice(1).join(' · ');
+  if (text.includes(' · ') && !/^Episode \d+/.test(text)) text = text.split(' · ').slice(1).join(' · ');
   text = text.replace(/\.$/, '');
   return text.length > 32 ? `${text.slice(0, 31).trimEnd()}…` : text;
 }
