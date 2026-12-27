@@ -899,7 +899,7 @@ export default function LongFormPanel({
           <CurrentWorkLine entry={latestCurrentWork(activityEntries, 'longform', selected.id)} employees={employees} />
 
 
-          <ol className="batch-stepper longform-stepper" style={{gridTemplateColumns:`repeat(${visibleStages.length}, minmax(0,1fr))`}}>
+          <ol className="batch-stepper longform-stepper" style={{'--longform-cols': visibleStages.length}}>
             {visibleStages.map((stage) => (
               <li key={stage.key} className={selected.stage === stage.key ? 'current' : ''} title={stage.label}>
                 <strong>{stage.label.length > 14 ? `${stage.label.slice(0,13)}...` : stage.label}</strong>
