@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "status": "partial",
-  "generatedAt": "2026-12-28T09:24:39.094Z",
+  "generatedAt": "2026-12-28T13:29:38.486Z",
   "sources": {
     "buffer": {
       "status": "connected",
-      "fetchedAt": "2026-12-28T09:24:39.094Z",
+      "fetchedAt": "2026-12-28T13:29:38.486Z",
       "organization": "My organization"
     },
     "youtube": {
       "status": "connected",
-      "fetchedAt": "2026-12-28T09:24:39.094Z"
+      "fetchedAt": "2026-12-28T13:29:38.486Z"
     },
     "tiktok": {
       "status": "not_configured",
@@ -61,7 +61,7 @@
       "url": "https://tiktok.com/@tahukahpikiran",
       "followers": null,
       "postCount": 58,
-      "scheduledCount": 5,
+      "scheduledCount": 4,
       "metrics30d": {
         "views": 16179,
         "likes": 749,
@@ -92,22 +92,22 @@
       "source": "buffer+youtube",
       "url": "https://www.youtube.com/@tahukahpikiran",
       "followers": 29,
-      "postCount": 60,
+      "postCount": 61,
       "scheduledCount": 0,
       "metrics30d": {
-        "views": 23451,
+        "views": 23493,
         "likes": 261,
         "reactions": 261,
         "comments": 2,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 23451,
+          "views": 23493,
           "likes": 261,
           "comments": 2
         },
         "postCount": 50,
-        "updatedAt": "2026-12-28T09:24:39.094Z"
+        "updatedAt": "2026-12-28T13:29:38.486Z"
       },
       "error": null
     }
@@ -383,10 +383,10 @@
       "platform": "tiktok",
       "source": "buffer",
       "title": "Jika mulai dari nol, masih kamu pilih? Itu pertanyaan penyelamatnya. #psikologi #faktapsikologi #perilakumanusia #part2",
-      "status": "scheduled",
+      "status": "sent",
       "dueAt": "2026-12-28T12:30:00.000Z",
-      "publishedAt": null,
-      "url": null,
+      "publishedAt": "2026-12-28T12:33:10.286Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7724331762888854791",
       "metrics": {
         "views": 0,
         "likes": 0,
@@ -406,6 +406,57 @@
         }
       },
       "metricsUpdatedAt": "2026-12-23T15:26:56.295Z",
+      "error": null
+    },
+    {
+      "id": "6b3248a1f42cd26e4d2b7ee1",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Pisahkan biaya yang sudah hilang dari keputusan berikutnya.",
+      "status": "sent",
+      "dueAt": "2026-12-28T11:30:31.000Z",
+      "publishedAt": "2026-12-28T11:30:31.000Z",
+      "url": "https://www.youtube.com/shorts/9vqv7xtEMeI",
+      "metrics": {
+        "views": 0,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-28T11:31:45.408Z",
+      "error": null
+    },
+    {
+      "id": "9vqv7xtEMeI",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Mulai dari Nol, Masih Kamu Pilih? | Part 2",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-28T11:30:31Z",
+      "url": "https://www.youtube.com/watch?v=9vqv7xtEMeI",
+      "metrics": {
+        "views": 103,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 103,
+          "likes": 0,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -503,19 +554,19 @@
       "publishedAt": "2026-12-28T05:30:06Z",
       "url": "https://www.youtube.com/watch?v=1h4kpDj99UY",
       "metrics": {
-        "views": 20,
+        "views": 24,
         "likes": 1,
         "reactions": 1,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 20,
+          "views": 24,
           "likes": 1,
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -625,7 +676,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -735,7 +786,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -845,7 +896,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -955,7 +1006,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1065,7 +1116,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1175,7 +1226,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1226,7 +1277,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1336,7 +1387,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1446,7 +1497,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1556,7 +1607,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1666,7 +1717,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1776,7 +1827,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1886,7 +1937,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -1996,7 +2047,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2106,7 +2157,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2169,32 +2220,6 @@
       "error": null
     },
     {
-      "id": "6b27c539f171bd5fcdfcfd0e",
-      "platform": "youtube",
-      "source": "buffer",
-      "title": "Ingatan mengedit, catatan tidak. Satu uji sederhana sebelum kamu mengirim pesan itu.",
-      "status": "sent",
-      "dueAt": "2026-12-20T12:07:20.000Z",
-      "publishedAt": "2026-12-20T12:07:20.000Z",
-      "url": "https://www.youtube.com/shorts/q3B8hBrGntU",
-      "metrics": {
-        "views": 1101,
-        "likes": 4,
-        "reactions": 4,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "reactions": 4,
-          "comments": 0,
-          "engagementRate": 0.36,
-          "views": 1101
-        }
-      },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
-      "error": null
-    },
-    {
       "id": "q3B8hBrGntU",
       "platform": "youtube",
       "source": "youtube",
@@ -2216,36 +2241,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
-      "error": null
-    },
-    {
-      "id": "6b214e41f29e7f4acb0bb397",
-      "platform": "facebook",
-      "source": "buffer",
-      "title": "Peneliti mengikuti tiga perjalanan dan menemukan penilaian sesudahnya lebih indah daripada catatan selama perjalanan. Ingatan bekerja sama pada hubungan lama. Apa yang paling kamu ",
-      "status": "sent",
-      "dueAt": "2026-12-20T08:00:00.000Z",
-      "publishedAt": "2026-12-20T08:02:15.732Z",
-      "url": "https://www.facebook.com/reel/1802890807446646/",
-      "metrics": {
-        "views": 163,
-        "likes": 2,
-        "reactions": 2,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "reactions": 2,
-          "comments": 0,
-          "engagementRate": 1.23,
-          "impressions": 163,
-          "reach": 150,
-          "shares": 0,
-          "clicks": 0
-        }
-      },
-      "metricsUpdatedAt": "2026-12-28T01:37:12.205Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2270,7 +2266,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2295,7 +2291,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2320,7 +2316,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2345,7 +2341,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2370,7 +2366,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2395,7 +2391,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2420,7 +2416,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2445,7 +2441,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2470,7 +2466,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2495,7 +2491,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2520,7 +2516,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2545,7 +2541,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2570,7 +2566,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2595,7 +2591,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2620,7 +2616,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2645,7 +2641,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2670,7 +2666,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2695,7 +2691,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2720,7 +2716,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2745,7 +2741,7 @@
           "comments": 2
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2770,7 +2766,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2795,7 +2791,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2820,7 +2816,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2845,7 +2841,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2870,7 +2866,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2895,7 +2891,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2920,7 +2916,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2945,7 +2941,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2970,7 +2966,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -2995,7 +2991,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -3020,7 +3016,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     },
     {
@@ -3045,32 +3041,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
-      "error": null
-    },
-    {
-      "id": "KflTEAalehE",
-      "platform": "youtube",
-      "source": "youtube",
-      "title": "'Maaf Kalau Kamu Tersinggung' Bukan Minta Maaf",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-04T05:31:00Z",
-      "url": "https://www.youtube.com/watch?v=KflTEAalehE",
-      "metrics": {
-        "views": 65,
-        "likes": 0,
-        "reactions": 0,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "views": 65,
-          "likes": 0,
-          "comments": 0
-        }
-      },
-      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
+      "metricsUpdatedAt": "2026-12-28T13:29:38.486Z",
       "error": null
     }
   ]
