@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "status": "partial",
-  "generatedAt": "2026-12-28T05:27:24.618Z",
+  "generatedAt": "2026-12-28T09:24:39.094Z",
   "sources": {
     "buffer": {
       "status": "connected",
-      "fetchedAt": "2026-12-28T05:27:24.618Z",
+      "fetchedAt": "2026-12-28T09:24:39.094Z",
       "organization": "My organization"
     },
     "youtube": {
       "status": "connected",
-      "fetchedAt": "2026-12-28T05:27:24.618Z"
+      "fetchedAt": "2026-12-28T09:24:39.094Z"
     },
     "tiktok": {
       "status": "not_configured",
@@ -30,9 +30,9 @@
       "url": "https://facebook.com/1443747985496816",
       "followers": null,
       "postCount": 59,
-      "scheduledCount": 6,
+      "scheduledCount": 5,
       "metrics30d": {
-        "views": 14229,
+        "views": 14207,
         "likes": 73,
         "reactions": 73,
         "comments": 1,
@@ -43,13 +43,13 @@
           "reactions": 73,
           "comments": 1,
           "engagementRate": 0.63,
-          "impressions": 14229,
-          "reach": 12677,
+          "impressions": 14207,
+          "reach": 12675,
           "shares": 7,
           "clicks": 8
         },
         "postCount": 59,
-        "updatedAt": "2026-12-28T01:37:12.205Z"
+        "updatedAt": "2026-12-28T08:04:17.889Z"
       },
       "error": null
     },
@@ -61,7 +61,7 @@
       "url": "https://tiktok.com/@tahukahpikiran",
       "followers": null,
       "postCount": 58,
-      "scheduledCount": 6,
+      "scheduledCount": 5,
       "metrics30d": {
         "views": 16179,
         "likes": 749,
@@ -92,22 +92,22 @@
       "source": "buffer+youtube",
       "url": "https://www.youtube.com/@tahukahpikiran",
       "followers": 29,
-      "postCount": 59,
+      "postCount": 60,
       "scheduledCount": 0,
       "metrics30d": {
-        "views": 24768,
-        "likes": 296,
-        "reactions": 296,
+        "views": 23451,
+        "likes": 261,
+        "reactions": 261,
         "comments": 2,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 24768,
-          "likes": 296,
+          "views": 23451,
+          "likes": 261,
           "comments": 2
         },
         "postCount": 50,
-        "updatedAt": "2026-12-28T05:27:24.618Z"
+        "updatedAt": "2026-12-28T09:24:39.094Z"
       },
       "error": null
     }
@@ -413,10 +413,10 @@
       "platform": "facebook",
       "source": "buffer",
       "title": "Kadang kita membayar lagi dengan waktu hanya untuk menebus uang yang sudah keluar. Kamu berhenti atau lanjut karena terlanjur?",
-      "status": "scheduled",
+      "status": "sent",
       "dueAt": "2026-12-28T08:00:00.000Z",
-      "publishedAt": null,
-      "url": null,
+      "publishedAt": "2026-12-28T08:02:56.558Z",
+      "url": "https://www.facebook.com/reel/4636516146606720/",
       "metrics": {
         "views": 0,
         "likes": 0,
@@ -434,7 +434,7 @@
           "clicks": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-23T15:32:44.506Z",
+      "metricsUpdatedAt": "2026-12-28T08:04:17.889Z",
       "error": null
     },
     {
@@ -442,10 +442,10 @@
       "platform": "tiktok",
       "source": "buffer",
       "title": "Uang yang sudah hilang tidak kembali karena kamu bertahan. #psikologi #faktapsikologi #perilakumanusia",
-      "status": "scheduled",
+      "status": "sent",
       "dueAt": "2026-12-28T07:00:00.000Z",
-      "publishedAt": null,
-      "url": null,
+      "publishedAt": "2026-12-28T07:03:52.628Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7724246688742804757",
       "metrics": {
         "views": 0,
         "likes": 0,
@@ -465,6 +465,57 @@
         }
       },
       "metricsUpdatedAt": "2026-12-23T15:25:07.330Z",
+      "error": null
+    },
+    {
+      "id": "6b31f41e8e48088334269141",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Pembeli tiket harga penuh datang lebih sering pada awal musim dalam studi Arkes dan Blumer.",
+      "status": "sent",
+      "dueAt": "2026-12-28T05:30:06.000Z",
+      "publishedAt": "2026-12-28T05:30:06.000Z",
+      "url": "https://www.youtube.com/shorts/1h4kpDj99UY",
+      "metrics": {
+        "views": 0,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-28T05:31:10.055Z",
+      "error": null
+    },
+    {
+      "id": "1h4kpDj99UY",
+      "platform": "youtube",
+      "source": "youtube",
+      "title": "Filmnya Buruk, Tapi Kamu Tetap Duduk?",
+      "status": "published",
+      "dueAt": null,
+      "publishedAt": "2026-12-28T05:30:06Z",
+      "url": "https://www.youtube.com/watch?v=1h4kpDj99UY",
+      "metrics": {
+        "views": 20,
+        "likes": 1,
+        "reactions": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "views": 20,
+          "likes": 1,
+          "comments": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -574,7 +625,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -672,19 +723,19 @@
       "publishedAt": "2026-12-27T05:30:29Z",
       "url": "https://www.youtube.com/watch?v=UbCLQ524Vfc",
       "metrics": {
-        "views": 159,
+        "views": 160,
         "likes": 3,
         "reactions": 3,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 159,
+          "views": 160,
           "likes": 3,
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -794,7 +845,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -892,19 +943,19 @@
       "publishedAt": "2026-12-26T05:30:04Z",
       "url": "https://www.youtube.com/watch?v=7HkOsUdsXX0",
       "metrics": {
-        "views": 215,
+        "views": 217,
         "likes": 3,
         "reactions": 3,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 215,
+          "views": 217,
           "likes": 3,
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1014,7 +1065,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1124,7 +1175,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1175,7 +1226,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1285,7 +1336,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1395,7 +1446,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1505,7 +1556,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1615,7 +1666,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1725,7 +1776,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1835,7 +1886,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -1945,7 +1996,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2055,7 +2106,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2165,7 +2216,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2198,62 +2249,6 @@
       "error": null
     },
     {
-      "id": "6b214bc4d2b75fc0c1d32041",
-      "platform": "tiktok",
-      "source": "buffer",
-      "title": "Setelah putus, otakmu mengedit ingatannya. Ini buktinya. #psikologi #faktapsikologi #perilakumanusia #emosirelasi",
-      "status": "sent",
-      "dueAt": "2026-12-20T07:00:00.000Z",
-      "publishedAt": "2026-12-20T07:02:30.854Z",
-      "url": "https://www.tiktok.com/@tahukahpikiran/video/7721277895221529864?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
-      "metrics": {
-        "views": 590,
-        "likes": 38,
-        "reactions": 38,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "reactions": 38,
-          "comments": 0,
-          "engagementRate": 6.44,
-          "views": 590,
-          "shares": 0,
-          "reach": 590,
-          "totalTimeWatched": 109.2,
-          "averageTimeWatched": 7.88
-        }
-      },
-      "metricsUpdatedAt": "2026-12-28T02:04:39.613Z",
-      "error": null
-    },
-    {
-      "id": "6b27683605791cbb68293e3d",
-      "platform": "youtube",
-      "source": "buffer",
-      "title": "Emosi dan Relasi #05. Ingatan menilai masa lalu lebih indah daripada saat menjalaninya. Mitchell 1997.",
-      "status": "sent",
-      "dueAt": "2026-12-20T05:30:28.000Z",
-      "publishedAt": "2026-12-20T05:30:28.000Z",
-      "url": "https://www.youtube.com/shorts/yzoAd2HFU3k",
-      "metrics": {
-        "views": 1322,
-        "likes": 17,
-        "reactions": 17,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "reactions": 17,
-          "comments": 0,
-          "engagementRate": 1.29,
-          "views": 1322
-        }
-      },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
-      "error": null
-    },
-    {
       "id": "yzoAd2HFU3k",
       "platform": "youtube",
       "source": "youtube",
@@ -2275,36 +2270,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
-      "error": null
-    },
-    {
-      "id": "6b214e06d2357f491ae8205d",
-      "platform": "facebook",
-      "source": "buffer",
-      "title": "Pengaruh lingkungan bekerja paling kuat saat tidak disadari. Begitu kamu menyadarinya, sebagian kekuatannya hilang. Barang apa yang terakhir kamu beli tanpa rencana?",
-      "status": "sent",
-      "dueAt": "2026-12-19T13:30:00.000Z",
-      "publishedAt": "2026-12-19T13:31:04.896Z",
-      "url": "https://www.facebook.com/reel/2275875739657014/",
-      "metrics": {
-        "views": 140,
-        "likes": 0,
-        "reactions": 0,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "reactions": 0,
-          "comments": 0,
-          "engagementRate": 1.43,
-          "impressions": 140,
-          "reach": 127,
-          "shares": 0,
-          "clicks": 2
-        }
-      },
-      "metricsUpdatedAt": "2026-12-28T01:37:12.205Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2329,7 +2295,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2354,7 +2320,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2379,7 +2345,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2404,7 +2370,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2429,7 +2395,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2454,7 +2420,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2479,7 +2445,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2504,7 +2470,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2529,7 +2495,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2554,7 +2520,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2579,7 +2545,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2604,7 +2570,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2629,7 +2595,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2654,7 +2620,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2679,7 +2645,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2704,7 +2670,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2729,7 +2695,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2754,7 +2720,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2779,7 +2745,7 @@
           "comments": 2
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2804,7 +2770,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2829,7 +2795,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2854,7 +2820,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2879,7 +2845,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2892,19 +2858,19 @@
       "publishedAt": "2026-12-08T05:30:47Z",
       "url": "https://www.youtube.com/watch?v=GYfxrLXqdl8",
       "metrics": {
-        "views": 1111,
+        "views": 1112,
         "likes": 20,
         "reactions": 20,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 1111,
+          "views": 1112,
           "likes": 20,
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2929,7 +2895,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2954,7 +2920,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -2979,7 +2945,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -3004,7 +2970,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -3029,7 +2995,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -3042,19 +3008,19 @@
       "publishedAt": "2026-12-05T05:31:04Z",
       "url": "https://www.youtube.com/watch?v=E0iJFF_OKLg",
       "metrics": {
-        "views": 1552,
+        "views": 1554,
         "likes": 31,
         "reactions": 31,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 1552,
+          "views": 1554,
           "likes": 31,
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -3079,7 +3045,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     },
     {
@@ -3104,32 +3070,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
-      "error": null
-    },
-    {
-      "id": "YxFbu959zmU",
-      "platform": "youtube",
-      "source": "youtube",
-      "title": "3 Tanda Kamu Sedang Merasa Terlalu Ahli | Part 2",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-03T11:31:22Z",
-      "url": "https://www.youtube.com/watch?v=YxFbu959zmU",
-      "metrics": {
-        "views": 1343,
-        "likes": 36,
-        "reactions": 36,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "views": 1343,
-          "likes": 36,
-          "comments": 0
-        }
-      },
-      "metricsUpdatedAt": "2026-12-28T05:27:24.618Z",
+      "metricsUpdatedAt": "2026-12-28T09:24:39.094Z",
       "error": null
     }
   ]
