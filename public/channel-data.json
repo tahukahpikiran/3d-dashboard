@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "status": "partial",
-  "generatedAt": "2026-12-29T09:14:44.889Z",
+  "generatedAt": "2026-12-29T13:23:42.006Z",
   "sources": {
     "buffer": {
       "status": "connected",
-      "fetchedAt": "2026-12-29T09:14:44.889Z",
+      "fetchedAt": "2026-12-29T13:23:42.006Z",
       "organization": "My organization"
     },
     "youtube": {
       "status": "connected",
-      "fetchedAt": "2026-12-29T09:14:44.889Z"
+      "fetchedAt": "2026-12-29T13:23:42.006Z"
     },
     "tiktok": {
       "status": "not_configured",
@@ -61,27 +61,27 @@
       "url": "https://tiktok.com/@tahukahpikiran",
       "followers": null,
       "postCount": 59,
-      "scheduledCount": 3,
+      "scheduledCount": 2,
       "metrics30d": {
-        "views": 16690,
-        "likes": 765,
-        "reactions": 765,
+        "views": 17252,
+        "likes": 787,
+        "reactions": 787,
         "comments": 8,
-        "shares": 14,
+        "shares": 15,
         "saves": 0,
         "raw": {
           "postCount": 59,
-          "reactions": 765,
+          "reactions": 787,
           "comments": 8,
-          "engagementRate": 4.72,
-          "views": 16690,
-          "shares": 14,
+          "engagementRate": 4.7,
+          "views": 17252,
+          "shares": 15,
           "reach": 15240,
-          "totalTimeWatched": 2013.9,
-          "averageTimeWatched": 4.4
+          "totalTimeWatched": 2082.58,
+          "averageTimeWatched": 4.47
         },
         "postCount": 59,
-        "updatedAt": "2026-12-29T01:05:44.906Z"
+        "updatedAt": "2026-12-29T10:24:09.891Z"
       },
       "error": null
     },
@@ -92,22 +92,22 @@
       "source": "buffer+youtube",
       "url": "https://www.youtube.com/@tahukahpikiran",
       "followers": 29,
-      "postCount": 62,
+      "postCount": 63,
       "scheduledCount": 0,
       "metrics30d": {
-        "views": 22732,
-        "likes": 251,
-        "reactions": 251,
+        "views": 21186,
+        "likes": 221,
+        "reactions": 221,
         "comments": 2,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 22732,
-          "likes": 251,
+          "views": 21186,
+          "likes": 221,
           "comments": 2
         },
-        "postCount": 50,
-        "updatedAt": "2026-12-29T09:14:44.889Z"
+        "postCount": 49,
+        "updatedAt": "2026-12-29T13:23:42.006Z"
       },
       "error": null
     }
@@ -265,10 +265,10 @@
       "platform": "tiktok",
       "source": "buffer",
       "title": "Keakraban bisa menipu, tetapi juga bisa melatih. #psikologi #faktapsikologi #perilakumanusia #part2",
-      "status": "scheduled",
+      "status": "sent",
       "dueAt": "2026-12-29T12:30:00.000Z",
-      "publishedAt": null,
-      "url": null,
+      "publishedAt": "2026-12-29T12:33:25.770Z",
+      "url": "https://tiktok.com/@tahukahpikiran/video/7724702926593248564",
       "metrics": {
         "views": 0,
         "likes": 0,
@@ -288,6 +288,32 @@
         }
       },
       "metricsUpdatedAt": "2026-12-24T15:01:05.642Z",
+      "error": null
+    },
+    {
+      "id": "6b339a13f808f7f491981c65",
+      "platform": "youtube",
+      "source": "buffer",
+      "title": "Uji keakraban dengan jarak dan pembanding, lalu pakai pengulangan untuk kebiasaan baik.",
+      "status": "sent",
+      "dueAt": "2026-12-29T11:30:14.000Z",
+      "publishedAt": "2026-12-29T11:30:14.000Z",
+      "url": "https://www.youtube.com/shorts/prb3Gn4oMI0",
+      "metrics": {
+        "views": 0,
+        "likes": 0,
+        "reactions": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "raw": {
+          "reactions": 0,
+          "comments": 0,
+          "engagementRate": 0,
+          "views": 0
+        }
+      },
+      "metricsUpdatedAt": "2026-12-29T11:31:31.483Z",
       "error": null
     },
     {
@@ -327,26 +353,26 @@
       "status": "sent",
       "dueAt": "2026-12-29T07:00:00.000Z",
       "publishedAt": "2026-12-29T07:04:13.981Z",
-      "url": "https://tiktok.com/@tahukahpikiran/video/7724617813494680850",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7724617813494680850?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
-        "views": 0,
-        "likes": 0,
-        "reactions": 0,
+        "views": 177,
+        "likes": 14,
+        "reactions": 14,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "reactions": 0,
+          "reactions": 14,
           "comments": 0,
-          "engagementRate": 0,
-          "views": 0,
+          "engagementRate": 7.91,
+          "views": 177,
           "shares": 0,
           "reach": 0,
-          "totalTimeWatched": 0,
-          "averageTimeWatched": 0
+          "totalTimeWatched": 25.62,
+          "averageTimeWatched": 5.76
         }
       },
-      "metricsUpdatedAt": "2026-12-24T09:00:08.141Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.768Z",
       "error": null
     },
     {
@@ -359,20 +385,20 @@
       "publishedAt": "2026-12-29T05:30:00.000Z",
       "url": "https://www.youtube.com/shorts/-k_hwRmRZyU",
       "metrics": {
-        "views": 0,
-        "likes": 0,
-        "reactions": 0,
+        "views": 240,
+        "likes": 2,
+        "reactions": 2,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "reactions": 0,
+          "reactions": 2,
           "comments": 0,
-          "engagementRate": 0,
-          "views": 0
+          "engagementRate": 0.83,
+          "views": 240
         }
       },
-      "metricsUpdatedAt": "2026-12-29T05:31:05.625Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.189Z",
       "error": null
     },
     {
@@ -385,19 +411,19 @@
       "publishedAt": "2026-12-29T05:30:00Z",
       "url": "https://www.youtube.com/watch?v=-k_hwRmRZyU",
       "metrics": {
-        "views": 240,
-        "likes": 2,
-        "reactions": 2,
+        "views": 250,
+        "likes": 3,
+        "reactions": 3,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 240,
-          "likes": 2,
+          "views": 250,
+          "likes": 3,
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -437,26 +463,26 @@
       "status": "sent",
       "dueAt": "2026-12-28T12:30:00.000Z",
       "publishedAt": "2026-12-28T12:33:10.286Z",
-      "url": "https://tiktok.com/@tahukahpikiran/video/7724331762888854791",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7724331762888854791?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
-        "views": 87,
-        "likes": 2,
-        "reactions": 2,
+        "views": 162,
+        "likes": 3,
+        "reactions": 3,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "reactions": 2,
+          "reactions": 3,
           "comments": 0,
-          "engagementRate": 2.3,
-          "views": 87,
+          "engagementRate": 1.85,
+          "views": 162,
           "shares": 0,
           "reach": 0,
-          "totalTimeWatched": 8.27,
-          "averageTimeWatched": 3.91
+          "totalTimeWatched": 13.85,
+          "averageTimeWatched": 3.58
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.903Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.734Z",
       "error": null
     },
     {
@@ -469,7 +495,7 @@
       "publishedAt": "2026-12-28T11:30:31.000Z",
       "url": "https://www.youtube.com/shorts/9vqv7xtEMeI",
       "metrics": {
-        "views": 0,
+        "views": 172,
         "likes": 0,
         "reactions": 0,
         "comments": 0,
@@ -479,10 +505,10 @@
           "reactions": 0,
           "comments": 0,
           "engagementRate": 0,
-          "views": 0
+          "views": 172
         }
       },
-      "metricsUpdatedAt": "2026-12-28T11:31:45.408Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -507,7 +533,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -547,26 +573,26 @@
       "status": "sent",
       "dueAt": "2026-12-28T07:00:00.000Z",
       "publishedAt": "2026-12-28T07:03:52.628Z",
-      "url": "https://tiktok.com/@tahukahpikiran/video/7724246688742804757",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7724246688742804757?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
-        "views": 187,
-        "likes": 9,
-        "reactions": 9,
+        "views": 492,
+        "likes": 16,
+        "reactions": 16,
         "comments": 0,
-        "shares": 0,
+        "shares": 1,
         "saves": 0,
         "raw": {
-          "reactions": 9,
+          "reactions": 16,
           "comments": 0,
-          "engagementRate": 4.81,
-          "views": 187,
-          "shares": 0,
+          "engagementRate": 3.46,
+          "views": 492,
+          "shares": 1,
           "reach": 0,
-          "totalTimeWatched": 33.22,
-          "averageTimeWatched": 7.2
+          "totalTimeWatched": 101.95,
+          "averageTimeWatched": 7.91
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.755Z",
       "error": null
     },
     {
@@ -579,20 +605,20 @@
       "publishedAt": "2026-12-28T05:30:06.000Z",
       "url": "https://www.youtube.com/shorts/1h4kpDj99UY",
       "metrics": {
-        "views": 0,
-        "likes": 0,
-        "reactions": 0,
+        "views": 25,
+        "likes": 1,
+        "reactions": 1,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "reactions": 0,
+          "reactions": 1,
           "comments": 0,
-          "engagementRate": 0,
-          "views": 0
+          "engagementRate": 4,
+          "views": 25
         }
       },
-      "metricsUpdatedAt": "2026-12-28T05:31:10.055Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -617,7 +643,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -657,7 +683,7 @@
       "status": "sent",
       "dueAt": "2026-12-27T12:30:00.000Z",
       "publishedAt": "2026-12-27T12:33:06.196Z",
-      "url": "https://tiktok.com/@tahukahpikiran/video/7723960639021927681",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7723960639021927681?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 159,
         "likes": 2,
@@ -676,7 +702,7 @@
           "averageTimeWatched": 4.38
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.740Z",
       "error": null
     },
     {
@@ -689,7 +715,7 @@
       "publishedAt": "2026-12-27T11:30:08.000Z",
       "url": "https://www.youtube.com/shorts/WbWf8SLPXdk",
       "metrics": {
-        "views": 129,
+        "views": 130,
         "likes": 1,
         "reactions": 1,
         "comments": 0,
@@ -698,11 +724,11 @@
         "raw": {
           "reactions": 1,
           "comments": 0,
-          "engagementRate": 0.78,
-          "views": 129
+          "engagementRate": 0.77,
+          "views": 130
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.019Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -727,7 +753,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -767,7 +793,7 @@
       "status": "sent",
       "dueAt": "2026-12-27T07:00:00.000Z",
       "publishedAt": "2026-12-27T07:02:40.052Z",
-      "url": "https://tiktok.com/@tahukahpikiran/video/7723875482797624628",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7723875482797624628?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 378,
         "likes": 12,
@@ -786,7 +812,7 @@
           "averageTimeWatched": 6.78
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.712Z",
       "error": null
     },
     {
@@ -799,7 +825,7 @@
       "publishedAt": "2026-12-27T05:30:29.000Z",
       "url": "https://www.youtube.com/shorts/UbCLQ524Vfc",
       "metrics": {
-        "views": 159,
+        "views": 164,
         "likes": 3,
         "reactions": 3,
         "comments": 0,
@@ -808,11 +834,11 @@
         "raw": {
           "reactions": 3,
           "comments": 0,
-          "engagementRate": 1.89,
-          "views": 159
+          "engagementRate": 1.83,
+          "views": 164
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.019Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -837,7 +863,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -877,9 +903,9 @@
       "status": "sent",
       "dueAt": "2026-12-26T12:30:00.000Z",
       "publishedAt": "2026-12-26T12:32:19.760Z",
-      "url": "https://tiktok.com/@tahukahpikiran/video/7723589362684005652",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7723589362684005652?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
-        "views": 470,
+        "views": 472,
         "likes": 19,
         "reactions": 19,
         "comments": 0,
@@ -888,15 +914,15 @@
         "raw": {
           "reactions": 19,
           "comments": 0,
-          "engagementRate": 4.04,
-          "views": 470,
+          "engagementRate": 4.03,
+          "views": 472,
           "shares": 0,
           "reach": 139,
-          "totalTimeWatched": 117.42,
-          "averageTimeWatched": 9.47
+          "totalTimeWatched": 117.47,
+          "averageTimeWatched": 9.45
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.789Z",
       "error": null
     },
     {
@@ -922,7 +948,7 @@
           "views": 193
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.019Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -947,7 +973,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -987,9 +1013,9 @@
       "status": "sent",
       "dueAt": "2026-12-26T07:00:00.000Z",
       "publishedAt": "2026-12-26T07:02:15.365Z",
-      "url": "https://tiktok.com/@tahukahpikiran/video/7723504233810971925",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7723504233810971925?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
-        "views": 425,
+        "views": 426,
         "likes": 14,
         "reactions": 14,
         "comments": 0,
@@ -999,14 +1025,14 @@
           "reactions": 14,
           "comments": 0,
           "engagementRate": 3.29,
-          "views": 425,
+          "views": 426,
           "shares": 0,
           "reach": 133,
           "totalTimeWatched": 43.95,
           "averageTimeWatched": 3.91
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.745Z",
       "error": null
     },
     {
@@ -1019,7 +1045,7 @@
       "publishedAt": "2026-12-26T05:30:04.000Z",
       "url": "https://www.youtube.com/shorts/7HkOsUdsXX0",
       "metrics": {
-        "views": 209,
+        "views": 217,
         "likes": 3,
         "reactions": 3,
         "comments": 0,
@@ -1028,11 +1054,11 @@
         "raw": {
           "reactions": 3,
           "comments": 0,
-          "engagementRate": 1.44,
-          "views": 209
+          "engagementRate": 1.38,
+          "views": 217
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.019Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1057,7 +1083,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -1097,7 +1123,7 @@
       "status": "sent",
       "dueAt": "2026-12-25T12:30:00.000Z",
       "publishedAt": "2026-12-25T12:33:05.011Z",
-      "url": "https://tiktok.com/@tahukahpikiran/video/7723218452525092117",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7723218452525092117?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 131,
         "likes": 2,
@@ -1116,7 +1142,7 @@
           "averageTimeWatched": 3.16
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.820Z",
       "error": null
     },
     {
@@ -1142,7 +1168,7 @@
           "views": 198
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1167,7 +1193,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -1207,7 +1233,7 @@
       "status": "sent",
       "dueAt": "2026-12-25T07:00:00.000Z",
       "publishedAt": "2026-12-25T07:03:02.726Z",
-      "url": "https://tiktok.com/@tahukahpikiran/video/7723133383387204884",
+      "url": "https://www.tiktok.com/@tahukahpikiran/video/7723133383387204884?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
         "views": 413,
         "likes": 30,
@@ -1226,7 +1252,7 @@
           "averageTimeWatched": 5.94
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.737Z",
       "error": null
     },
     {
@@ -1252,7 +1278,7 @@
           "views": 1204
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1277,7 +1303,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -1303,7 +1329,7 @@
           "views": 21
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1328,7 +1354,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -1387,7 +1413,7 @@
           "averageTimeWatched": 3.91
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.806Z",
       "error": null
     },
     {
@@ -1413,7 +1439,7 @@
           "views": 413
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1438,7 +1464,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -1480,7 +1506,7 @@
       "publishedAt": "2026-12-24T07:04:22.417Z",
       "url": "https://www.tiktok.com/@tahukahpikiran/video/7722762450017455367?utm_campaign=tt4d_open_api&utm_source=7103819247981182978",
       "metrics": {
-        "views": 459,
+        "views": 461,
         "likes": 18,
         "reactions": 18,
         "comments": 1,
@@ -1489,15 +1515,15 @@
         "raw": {
           "reactions": 18,
           "comments": 1,
-          "engagementRate": 4.36,
-          "views": 459,
+          "engagementRate": 4.34,
+          "views": 461,
           "shares": 1,
           "reach": 458,
-          "totalTimeWatched": 67.9,
-          "averageTimeWatched": 5.98
+          "totalTimeWatched": 67.92,
+          "averageTimeWatched": 5.97
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.787Z",
       "error": null
     },
     {
@@ -1523,7 +1549,7 @@
           "views": 149
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1548,7 +1574,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -1607,7 +1633,7 @@
           "averageTimeWatched": 3.29
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.757Z",
       "error": null
     },
     {
@@ -1633,7 +1659,7 @@
           "views": 20
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1658,7 +1684,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -1717,7 +1743,7 @@
           "averageTimeWatched": 4.01
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.800Z",
       "error": null
     },
     {
@@ -1743,7 +1769,7 @@
           "views": 29
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1768,7 +1794,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -1827,7 +1853,7 @@
           "averageTimeWatched": 5.87
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.716Z",
       "error": null
     },
     {
@@ -1853,7 +1879,7 @@
           "views": 316
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1878,7 +1904,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -1937,7 +1963,7 @@
           "averageTimeWatched": 7.05
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.754Z",
       "error": null
     },
     {
@@ -1963,7 +1989,7 @@
           "views": 755
         }
       },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T09:20:09.190Z",
       "error": null
     },
     {
@@ -1988,7 +2014,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2047,33 +2073,7 @@
           "averageTimeWatched": 10.89
         }
       },
-      "metricsUpdatedAt": "2026-12-29T01:05:44.904Z",
-      "error": null
-    },
-    {
-      "id": "6b290dffde2e3041b8816524",
-      "platform": "youtube",
-      "source": "buffer",
-      "title": "Keseragaman adalah bahan bakar konformitas. Satu suara yang berbeda memecahnya.",
-      "status": "sent",
-      "dueAt": "2026-12-21T11:30:04.000Z",
-      "publishedAt": "2026-12-21T11:30:04.000Z",
-      "url": "https://www.youtube.com/shorts/v5wHGpWNiKQ",
-      "metrics": {
-        "views": 588,
-        "likes": 4,
-        "reactions": 4,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "reactions": 4,
-          "comments": 0,
-          "engagementRate": 0.68,
-          "views": 588
-        }
-      },
-      "metricsUpdatedAt": "2026-12-28T03:44:03.020Z",
+      "metricsUpdatedAt": "2026-12-29T10:24:09.758Z",
       "error": null
     },
     {
@@ -2098,36 +2098,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
-      "error": null
-    },
-    {
-      "id": "6b27e925db857a88cf0700d2",
-      "platform": "facebook",
-      "source": "buffer",
-      "title": "Saat semua orang di ruangan menjawab sama, berani berbeda terasa jauh lebih berat daripada sekadar menjawab benar. Kamu tipe ikut arus atau berani beda?",
-      "status": "sent",
-      "dueAt": "2026-12-21T08:00:00.000Z",
-      "publishedAt": "2026-12-21T08:01:47.014Z",
-      "url": "https://www.facebook.com/reel/1117819931285424/",
-      "metrics": {
-        "views": 19,
-        "likes": 0,
-        "reactions": 0,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "reactions": 0,
-          "comments": 0,
-          "engagementRate": 5.26,
-          "impressions": 19,
-          "reach": 16,
-          "shares": 0,
-          "clicks": 1
-        }
-      },
-      "metricsUpdatedAt": "2026-12-29T00:37:23.313Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2152,7 +2123,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2177,7 +2148,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2202,7 +2173,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2227,7 +2198,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2252,7 +2223,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2277,7 +2248,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2302,7 +2273,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2327,7 +2298,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2352,7 +2323,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2377,7 +2348,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2402,7 +2373,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2427,7 +2398,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2452,7 +2423,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2477,7 +2448,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2502,7 +2473,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2527,7 +2498,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2552,7 +2523,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2577,7 +2548,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2602,7 +2573,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2627,7 +2598,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2652,7 +2623,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2677,7 +2648,7 @@
           "comments": 2
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2702,7 +2673,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2727,7 +2698,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2752,7 +2723,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2777,7 +2748,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2802,7 +2773,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2827,7 +2798,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2852,7 +2823,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2877,7 +2848,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2902,7 +2873,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     },
     {
@@ -2927,32 +2898,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
-      "error": null
-    },
-    {
-      "id": "E0iJFF_OKLg",
-      "platform": "youtube",
-      "source": "youtube",
-      "title": "Kontak Mata 3 Detik: Tertarik atau Mengancam?",
-      "status": "published",
-      "dueAt": null,
-      "publishedAt": "2026-12-05T05:31:04Z",
-      "url": "https://www.youtube.com/watch?v=E0iJFF_OKLg",
-      "metrics": {
-        "views": 1556,
-        "likes": 31,
-        "reactions": 31,
-        "comments": 0,
-        "shares": 0,
-        "saves": 0,
-        "raw": {
-          "views": 1556,
-          "likes": 31,
-          "comments": 0
-        }
-      },
-      "metricsUpdatedAt": "2026-12-29T09:14:44.889Z",
+      "metricsUpdatedAt": "2026-12-29T13:23:42.006Z",
       "error": null
     }
   ]
