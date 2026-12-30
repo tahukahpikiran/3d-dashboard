@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "status": "partial",
-  "generatedAt": "2026-12-30T01:27:06.757Z",
+  "generatedAt": "2026-12-30T05:15:43.145Z",
   "sources": {
     "buffer": {
       "status": "connected",
-      "fetchedAt": "2026-12-30T01:27:06.757Z",
+      "fetchedAt": "2026-12-30T05:15:43.145Z",
       "organization": "My organization"
     },
     "youtube": {
       "status": "connected",
-      "fetchedAt": "2026-12-30T01:27:06.757Z"
+      "fetchedAt": "2026-12-30T05:15:43.145Z"
     },
     "tiktok": {
       "status": "not_configured",
@@ -95,19 +95,19 @@
       "postCount": 63,
       "scheduledCount": 0,
       "metrics30d": {
-        "views": 21276,
+        "views": 21277,
         "likes": 221,
         "reactions": 221,
         "comments": 2,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 21276,
+          "views": 21277,
           "likes": 221,
           "comments": 2
         },
         "postCount": 50,
-        "updatedAt": "2026-12-30T01:27:06.757Z"
+        "updatedAt": "2026-12-30T05:15:43.145Z"
       },
       "error": null
     }
@@ -326,19 +326,19 @@
       "publishedAt": "2026-12-29T11:30:14Z",
       "url": "https://www.youtube.com/watch?v=prb3Gn4oMI0",
       "metrics": {
-        "views": 87,
+        "views": 88,
         "likes": 0,
         "reactions": 0,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "raw": {
-          "views": 87,
+          "views": 88,
           "likes": 0,
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -448,7 +448,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -558,7 +558,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -668,7 +668,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -778,7 +778,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -888,7 +888,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -998,7 +998,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -1108,7 +1108,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -1218,7 +1218,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -1328,7 +1328,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -1379,7 +1379,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -1489,7 +1489,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -1599,7 +1599,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -1709,7 +1709,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -1819,7 +1819,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -1929,7 +1929,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2039,7 +2039,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2093,7 +2093,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2118,7 +2118,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2143,7 +2143,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2168,7 +2168,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2193,7 +2193,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2218,7 +2218,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2243,7 +2243,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2268,7 +2268,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2293,7 +2293,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2318,7 +2318,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2343,7 +2343,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2368,7 +2368,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2393,7 +2393,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2418,7 +2418,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2443,7 +2443,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2468,7 +2468,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2493,7 +2493,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2518,7 +2518,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2543,7 +2543,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2568,7 +2568,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2593,7 +2593,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2618,7 +2618,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2643,7 +2643,7 @@
           "comments": 2
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2668,7 +2668,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2693,7 +2693,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2718,7 +2718,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2743,7 +2743,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2768,7 +2768,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2793,7 +2793,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2818,7 +2818,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2843,7 +2843,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2868,7 +2868,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     },
     {
@@ -2893,7 +2893,7 @@
           "comments": 0
         }
       },
-      "metricsUpdatedAt": "2026-12-30T01:27:06.757Z",
+      "metricsUpdatedAt": "2026-12-30T05:15:43.145Z",
       "error": null
     }
   ]
