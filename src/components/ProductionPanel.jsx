@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Swal from 'sweetalert2';
 import { Check, Play, RotateCcw } from 'lucide-react';
 import { backendReady } from '../adapters/taskBridge.js';
 import { decideBatchVideo, fetchPreviewObjectUrl } from '../adapters/production.js';
@@ -40,6 +41,19 @@ function employeeName(employees, employeeId) {
 }
 
 export { STATUS_LABEL, employeeName, formatDate, formatUpdated };
+
+async function confirmDialog(title, text, confirmText = 'Ya, lanjut') {
+  const result = await Swal.fire({
+    // Modal dashboard memakai <dialog> top layer: SweetAlert harus
+    // dirender di dalam dialog terbuka agar tidak tertutup di belakang.
+    target: document.querySelector('dialog[open]') || document.body,
+    title, text, icon: 'question', showCancelButton: true,
+    confirmButtonText: confirmText, cancelButtonText: 'Batal',
+    confirmButtonColor: '#0f766e', cancelButtonColor: '#64748b',
+    reverseButtons: true, focusCancel: true,
+  });
+  return result.isConfirmed;
+}
 
 function VideoPreview({ backendConfig, video }) {
   const [objectUrl, setObjectUrl] = useState('');
@@ -89,7 +103,12 @@ function VideoRow({ batch, video, backendConfig, employees, onBatchChange, showT
   const waiting = video.status === 'menunggu_konfirmasi';
 
   async function decide(decision) {
-    if (decision === 'approve' && !confirm(`Setujui video final ${video.code}? Setelah semua video batch ini disetujui, penjadwalan jalan otomatis.`)) return;
+    if (decision === 'approve'
+      && !(await confirmDialog(
+        `Setujui video final ${video.code}${video.part === 2 ? ' Part 2' : ''}?`,
+        'Setelah semua video batch ini disetujui, penjadwalan jalan otomatis sesuai pola batch.',
+        'Setujui',
+      ))) return;
     setBusy(true);
     try {
       const data = await decideBatchVideo(backendConfig, batch.id, video.id, decision, note.trim());
